@@ -31,13 +31,13 @@ com.nassoman.aoe/
     vote/                       — Vote, VoteBallot
     communication/              — NewsItem (Galactic Media), SecretMessage
     report/                     — combat, spy and GNP reports, Hall of Fame
+  repository/                   — Spring Data repositories, same subpackages as model
   [feature-package]/
     [FeatureView].java          — Vaadin @Route view
     [FeatureService].java       — Business logic (Spring @Service)
-    [FeatureRepository].java    — Data access (Spring Data)
 ```
 
-Everything that belongs to the data model (entities, their enums and embeddables) lives in `model`. Feature packages contain views, services and repositories, and use the model classes.
+Everything that belongs to the data model (entities, their enums and embeddables) lives in `model`. Repositories live in `repository`. Only entities that are loaded on their own have a repository; child rows owned by a parent (order rows, combat participants, home-planet preferences) are saved and deleted through the parent (cascade, orphan removal). Feature packages contain views and services and use the model and repositories.
 
 ---
 
