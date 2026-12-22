@@ -25,7 +25,9 @@ import java.util.List;
 
 /**
  * Login page (UC-001). Spring Security processes the form POST to {@code /login} and comes
- * back with {@code ?error} or {@code ?disabled} ({@link LoginFailureHandler}).
+ * back with {@code ?error} or {@code ?disabled} ({@link LoginFailureHandler}). After a
+ * logout, Spring Security shows it with {@code ?logout} and the note "You have been logged
+ * out." (UC-009).
  * <p>
  * Offers "Create account" while registration is open, a new confirmation link to an
  * account that has not confirmed its email yet (UC-028 BR-06), and "Forgot password?"
@@ -39,6 +41,10 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
     private final ApplicationSettingsService settings;
     private final RegistrationService registration;
 
+    /** Query parameter of the login page right after a logout (UC-009). */
+    public static final String LOGGED_OUT = "logout";
+
+    final Paragraph loggedOut = new Paragraph("You have been logged out.");
     final LoginForm login = new LoginForm();
     final Paragraph createAccount = new Paragraph(new Text("New here? "), new RouterLink("Create account", RegisterView.class));
     final Button sendConfirmation = new Button("Send a new confirmation link");
@@ -57,7 +63,9 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
         sendConfirmation.addClickListener(e -> sendConfirmation());
         status.getElement().setAttribute("role", "status");
         status.setVisible(false);
-        addContent(login, sendConfirmation, status, createAccount);
+        loggedOut.addClassNames("login-note", "aura-accent-green", "aura-surface");
+        loggedOut.getElement().setAttribute("role", "status");
+        addContent(loggedOut, login, sendConfirmation, status, createAccount);
     }
 
     @Override
@@ -69,6 +77,7 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
         }
         Map<String, List<String>> parameters = event.getLocation().getQueryParameters().getParameters();
         createAccount.setVisible(settings.isRegistrationOpen());
+        loggedOut.setVisible(parameters.containsKey(LOGGED_OUT));
         if (parameters.containsKey("disabled")) {
             showDisabled();
         } else {

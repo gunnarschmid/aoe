@@ -7,7 +7,6 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Switch;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
-import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
@@ -36,7 +35,10 @@ public class AdminSettingsView extends PublicPage {
         });
         Div actions = new Div(save);
         actions.addClassName("public-page-actions");
-        addContent(new H1("Settings"), registrationOpen, actions,
-                new Paragraph(new RouterLink("Back to start", StartView.class)));
+        // UC-009 BR-03: every page for logged-in users offers "Log out".
+        Button logout = new Button("Log out", e -> authentication.logout());
+        Div footer = new Div(new RouterLink("Back to start", StartView.class), logout);
+        footer.addClassName("public-page-footer");
+        addContent(new H1("Settings"), registrationOpen, actions, footer);
     }
 }

@@ -47,6 +47,26 @@
     gap: var(--vaadin-gap-s);
 }
 
+/* Bottom row of a page: a link back on the left, "Log out" on the right (UC-009). */
+.public-page-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vaadin-gap-s);
+    margin-top: var(--vaadin-gap-m);
+}
+
+/* Short confirmation above the login form, e.g. after a logout (UC-009). */
+.public-page-column .login-note {
+    margin: 0 0 var(--vaadin-gap-s);
+    padding: var(--vaadin-padding-s) var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    border: 1px solid var(--aura-accent-border-color);
+    background: var(--aura-accent-surface);
+    color: var(--aura-green-text);
+}
+
 /* The login form brings its own padding; align it with the other pages. */
 .public-page-column vaadin-login-form::part(form) {
     padding: 0;

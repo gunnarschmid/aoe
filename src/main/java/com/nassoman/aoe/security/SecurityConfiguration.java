@@ -28,7 +28,8 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.with(VaadinSecurityConfigurer.vaadin(), configurer -> configurer
-                .loginView(LoginView.class)
+                // After a logout: the login page with its note (UC-009 Main Flow step 3).
+                .loginView(LoginView.class, "/login?" + LoginView.LOGGED_OUT)
                 .failureHandler(new LoginFailureHandler()));
         return http.build();
     }
