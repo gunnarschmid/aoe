@@ -1,42 +1,98 @@
 package com.nassoman.aoe.security;
 
-import com.vaadin.flow.component.html.Main;
+import com.nassoman.aoe.registration.RegisterView;
+import com.nassoman.aoe.registration.RegistrationService;
+import com.nassoman.aoe.settings.ApplicationSettingsService;
+import com.nassoman.aoe.ui.PublicPage;
+import com.vaadin.flow.component.Text;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.login.LoginForm;
-import com.vaadin.flow.component.orderedlayout.FlexComponent;
-import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.login.LoginI18n;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.router.RouterLink;
+import com.vaadin.flow.server.VaadinSession;
+import com.vaadin.flow.server.WrappedSession;
+
+import java.util.Map;
+import java.util.List;
 
 /**
- * Login page (UC-001). Spring Security processes the form POST to {@code /login};
- * after a failed attempt it redirects back with {@code ?error}.
+ * Login page (UC-001). Spring Security processes the form POST to {@code /login} and comes
+ * back with {@code ?error} or {@code ?disabled} ({@link LoginFailureHandler}).
  * <p>
- * Minimal version: the messages of UC-001 AF-1/AF-2 and the "Create account" link of
- * UC-028 are added when those use cases are implemented.
+ * Offers "Create account" while registration is open, and a new confirmation link to an
+ * account that has not confirmed its email yet (UC-028 BR-06).
  */
 @Route(value = "login", autoLayout = false)
 @PageTitle("Login | Ashes of Empire")
-public class LoginView extends Main implements BeforeEnterObserver {
+public class LoginView extends PublicPage implements BeforeEnterObserver {
 
-    private final LoginForm login = new LoginForm();
+    private final ApplicationSettingsService settings;
+    private final RegistrationService registration;
 
-    public LoginView() {
+    final LoginForm login = new LoginForm();
+    final Paragraph createAccount = new Paragraph(new Text("New here? "), new RouterLink("Create account", RegisterView.class));
+    final Button sendConfirmation = new Button("Send a new confirmation link");
+    final Paragraph status = new Paragraph();
+
+    public LoginView(ApplicationSettingsService settings, RegistrationService registration) {
+        this.settings = settings;
+        this.registration = registration;
         login.setAction("login");
         login.setForgotPasswordButtonVisible(false); // no password reset yet
-
-        VerticalLayout layout = new VerticalLayout(login);
-        layout.setAlignItems(FlexComponent.Alignment.CENTER);
-        layout.setJustifyContentMode(FlexComponent.JustifyContentMode.CENTER);
-        layout.setSizeFull();
-
-        add(layout);
-        setSizeFull();
+        sendConfirmation.setVisible(false);
+        sendConfirmation.addClickListener(e -> sendConfirmation());
+        status.getElement().setAttribute("role", "status");
+        status.setVisible(false);
+        addContent(login, sendConfirmation, status, createAccount);
     }
 
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
-        login.setError(event.getLocation().getQueryParameters().getParameters().containsKey("error"));
+        Map<String, List<String>> parameters = event.getLocation().getQueryParameters().getParameters();
+        createAccount.setVisible(settings.isRegistrationOpen());
+        if (parameters.containsKey("disabled")) {
+            showDisabled();
+        } else {
+            login.setError(parameters.containsKey("error"));
+        }
+    }
+
+    private void showDisabled() {
+        LoginI18n i18n = LoginI18n.createDefault();
+        String username = disabledUsername();
+        if (username != null && registration.awaitsConfirmation(username)) {
+            i18n.getErrorMessage().setTitle("Email not confirmed");
+            i18n.getErrorMessage().setMessage("Confirm your email address with the link we sent you, then log in.");
+            sendConfirmation.setVisible(true);
+        } else {
+            i18n.getErrorMessage().setTitle("Account not active");
+            i18n.getErrorMessage().setMessage("Your account is not active. Contact the administrator.");
+        }
+        login.setI18n(i18n);
+        login.setError(true);
+    }
+
+    private void sendConfirmation() {
+        String username = disabledUsername();
+        status.setVisible(true);
+        switch (username == null ? null : registration.resendForUsername(username)) {
+            case SENT -> {
+                status.setText("We have sent a new link. Please check your inbox.");
+                sendConfirmation.setVisible(false);
+            }
+            case RATE_LIMITED -> status.setText("Please wait before requesting another email.");
+            case MAIL_FAILED -> status.setText("We could not send the email. Please try again later.");
+            case null -> status.setText("Please log in again first.");
+        }
+    }
+
+    private static String disabledUsername() {
+        WrappedSession session = VaadinSession.getCurrent().getSession();
+        return session == null ? null : (String) session.getAttribute(LoginFailureHandler.DISABLED_USERNAME);
     }
 }

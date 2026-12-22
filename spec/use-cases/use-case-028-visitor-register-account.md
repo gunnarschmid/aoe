@@ -2,7 +2,7 @@
 
 **Goal:** As a visitor, I want to create a player account myself so that I can log in and sign up for games.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
@@ -163,10 +163,12 @@ The visitor clicks "Create account" on the login page (`/login`) or the sign-up 
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–10)
-- [ ] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6, AF-7, AF-8, AF-9, AF-10 covered
-- [ ] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08, BR-09, BR-10, BR-11 covered
-- [ ] The mail server is replaced by a test double that records sent emails; tests read the confirmation link from the recorded email.
+Test class: `src/test/java/com/nassoman/aoe/usecases/uc028_visitor_register_account/UC028VisitorRegisterAccount.java`
+
+- [x] Main Flow covered (steps 1–10)
+- [x] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6, AF-7, AF-8, AF-9, AF-10 covered
+- [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08, BR-09, BR-10, BR-11 covered
+- [x] The mail server is replaced by a test double that records sent emails; tests read the confirmation link from the recorded email.
 
 ---
 

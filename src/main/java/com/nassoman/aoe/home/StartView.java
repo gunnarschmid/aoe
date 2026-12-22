@@ -1,0 +1,55 @@
+package com.nassoman.aoe.home;
+
+import com.nassoman.aoe.registration.RegisterView;
+import com.nassoman.aoe.security.LoginView;
+import com.nassoman.aoe.settings.AdminSettingsView;
+import com.nassoman.aoe.settings.ApplicationSettingsService;
+import com.nassoman.aoe.ui.PublicPage;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
+import com.vaadin.flow.server.auth.AnonymousAllowed;
+import com.vaadin.flow.spring.security.AuthenticationContext;
+
+/**
+ * Start page (UC-028 UI Surface "Landing page"). Visitors see "Create account" while
+ * registration is open, and "Log in". Logged-in users see who they are and can log out;
+ * the dashboards (UC-005, UC-007) will replace this for them.
+ */
+@Route(value = "", autoLayout = false)
+@PageTitle("Ashes of Empire")
+@AnonymousAllowed
+public class StartView extends PublicPage {
+
+    public StartView(AuthenticationContext authentication, ApplicationSettingsService settings) {
+        addContent(new H1("Welcome"));
+        Div actions = new Div();
+        actions.addClassName("public-page-actions");
+
+        if (authentication.isAuthenticated()) {
+            addContent(new Paragraph("You are logged in as " + authentication.getPrincipalName().orElse("") + "."));
+            if (authentication.hasRole("ADMIN")) {
+                Button settingsButton = new Button("Settings", e -> getUI().ifPresent(ui -> ui.navigate(AdminSettingsView.class)));
+                settingsButton.addThemeVariants(ButtonVariant.PRIMARY);
+                actions.add(settingsButton);
+            }
+            actions.add(new Button("Log out", e -> authentication.logout()));
+        } else {
+            addContent(new Paragraph("Rule an empire among forty worlds: read your turn reports and send your orders online."));
+            Button login = new Button("Log in", e -> getUI().ifPresent(ui -> ui.navigate(LoginView.class)));
+            if (settings.isRegistrationOpen()) {
+                Button register = new Button("Create account", e -> getUI().ifPresent(ui -> ui.navigate(RegisterView.class)));
+                register.addThemeVariants(ButtonVariant.PRIMARY);
+                actions.add(register);
+            } else {
+                login.addThemeVariants(ButtonVariant.PRIMARY);
+            }
+            actions.add(login);
+        }
+        addContent(actions);
+    }
+}

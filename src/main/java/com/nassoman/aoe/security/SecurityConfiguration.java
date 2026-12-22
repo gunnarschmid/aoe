@@ -23,7 +23,9 @@ public class SecurityConfiguration {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http.with(VaadinSecurityConfigurer.vaadin(), configurer -> configurer.loginView(LoginView.class));
+        http.with(VaadinSecurityConfigurer.vaadin(), configurer -> configurer
+                .loginView(LoginView.class)
+                .failureHandler(new LoginFailureHandler()));
         return http.build();
     }
 

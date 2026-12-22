@@ -1,1 +1,72 @@
-/* Add your styles here */
+/* Standalone pages (start page, login, sign-up, settings): see ui/PublicPage.java */
+.public-page {
+    box-sizing: border-box;
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--vaadin-padding-l);
+}
+
+.public-page-column {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 22rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-m);
+}
+
+.public-page-brand {
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 0.8125rem;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.public-page-column h1,
+.public-page-column h2 {
+    margin: 0;
+}
+
+.public-page-column p {
+    margin: 0;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.public-page-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+}
+
+.public-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vaadin-gap-s);
+}
+
+/* The login form brings its own padding; align it with the other pages. */
+.public-page-column vaadin-login-form::part(form) {
+    padding: 0;
+}
+
+/* Same heading style as the h1 of the other standalone pages (Aura h1). */
+.public-page-column vaadin-login-form::part(form-title) {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1;
+    margin-bottom: var(--vaadin-gap-s);
+}
+
+.public-page-emphasis {
+    font-weight: 600;
+    color: var(--vaadin-text-color);
+    overflow-wrap: anywhere;
+}
+
+/* Buttons outside a form keep their natural width. */
+.public-page-column > vaadin-button {
+    align-self: flex-start;
+}

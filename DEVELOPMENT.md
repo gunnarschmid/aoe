@@ -66,3 +66,24 @@ See UC-029 (`spec/use-cases/use-case-029-system-create-initial-admin.md`).
   ```
 
   Incomplete or invalid values stop the startup with an error that names the variable. The development admin is never created in production or on MariaDB.
+
+## Registration and Email
+
+See UC-028 (`spec/use-cases/use-case-028-visitor-register-account.md`).
+
+- **Registration is closed** on a new installation. An admin opens it on `/admin/settings`.
+- **Development:** no mail server is needed. Emails, including the confirmation link, are written to the log.
+- **Production:** set these environment variables:
+
+  ```bash
+  AOE_BASE_URL=https://<host>          # used to build the link in the confirmation email
+  MAIL_FROM="Ashes of Empire <noreply@<host>>"
+  MAIL_HOST=<smtp host>
+  MAIL_PORT=587                         # optional, default 587
+  MAIL_USERNAME=<user>                  # optional
+  MAIL_PASSWORD=<password>              # optional
+  MAIL_SMTP_AUTH=true                   # optional, default true
+  MAIL_STARTTLS=true                    # optional, default true
+  ```
+
+- **Cleanup:** every day at 03:30 UTC the app deletes player accounts whose email was not confirmed within 7 days.
