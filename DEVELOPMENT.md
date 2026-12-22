@@ -51,3 +51,18 @@ See `spec/architecture.md`, section 5.
   ```bash
   python3 scripts/generate-galaxy-migration.py spec/datamodel/galaxy src/main/resources/db/migration/V2__galaxy_data.sql
   ```
+
+## Admin Account
+
+See UC-029 (`spec/use-cases/use-case-029-system-create-initial-admin.md`).
+
+- **Development:** on an empty database the app creates the account `admin` with password `admin`. Delete `./data/` to get it again.
+- **Production:** set these environment variables for the first start. The app creates the admin while no admin exists, and ignores the variables afterwards; remove `AOE_ADMIN_PASSWORD` once the account exists.
+
+  ```bash
+  AOE_ADMIN_USERNAME=<3–20 characters: letters, digits, - and _>
+  AOE_ADMIN_EMAIL=<email address>
+  AOE_ADMIN_PASSWORD=<at least 10 characters>
+  ```
+
+  Incomplete or invalid values stop the startup with an error that names the variable. The development admin is never created in production or on MariaDB.

@@ -2,7 +2,7 @@
 
 **Goal:** As the operator of an installation, I want the application to create the first admin account from configuration when it starts so that someone can log in and manage the game without any manual database work.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
@@ -115,9 +115,9 @@ The application starts.
 
 > Tests verify the flows and business rules above. There is no separate acceptance-criteria list — the flows and rules *are* the acceptance criteria. The use case's test class, folder, and naming conventions are defined by the `/use-case-tests` skill — do not name a test class here.
 
-- [ ] Main Flow covered (steps 2–7)
-- [ ] AF-1, AF-2, AF-3, AF-4, AF-5 covered
-- [ ] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06 covered
+- [x] Main Flow covered (steps 2–7)
+- [x] AF-1, AF-2, AF-3, AF-4, AF-5 covered
+- [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06 covered
 
 ---
 

@@ -1,6 +1,7 @@
 package com.nassoman.aoe.repository.user;
 
 import com.nassoman.aoe.model.user.AppUser;
+import com.nassoman.aoe.model.user.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
@@ -20,4 +21,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     Optional<AppUser> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    boolean existsByRole(Role role);
 }
