@@ -10,7 +10,7 @@ Tests are organized around the **use case**, not around individual views or laye
 ## Structure
 
 - **One test class per use case.** Name it after the use case: `UC001BrowseMovies`, `UC002BuyTickets`, etc. The `UC-NNN` prefix is the traceability link back to `spec/use-cases/use-case-NNN-*.md`.
-- **One folder per use case.** Place the class (and any supporting fixtures) in `src/test/java/com/example/specdriven/usecases/uc001_browse_movies/` (or `src/test/frontend/usecases/uc-001-browse-movies/` for tests that must run in the browser). Folder name mirrors the spec filename.
+- **One folder per use case.** Place the class (and any supporting fixtures) in `src/test/java/com/nassoman/aoe/usecases/uc001_browse_movies/`. Folder name mirrors the spec filename.
 - **Method names map directly to the spec.** Use the segments from the use-case document so a reader can jump from a failing test back to the exact line of spec it covers:
   - `mainFlow_*` — one method per scenario through the Main Flow.
   - `af1_*`, `af2_*`, … — one method per Alternative Flow, named for its condition.
@@ -21,10 +21,9 @@ Tests are organized around the **use case**, not around individual views or laye
 The tech is an implementation detail picked per method, not per use case. Within a single use-case class, mix as needed:
 
 - **Vaadin Browserless Test** (`SpringBrowserlessTest`, `@SpringBootTest`) for Flow views. Use `navigate(ViewClass.class)`, `$(ComponentClass.class)`, `test(component)`. Use `@WithMockUser(roles = "ADMIN")` for admin areas, `@WithAnonymousUser` for access-control checks.
-- **Vitest + React Testing Library** for Hilla/React views. Lives under `src/test/frontend/usecases/uc-NNN-*/`. Mock `@BrowserCallable` endpoints.
-- **Plain Spring `@SpringBootTest`** when a flow or business rule is best verified directly against a `@Service` (no UI involved). Prefer testing the service over the `@BrowserCallable` endpoint.
+- **Plain Spring `@SpringBootTest`** when a flow or business rule is best verified directly against a `@Service` (no UI involved).
 
-A use case that combines an admin curation flow with a public browse flow ends up with both browserless and (if applicable) Vitest tests sharing the same `UC0xx*` name and the same per-use-case folder. They are the same use case's tests, written in whichever mechanism fits each step.
+A use case that combines an admin curation flow with a public browse flow keeps both kinds of test in the same `UC0xx*` class and the same per-use-case folder. They are the same use case's tests, written in whichever mechanism fits each step.
 
 ## Coverage Requirements
 

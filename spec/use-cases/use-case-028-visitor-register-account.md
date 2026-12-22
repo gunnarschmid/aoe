@@ -181,7 +181,7 @@ Test class: `src/test/java/com/nassoman/aoe/usecases/uc028_visitor_register_acco
 - **Login page (UC-001):** gets a "Create account" link, visible only while registration is open.
 - **Landing page:** a public start page with a prominent "Create account" button (visible only while registration is open) and a link to the login page.
 - **Admin settings page:** a toggle "Registration open" with a save button.
-- **Technology:** all pages are Vaadin Flow views. This deviates from `architecture.md`, which assigns public pages to React (Hilla); chosen on purpose so that the public sign-up pages use the same technology as the login page.
+- **Technology:** all pages are Vaadin Flow views, like the login page.
 
 | Page | Access |
 |------|--------|

@@ -6,13 +6,13 @@
 
 ## 1. Technology Stack
 
-- Vaadin — server-side Java UI for admin views, client-side React for public views
+- Vaadin Flow — server-side Java UI for all views, public and admin. Hilla and React are not used.
 - Spring Boot — auto-configuration, embedded Tomcat
 - Java
 - Maven (wrapper included)
 - Database: **MariaDB** in production; **H2** for development and tests. All game data is stored in the database (see section 5).
-- Routing: Vaadin Flow views use `@Route`. Hilla React views use file-based routing (`src/main/frontend/views/`), not `src/main/frontend/routes.tsx`.
-- Testing: JUnit 5, Vaadin Browserless Tests (`browserless-test-junit6`), Vitest for React views. Tests are organized per use case, not per view — see `/use-case-tests` for the convention.
+- Routing: Vaadin Flow views use `@Route`.
+- Testing: JUnit 5, Vaadin Browserless Tests (`browserless-test-junit6`). Tests are organized per use case, not per view — see `/use-case-tests` for the convention.
 
 ---
 
@@ -53,8 +53,8 @@ Everything that belongs to the data model (entities, their enums and embeddables
 ## 4. Security & Admin
 
 - **Spring Security** with `VaadinSecurityConfigurer`
-- Public routes and endpoints: `@AnonymousAllowed`
-- Admin Flow routes: `@RolesAllowed("ADMIN")`
+- Public routes: `@AnonymousAllowed`
+- Admin routes: `@RolesAllowed("ADMIN")`
 - Login: Vaadin `LoginForm` at `/login`
 
 ---

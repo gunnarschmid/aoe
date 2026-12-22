@@ -65,12 +65,13 @@ After each answer, restate your understanding in one sentence before moving on, 
 - Encourage at least two or three. Each rule should be testable. Reference the data model and existing use cases when relevant.
 
 ### 10. UI / routes
-- Ask whether this is a public (React/Hilla) or admin (Vaadin Flow) view — this drives routing, access annotations, and test style. Ask this as a multiple-choice question.
+- All views are Vaadin Flow (see `spec/architecture.md`); do not ask about the UI technology.
+- Ask about the access level of each page — anonymous, authenticated or ADMIN — as a multiple-choice question. It drives the access annotations and the test setup.
 - Capture the route path(s), access level (public / authenticated / ADMIN), and any layout requirements (component types, key interactions, responsive needs).
 - If the user has a mockup or image, ask them to point at it and reference it in the file.
 
 ### 11. Tests (placeholder)
-- Suggest a test class name based on the short name (e.g. `BrowseMoviesTest`, `BuyTickets.test.tsx`).
+- Suggest a test class name based on the short name (e.g. `UC001BrowseMovies`, as defined by `/use-case-tests`).
 - List planned coverage as bullets: Main Flow steps, each Alternative Flow, each Business Rule. The actual tests are written later by `/use-case-tests`; here we are just declaring intent.
 
 ## Draft and Confirm

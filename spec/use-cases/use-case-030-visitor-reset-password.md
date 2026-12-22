@@ -170,7 +170,7 @@ The visitor clicks "Forgot password?" on the login page (`/login`), follows the 
 - **"Check your inbox" page:** explains that a reset link has been sent if an account matches, that the link is valid for 1 hour, and offers "Send again" with feedback.
 - **New password page:** fields "New password" (helper text "At least 10 characters") and "Repeat password", a button "Set password", inline error messages per field. Instead of the form it shows "Password changed", "Link expired" or "Link not valid", each with the matching button or link.
 - **Layout:** the same public page layout as the login page and the UC-028 pages.
-- **Technology:** all pages are Vaadin Flow views, like the login page and the UC-028 pages. This deviates from `architecture.md`, which assigns public pages to React (Hilla).
+- **Technology:** all pages are Vaadin Flow views, like the login page and the UC-028 pages.
 
 | Page | Access |
 |------|--------|
