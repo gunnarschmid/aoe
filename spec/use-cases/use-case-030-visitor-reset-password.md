@@ -184,7 +184,7 @@ The visitor clicks "Forgot password?" on the login page (`/login`), follows the 
 
 These changes are needed before or while implementing this use case. They belong to other spec files and are not made here:
 
-- **Data model and migration (V5):** storage for reset links (account, token hash, created at, expires at, used at, invalidated at), either a new table or a purpose column on `email_confirmation`; `datamodel.md` must describe it.
+- **Data model and migration (V1):** storage for reset links (account, token hash, created at, expires at, used at, invalidated at), either a new table or a purpose column on `email_confirmation`; `datamodel.md` must describe it.
 - **Spring Security:** a session registry, so that the other sessions of an account can be found and ended (BR-07).
 - **UC-001:** the login page gets the link "Forgot password?".
 - **UC-028:** the sign-up warning email (AF-5) should link to `/forgot-password` next to the login link.

@@ -45,7 +45,7 @@ See `spec/architecture.md`, section 5.
   CREATE DATABASE aoe CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
   ```
 
-- **Schema changes** are Flyway migrations in `src/main/resources/db/migration` (`V<n>__<description>.sql`), written in SQL that runs on both MariaDB and H2. Hibernate only validates the schema. Never edit a migration that has been applied; add a new one.
+- **Schema changes** are Flyway migrations in `src/main/resources/db/migration` (`V<n>__<description>.sql`), written in SQL that runs on both MariaDB and H2. Hibernate only validates the schema. Until the first deployment, migrations may still be changed (see `src/main/resources/db/migration/README.md`); then delete `./data/` so the development database is rebuilt. From the first deployment on, never edit a migration; add a new one.
 - **Galaxy data** (`V2__galaxy_data.sql`) is generated from `spec/datamodel/galaxy/*.csv`:
 
   ```bash

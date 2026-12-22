@@ -2,7 +2,7 @@
 
 > Entity definitions and relationships. Derived from the Ashes of Empire rulebook (`aoe-regeln.pdf`, revision of the 1989 8th edition). Section references like (§6.24) point into that rulebook.
 
-> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`. `V3__user_registration.sql` adds the tables for user registration (UC-028). `V4__signup_warning_rate_limit.sql` adds the column for the sign-up warning rate limit (UC-028 BR-12). `V5__password_reset.sql` adds the table for password reset links and the explicit email confirmation time (UC-030). `V6__role_user.sql` renames the role PLAYER to USER.
+> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`. V1 includes the account tables of UC-028, UC-029 and UC-030; later schema changes are new migrations (V3, V4, …).
 
 > **Not yet in the schema:** `app_user.anonymized_at` (see [Roles and Game Membership](#roles-and-game-membership)). It comes with the migration of the use case that deletes accounts.
 

@@ -1,4 +1,4 @@
--- Ashes of Empire: initial schema.
+-- Ashes of Empire: schema (consolidated from the former V1, V3–V6 before the first deployment).
 -- Source of truth: spec/datamodel/datamodel.md.
 -- Portable SQL for MariaDB and H2 (MariaDB mode). Enumerations are VARCHAR + CHECK.
 -- Reserved words avoided: user, value, key, rank, number, text, turn.
@@ -7,18 +7,94 @@
 -- Platform
 -- ---------------------------------------------------------------------------
 
+-- Accounts (UC-001, UC-028, UC-029, UC-030).
+-- Collations differ between MariaDB (case-insensitive) and H2 (case-sensitive), so
+-- uniqueness is enforced on normalized values (UC-028 BR-01, BR-02):
+--   username_key = lower-case username (username keeps the spelling the user chose)
+--   email        = trimmed, lower-case address (stored normalized)
+-- role: USER for every ordinary account; ADMIN for the one admin of the installation.
+-- Game master and player are parts per game, not roles (datamodel.md,
+-- "Roles and Game Membership").
+-- email_confirmed_at: NULL while the email is not confirmed; set by a confirmation
+-- link (UC-028), a password reset (UC-030) or for the initial admin (UC-029).
+-- signup_warning_sent_at: when the owner was last warned that someone tried to sign
+-- up with their email address (UC-028 BR-12); NULL: never warned.
+
 CREATE TABLE app_user (
-    id              BIGINT       NOT NULL AUTO_INCREMENT,
-    username        VARCHAR(50)  NOT NULL,
-    password_hash   VARCHAR(255) NOT NULL,
-    email           VARCHAR(255) NOT NULL,
-    role            VARCHAR(10)  NOT NULL,
-    enabled         BOOLEAN      NOT NULL DEFAULT TRUE,
-    created_at      DATETIME(6)  NOT NULL,
+    id                      BIGINT       NOT NULL AUTO_INCREMENT,
+    username                VARCHAR(50)  NOT NULL,
+    username_key            VARCHAR(50)  NOT NULL,
+    password_hash           VARCHAR(255) NOT NULL,
+    email                   VARCHAR(255) NOT NULL,
+    role                    VARCHAR(10)  NOT NULL,
+    enabled                 BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at              DATETIME(6)  NOT NULL,
+    email_confirmed_at      DATETIME(6),
+    signup_warning_sent_at  DATETIME(6),
     CONSTRAINT pk_app_user PRIMARY KEY (id),
     CONSTRAINT uq_app_user_username UNIQUE (username),
-    CONSTRAINT ck_app_user_role CHECK (role IN ('PLAYER', 'ADMIN'))
+    CONSTRAINT uq_app_user_username_key UNIQUE (username_key),
+    CONSTRAINT uq_app_user_email UNIQUE (email),
+    CONSTRAINT ck_app_user_role CHECK (role IN ('USER', 'ADMIN'))
 );
+
+-- Email confirmation links (UC-028 BR-07, BR-09, BR-10).
+-- Only the SHA-256 hash (hex) of the random token is stored. A link is valid while
+-- used_at and invalidated_at are NULL and expires_at lies in the future; sending a
+-- new link sets invalidated_at on the previous ones. Old rows are kept so that the
+-- resend rate limit can be counted; they go with their account (ON DELETE CASCADE).
+
+CREATE TABLE email_confirmation (
+    id              BIGINT      NOT NULL AUTO_INCREMENT,
+    user_id         BIGINT      NOT NULL,
+    token_hash      VARCHAR(64) NOT NULL,
+    created_at      DATETIME(6) NOT NULL,
+    expires_at      DATETIME(6) NOT NULL,
+    used_at         DATETIME(6),
+    invalidated_at  DATETIME(6),
+    CONSTRAINT pk_email_confirmation PRIMARY KEY (id),
+    CONSTRAINT uq_email_confirmation_token UNIQUE (token_hash),
+    CONSTRAINT fk_email_confirmation_user FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE,
+    CONSTRAINT ck_email_confirmation_expiry CHECK (expires_at > created_at)
+);
+
+CREATE INDEX ix_email_confirmation_user ON email_confirmation (user_id, created_at);
+
+-- Password reset links (UC-030 BR-03).
+-- Same shape as email_confirmation, but a table of its own: reset links have their
+-- own validity and rate limit, and one kind can never be used as the other.
+
+CREATE TABLE password_reset (
+    id              BIGINT      NOT NULL AUTO_INCREMENT,
+    user_id         BIGINT      NOT NULL,
+    token_hash      VARCHAR(64) NOT NULL,
+    created_at      DATETIME(6) NOT NULL,
+    expires_at      DATETIME(6) NOT NULL,
+    used_at         DATETIME(6),
+    invalidated_at  DATETIME(6),
+    CONSTRAINT pk_password_reset PRIMARY KEY (id),
+    CONSTRAINT uq_password_reset_token UNIQUE (token_hash),
+    CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE,
+    CONSTRAINT ck_password_reset_expiry CHECK (expires_at > created_at)
+);
+
+CREATE INDEX ix_password_reset_user ON password_reset (user_id, created_at);
+
+-- Application settings (UC-028 AF-10, BR-11).
+-- Key/value store for settings the admin changes at runtime. Values are text;
+-- booleans are 'true' / 'false'.
+
+CREATE TABLE app_setting (
+    setting_key         VARCHAR(50)  NOT NULL,
+    setting_value       VARCHAR(255) NOT NULL,
+    updated_at          DATETIME(6),
+    updated_by_user_id  BIGINT,
+    CONSTRAINT pk_app_setting PRIMARY KEY (setting_key),
+    CONSTRAINT fk_app_setting_updated_by FOREIGN KEY (updated_by_user_id) REFERENCES app_user (id) ON DELETE SET NULL
+);
+
+-- Registration is closed on a new installation (UC-028 BR-11).
+INSERT INTO app_setting (setting_key, setting_value) VALUES ('REGISTRATION_OPEN', 'false');
 
 -- ---------------------------------------------------------------------------
 -- Reference data (same for every game; seeded by V2)

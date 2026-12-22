@@ -661,7 +661,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
 
     @Test
     void br11_registrationClosedOnNewInstallation() throws Exception {
-        String migration = new ClassPathResource("db/migration/V3__user_registration.sql")
+        String migration = new ClassPathResource("db/migration/V1__schema.sql")
                 .getContentAsString(StandardCharsets.UTF_8);
         assertThat(migration).contains("VALUES ('REGISTRATION_OPEN', 'false')");
 

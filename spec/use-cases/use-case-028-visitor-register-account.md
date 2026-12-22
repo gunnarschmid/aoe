@@ -197,7 +197,7 @@ Test class: `src/test/java/com/nassoman/aoe/usecases/uc028_visitor_register_acco
 
 These changes are needed before or while implementing this use case. They belong to other spec files and are not made here:
 
-- **Data model and migration (V3):** a table for confirmation links (account, token hash, created at, expires at, used at); a table for application settings (for "registration open"); a unique constraint on the email of `app_user` (case-insensitive).
+- **Data model and migration (V1):** a table for confirmation links (account, token hash, created at, expires at, used at); a table for application settings (for "registration open"); a unique constraint on the email of `app_user` (case-insensitive).
 - **Spring Security:** `architecture.md` names it, but it is not yet a dependency in `pom.xml`. It is needed for the password encoder, the anonymous/admin access rules and the disabled-account check at login.
 - **Mail:** a mail dependency (Spring Boot mail starter) and SMTP settings from environment variables for production; a local test mail server or test double for development and tests.
 - **Scheduled cleanup:** scheduling must be enabled for the daily cleanup job (BR-10).
