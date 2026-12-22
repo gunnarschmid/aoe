@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -27,6 +28,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     boolean existsByEmail(String email);
 
     boolean existsByRole(Role role);
+
+    /** Accounts that can be made game master (UC-031 BR-02). */
+    List<AppUser> findByRoleAndEnabledTrueAndEmailConfirmedAtIsNotNullOrderByUsernameKey(Role role);
 
     /**
      * Deletes user accounts created before the cutoff whose email was never confirmed

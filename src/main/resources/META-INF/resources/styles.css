@@ -17,6 +17,23 @@
     gap: var(--vaadin-gap-m);
 }
 
+.public-page-column-wide {
+    max-width: 48rem;
+}
+
+/* Create-game dialog (UC-031) */
+.create-game-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-m);
+    width: min(24rem, 80vw);
+}
+
+.create-game-form p {
+    margin: 0;
+    color: var(--vaadin-text-color-secondary);
+}
+
 .public-page-brand {
     font-weight: 600;
     letter-spacing: 0.04em;

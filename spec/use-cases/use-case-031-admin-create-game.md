@@ -4,7 +4,7 @@
 
 **Goal:** As the admin, I want to create a new game and assign a user as its game master so that the game master can fill and start it (UC-011).
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
@@ -114,16 +114,16 @@ The admin clicks "Create game" on the Games page (`/admin/games`), which the sta
 
 > Tests verify the flows and business rules above. There is no separate acceptance-criteria list — the flows and rules *are* the acceptance criteria. The use case's test class, folder, and naming conventions are defined by the `/use-case-tests` skill — do not name a test class here.
 
-- [ ] Main Flow covered (steps 1–7)
-- [ ] AF-1, AF-2, AF-3, AF-4, AF-5 covered
-- [ ] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06 covered
+- [x] Main Flow covered (steps 1–7)
+- [x] AF-1, AF-2, AF-3, AF-4, AF-5 covered
+- [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06 covered
 
 ---
 
 ## UI Surface
 
 - **Games page (`/admin/games`):** list of all games with game number, name, status and game master, newest first; button "Create game". Reached from the start page through a "Games" button next to "Settings", shown to the admin only.
-- **Create-game dialog:** text field "Name" (optional, at most 40 characters), a selection "Game master" (username and email of each eligible user), buttons "Create" and "Cancel".
+- **Create-game dialog:** text field "Name" (optional, at most 40 characters; shows the default name, e.g. "Game 3", as placeholder), a selection "Game master" (username and email of each eligible user), buttons "Create" and "Cancel".
 - **Email to the game master:** subject "You are game master of game N: <name>", with the link to `/games/N/admin`.
 
 | Page | Access |

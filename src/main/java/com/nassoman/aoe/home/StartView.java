@@ -1,5 +1,6 @@
 package com.nassoman.aoe.home;
 
+import com.nassoman.aoe.games.GamesView;
 import com.nassoman.aoe.registration.RegisterView;
 import com.nassoman.aoe.security.LoginView;
 import com.nassoman.aoe.settings.AdminSettingsView;
@@ -34,8 +35,9 @@ public class StartView extends PublicPage {
             addContent(new Paragraph("You are logged in as " + authentication.getPrincipalName().orElse("") + "."));
             if (authentication.hasRole("ADMIN")) {
                 Button settingsButton = new Button("Settings", e -> getUI().ifPresent(ui -> ui.navigate(AdminSettingsView.class)));
-                settingsButton.addThemeVariants(ButtonVariant.PRIMARY);
-                actions.add(settingsButton);
+                Button gamesButton = new Button("Games", e -> getUI().ifPresent(ui -> ui.navigate(GamesView.class)));
+                gamesButton.addThemeVariants(ButtonVariant.PRIMARY);
+                actions.add(gamesButton, settingsButton);
             }
             actions.add(new Button("Log out", e -> authentication.logout()));
         } else {

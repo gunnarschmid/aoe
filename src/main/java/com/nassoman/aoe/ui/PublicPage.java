@@ -22,6 +22,11 @@ public abstract class PublicPage extends Main {
         add(column);
     }
 
+    /** A wider column, for pages with a table (e.g. the admin's games list). */
+    protected void useWideColumn() {
+        column.addClassName("public-page-column-wide");
+    }
+
     /** Adds components below the application name. */
     protected void addContent(Component... components) {
         column.add(components);

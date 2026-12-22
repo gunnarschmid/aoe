@@ -79,11 +79,12 @@ The user clicks "Log out" on any page shown to logged-in users (BR-03).
 
 ## UI Surface
 
-- **"Log out" button:** on every page shown to logged-in users. Today these are the start page and the admin settings page; later pages, such as the dashboard of UC-005, get it as well.
+- **"Log out" button:** on every page shown to logged-in users. Today these are the start page, the admin settings page and the admin's Games page (UC-031); later pages, such as the dashboard of UC-005, get it as well.
 - **Login page (UC-001):** after a logout, a short note "You have been logged out." above the login form.
 
 | Page | Access |
 |------|--------|
 | Start page (`/`) | Anonymous; shows "Log out" to logged-in users |
 | Admin settings (`/admin/settings`) | Admin |
+| Games (`/admin/games`, UC-031) | Admin |
 | Login (`/login`) | Anonymous |
