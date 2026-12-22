@@ -1,6 +1,6 @@
 # UC-011: Game Master Sets Up a New Game (Turn 0)
 
-> The admin creates a game and assigns its game master (admin use case, still to be specified). The game master then fills the eight seats from the waiting list, starts the game and generates the starting position ("Auswertung Runde 0"). Rulebook §0.1, §3.2, §8. Replaces UC-002 (superseded).
+> The admin creates a game and assigns its game master (UC-031). The game master then fills the eight seats from the waiting list, starts the game and generates the starting position ("Auswertung Runde 0"). Rulebook §0.1, §3.2, §8. Replaces UC-002 (superseded).
 
 ---
 
@@ -20,7 +20,7 @@
 
 ## Preconditions
 
-- The admin has created the game: it has a game_number and a name, status SETUP, and this user as its game master (Game.game_master_user_id).
+- The admin has created the game (UC-031): it has a game_number and a name, status SETUP, and this user as its game master (Game.game_master_user_id).
 - At least eight WAITING entries of users other than the game master exist on the NEW_GAME list.
 - Reference data (PlanetTemplate, PlanetDistance) is loaded.
 
@@ -90,13 +90,14 @@ GM clicks "Set up game" on the administration page of the game.
 | ID | Rule |
 |----|------|
 | BR-01 | A game always starts with exactly 8 empires. |
-| BR-02 | Game numbers are unique and sequential; the admin's creation of the game assigns it. |
+| BR-02 | Game numbers are unique and sequential; the admin's creation of the game assigns it (UC-031 BR-04). |
 | BR-03 | Every planet starts with 3 FP, 3 OP, 3 RP, 30 FUEL, 30 ORE, 30 RARE, 6 FY and 3 TY, plus its individual A, PR, PDU, FI and TR from the planet table. |
 | BR-04 | Home planets start with PM% 150; all other planets start with PM% 100. |
 | BR-05 | All PVs between empires start at 1; PV to neutral is 0 and cannot be changed. |
 | BR-06 | Players' identities are visible only to the GM; other players see only ruler names. |
 | BR-07 | The game master never gets a seat in their own game: their own waiting entry is not proposed, cannot be swapped in, and stays WAITING. The admin is never on a waiting list. |
 | BR-08 | Only the game's own game master can set it up and start it; the game master of another game cannot. |
+| BR-09 | The admin can open the game's administration page and set-up page read-only: they see the same data but cannot change anything, so "Set up game", "Start game" and all fields are not available to them. Any other user who is not the game's game master gets "not found", so game numbers reveal nothing. |
 
 ---
 
@@ -104,7 +105,7 @@ GM clicks "Set up game" on the administration page of the game.
 
 - [ ] Main Flow covered (steps 1–13)
 - [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-08 covered
+- [ ] BR-01 … BR-09 covered
 
 ---
 
@@ -116,5 +117,5 @@ GM clicks "Set up game" on the administration page of the game.
 
 | Page | Access |
 |------|--------|
-| Game administration, game set-up | Game master of the game |
+| Game administration (`/games/N/admin`), game set-up | Game master of the game; the admin read-only (BR-09) |
 | My games as game master | Any logged-in user except the admin; lists only the games they run |
