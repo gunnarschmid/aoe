@@ -95,6 +95,148 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     font-size: var(--aura-font-size-s);
 }
 
+/* Start page (UC-012) */
+.start-games {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+/* Turn report (UC-012) */
+/* Long and changing content: start at the top, so switching tabs does not move the page. */
+.public-page.turn-report-page {
+    align-items: flex-start;
+}
+
+.turn-report-page .public-page-column-wide {
+    max-width: 76rem;
+}
+
+.turn-report-header h1 {
+    margin-bottom: 0;
+}
+
+.public-page-column p.turn-report-subtitle {
+    margin: var(--vaadin-gap-xs) 0 0;
+}
+
+.turn-report-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--vaadin-gap-m);
+}
+
+.public-page-column p.turn-report-deadline {
+    margin: 0;
+    color: var(--vaadin-text-color);
+    font-weight: 500;
+}
+
+.turn-report-tabs {
+    width: 100%;
+}
+
+.turn-report-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-m);
+    padding-top: var(--vaadin-gap-m);
+}
+
+.turn-report-section h2,
+.turn-report-section h3 {
+    margin: var(--vaadin-gap-s) 0 0;
+}
+
+.turn-report-section h3 {
+    font-size: var(--aura-font-size-m);
+}
+
+.turn-report-grid::part(own-row) {
+    font-weight: 600;
+    background: var(--aura-accent-surface, var(--vaadin-background-container));
+}
+
+.turn-report-grid::part(gnp-cell) {
+    font-weight: 600;
+}
+
+.turn-report-status {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: var(--vaadin-gap-s);
+    margin: 0;
+}
+
+.turn-report-stat {
+    display: flex;
+    flex-direction: column;
+    padding: var(--vaadin-padding-s) var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+}
+
+.turn-report-stat-label {
+    align-self: start;
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.turn-report-stat-value {
+    font-size: var(--aura-font-size-l);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.abbr {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    cursor: help;
+}
+
+.pv-badge {
+    display: inline-block;
+    padding: 0 var(--vaadin-padding-s);
+    border-radius: var(--vaadin-radius-m);
+    font-size: var(--aura-font-size-s);
+    background: var(--vaadin-background-container);
+}
+
+.pv-badge.pv-0 {
+    color: var(--aura-red-text, inherit);
+}
+
+.pv-badge.pv-2 {
+    color: var(--aura-green-text, inherit);
+}
+
+.turn-report-news,
+.turn-report-message {
+    padding: var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-l);
+    background: var(--vaadin-background-container);
+}
+
+.turn-report-news-source {
+    font-size: var(--aura-font-size-s);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.public-page-column .turn-report-news p,
+.public-page-column .turn-report-message p {
+    margin: var(--vaadin-gap-xs) 0 0;
+    color: var(--vaadin-text-color);
+    white-space: pre-line;
+}
+
+.turn-report-message h3 {
+    margin: 0;
+}
+
 /* Game administration and set-up (UC-011) */
 .game-read-only-note {
     padding: var(--vaadin-padding-s) var(--vaadin-padding-m);

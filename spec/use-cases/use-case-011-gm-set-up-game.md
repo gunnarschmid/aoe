@@ -45,6 +45,7 @@ GM clicks "Set up game" on the administration page of the game.
 9. System creates the EmpireTurnStates for Turn 0: home planet = player number, PP 0, FM% 100, TM% 100, and the default names "Ruler N" and "Empire N" (N = player number) until the player renames them (UC-017).
 10. System creates PoliticalRelations for Turn 0 with every pair at 1.
 11. System creates an initial fleet in orbit for every planet that has initial FI/TR.
+11a. System computes the GNP table of Turn 0 (UC-023 Main Flow steps 2–3), shown in the first turn report (UC-012).
 12. System opens the GAME_LENGTH vote (10–30) and publishes a Galactic Media item (SYSTEM, VOTE, published) that announces the game and reminds players of the vote.
 13. System shows the game page; all eight players can now see their Turn 0 report (UC-012).
 

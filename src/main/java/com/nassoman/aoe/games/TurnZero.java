@@ -23,6 +23,7 @@ import com.nassoman.aoe.model.waitinglist.HomePlanetPreference;
 import com.nassoman.aoe.model.waitinglist.WaitingListEntry;
 import com.nassoman.aoe.model.waitinglist.WaitingListStatus;
 import com.nassoman.aoe.neutral.NeutralStrategies;
+import com.nassoman.aoe.report.GnpTable;
 import com.nassoman.aoe.repository.communication.NewsItemRepository;
 import com.nassoman.aoe.repository.galaxy.PlanetTemplateRepository;
 import com.nassoman.aoe.repository.game.EmpireRepository;
@@ -86,12 +87,13 @@ class TurnZero {
     private final NewsItemRepository news;
     private final PlanetTemplateRepository planets;
     private final NeutralStrategies strategies;
+    private final GnpTable gnpTable;
     private final Clock clock;
 
     TurnZero(GameTurnRepository turns, EmpireRepository empires, EmpireTurnStateRepository empireStates,
              PlanetTurnStateRepository planetStates, PoliticalRelationRepository relations, FleetRepository fleets,
              VoteRepository votes, NewsItemRepository news, PlanetTemplateRepository planets,
-             NeutralStrategies strategies, Optional<Clock> clock) {
+             NeutralStrategies strategies, GnpTable gnpTable, Optional<Clock> clock) {
         this.turns = turns;
         this.empires = empires;
         this.empireStates = empireStates;
@@ -102,6 +104,7 @@ class TurnZero {
         this.news = news;
         this.planets = planets;
         this.strategies = strategies;
+        this.gnpTable = gnpTable;
         this.clock = clock.orElse(Clock.systemUTC());
     }
 
@@ -183,6 +186,9 @@ class TurnZero {
                 }
             }
         }
+
+        // The GNP table of Turn 0 (UC-023), shown in the first turn report (UC-012)
+        gnpTable.compute(game, turn0);
 
         // Step 12 and AF-3
         votes.save(vote(game, VoteType.GAME_LENGTH, GAME_LENGTH_QUESTION, MIN_GAME_LENGTH, MAX_GAME_LENGTH));

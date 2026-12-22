@@ -1,4 +1,4 @@
-package com.nassoman.aoe.games;
+package com.nassoman.aoe.ui;
 
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.page.ExtendedClientDetails;
@@ -13,7 +13,7 @@ import java.util.Optional;
 /**
  * Deadlines are stored as instants and shown in the browser's time zone.
  */
-final class BrowserTime {
+public final class BrowserTime {
 
     private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("EEE d MMM yyyy, HH:mm", Locale.ENGLISH);
 
@@ -21,14 +21,14 @@ final class BrowserTime {
     }
 
     /** The browser's zone, or UTC when the browser has not reported one. */
-    static ZoneId zone() {
+    public static ZoneId zone() {
         return Optional.ofNullable(UI.getCurrent())
                 .map(ui -> ui.getPage().getExtendedClientDetails())
                 .map(ExtendedClientDetails::getZoneId)
                 .orElse(ZoneOffset.UTC);
     }
 
-    static String format(Instant instant) {
+    public static String format(Instant instant) {
         return instant == null ? "–" : FORMAT.format(instant.atZone(zone()));
     }
 }

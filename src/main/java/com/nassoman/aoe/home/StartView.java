@@ -3,6 +3,15 @@ package com.nassoman.aoe.home;
 import com.nassoman.aoe.games.GameSetupService;
 import com.nassoman.aoe.games.GamesView;
 import com.nassoman.aoe.games.MyGamesView;
+import com.nassoman.aoe.report.PlayerGame;
+import com.nassoman.aoe.report.TurnReportService;
+import com.nassoman.aoe.report.TurnReportView;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.ListItem;
+import com.vaadin.flow.component.html.UnorderedList;
+import com.vaadin.flow.router.RouterLink;
+
+import java.util.List;
 import com.nassoman.aoe.waitinglist.WaitingListView;
 import com.nassoman.aoe.registration.RegisterView;
 import com.nassoman.aoe.security.LoginView;
@@ -29,7 +38,8 @@ import com.vaadin.flow.spring.security.AuthenticationContext;
 @AnonymousAllowed
 public class StartView extends PublicPage {
 
-    public StartView(AuthenticationContext authentication, ApplicationSettingsService settings, GameSetupService games) {
+    public StartView(AuthenticationContext authentication, ApplicationSettingsService settings, GameSetupService games,
+                     TurnReportService reports) {
         addContent(new H1("Welcome"));
         Div actions = new Div();
         actions.addClassName("public-page-actions");
@@ -42,6 +52,16 @@ public class StartView extends PublicPage {
                 gamesButton.addThemeVariants(ButtonVariant.PRIMARY);
                 actions.add(gamesButton, settingsButton);
             } else {
+                // UC-012: the way into the turn reports, until the dashboard (UC-005) exists.
+                List<PlayerGame> playing = reports.gamesOf(authentication.getPrincipalName().orElse(""));
+                if (!playing.isEmpty()) {
+                    UnorderedList list = new UnorderedList();
+                    list.addClassName("start-games");
+                    playing.forEach(game -> list.add(new ListItem(new RouterLink(
+                            "Game " + game.gameNumber() + ": " + game.name() + " (player " + game.playerNumber() + ")",
+                            TurnReportView.class, TurnReportView.latest(game.gameNumber())))));
+                    addContent(new H2("Your games"), list);
+                }
                 // UC-010: everyone but the admin can join a waiting list.
                 Button join = new Button("Join a game", e -> getUI().ifPresent(ui -> ui.navigate(WaitingListView.class)));
                 join.addThemeVariants(ButtonVariant.PRIMARY);

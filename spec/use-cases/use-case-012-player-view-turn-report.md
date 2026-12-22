@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want to see my turn report so that I can assess my empire and plan my next orders.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -26,7 +26,7 @@
 
 ## Trigger
 
-Player opens a game from their dashboard, or selects an earlier turn in the turn selector.
+Player opens a game from their dashboard (UC-005; until it exists, from "Your games" on the start page), or selects an earlier turn in the turn selector.
 
 ---
 
@@ -59,9 +59,9 @@ Player opens a game from their dashboard, or selects an earlier turn in the turn
 ### AF-2: Foreign empire requested
 
 **Branches from:** Main Flow step 1
-**Condition:** Player tries to open another empire's report.
+**Condition:** Player tries to open the report of a game they have no empire in, or of a turn that is not evaluated yet. The URL names only the game and the turn, never an empire, so a player can only ever get their own report.
 
-1. System denies access ("Not your empire").
+1. System shows "not found", the same as for a game number that does not exist, so nothing about the game is revealed (as UC-011 BR-09). The game master has no empire either; they see the empires through UC-007.
 2. Use case ends.
 
 ### AF-3: No combat, no allies, no messages
@@ -87,7 +87,7 @@ Player opens a game from their dashboard, or selects an earlier turn in the turn
 |----|------|
 | BR-01 | A player sees planet details only for own planets, spied planets (snapshot of the previous turn) and planets in combat reports they are part of. |
 | BR-02 | PP appear only in the player's own status report, but are part of the public GNP table ranks. |
-| BR-03 | The ally report threshold is `2 × turn number + 10` fighters, summed per planet; it lists FI and TR in orbit and all ships in transit. |
+| BR-03 | The ally report threshold is `2 × turn number + 10` fighters, summed per destination planet over orbit and transit; a planet is reported when the sum reaches the threshold. It lists FI and TR in orbit and all ships in transit to that planet. |
 | BR-04 | Ally reports are sent automatically for every effective PV = 2, without any order. |
 | BR-05 | The reports of a turn never change after evaluation. |
 | BR-06 | The author of player press in the Galactic Media is never revealed; only the chosen signature is shown. |
@@ -97,18 +97,20 @@ Player opens a game from their dashboard, or selects an earlier turn in the turn
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–11)
-- [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-07 covered
+- [x] Main Flow covered (steps 1–11)
+- [x] AF-1, AF-2, AF-3 covered
+- [x] BR-01 … BR-07 covered
 
 ---
 
 ## UI Surface
 
-- Turn report page with tabs or sections: Overview (PV and status), Planets, Fleets, GNP, Combat, Intelligence (ally and spy reports, messages), Galactic Media.
-- Turn selector to browse earlier turns.
-- Glossary tooltips for all abbreviations (A, PR, HD, PM%, …).
+- Turn report page (`/games/N/report` for the latest turn, `/games/N/report/T` for turn T): heading "<ruler>, turn T", subtitle with game, empire name and player number, the turn selector and the next deadline in the browser's time zone.
+- Tabs: Overview (status as tiles, political relations with PV badges 0 hostile / 1 neutral / 2 allied), Planets, Fleets (own ships by planet and stage I, D … D+3; cargo in transit), GNP (12 ranks and GNP, own row highlighted), Combat, Intelligence (ally reports, spy reports, secret messages; "Unknown sender" when the sender is hidden), Galactic Media (source or press signature, then the text). Combat and Intelligence appear only when they have content (AF-3). For a turn after the empire left only Galactic Media is shown, with a note (AF-1).
+- Wide tables scroll sideways on small screens, with number and name kept in view.
+- Glossary tooltips for all abbreviations (A, PR, HD, PM%, Stage, …).
+- Start page: "Your games" lists the games the user plays in, each leading to its latest report.
 
 | Page | Access |
 |------|--------|
-| Turn report | Authenticated player (own empire) |
+| Turn report | Logged-in user with an empire in the game; everyone else "not found" (AF-2) |

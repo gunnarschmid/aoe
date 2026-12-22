@@ -141,7 +141,7 @@ class UC011GmSetUpGame extends SpringBrowserlessTest {
     /** Everything a started game references, child tables first. */
     @AfterEach
     void cleanUp() {
-        for (String table : List.of("news_item", "vote", "fleet", "political_relation", "empire_turn_state",
+        for (String table : List.of("gnp_entry", "news_item", "vote", "fleet", "political_relation", "empire_turn_state",
                 "planet_turn_state", "game_turn", "empire", "game", "home_planet_preference", "waiting_list_entry",
                 "password_reset", "email_confirmation", "app_user")) {
             jdbc.update("DELETE FROM " + table);
