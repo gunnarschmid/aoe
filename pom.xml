@@ -46,6 +46,11 @@
             <groupId>com.vaadin</groupId>
             <artifactId>vaadin-spring-boot-starter</artifactId>
         </dependency>
+        <!-- Basic utilities (strings, objects, validation); version managed by Spring Boot -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+        </dependency>
         <!-- Persistence: JPA, Flyway migrations, MariaDB (prod) and H2 (dev/test) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

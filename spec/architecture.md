@@ -63,3 +63,12 @@ com.example.specdriven/
 - **Reference data:** the galaxy seed data (`spec/datamodel/galaxy/*.csv`) is loaded by a Flyway migration.
 - **Connection settings** for MariaDB come from environment variables (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`), never from committed files.
 - **Transactions:** a turn evaluation runs in one transaction, so it is stored completely or not at all (UC-021 BR-02).
+
+---
+
+## 6. Coding Conventions
+
+- **Use libraries for basic operations before writing your own helpers.** For strings, collections, numbers, I/O, dates and similar general-purpose tasks, first use what the JDK, Spring or an established library already offers. Only write custom code when none of them covers the case.
+  - **Apache Commons Lang** (`commons-lang3`, already a dependency): `StringUtils`, `ObjectUtils`, `Validate`, `math.NumberUtils`, `RandomUtils`, `tuple.Pair` etc.
+  - Add further Apache Commons modules when needed, e.g. `commons-text` (text formatting, escaping, similarity), `commons-collections4` (collection utilities), `commons-io` (files and streams). Prefer versions managed by Spring Boot; add other dependencies only after asking (see the note at the top).
+  - Do not create general-purpose utility classes (`StringHelper`, `MyUtils`, …) that duplicate library functionality. Game-specific logic (e.g. GIP, HD, combat formulas) is domain code, not a utility, and belongs in the domain packages.
