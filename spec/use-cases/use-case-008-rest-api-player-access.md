@@ -1,13 +1,13 @@
-# UC-008: Player Accesses Game Data via REST API
+# UC-008: Player Accesses Games via REST API
 
-> A player retrieves their game data and submits turns using the REST API.
+> An external client (e.g. a mobile app) reads a player's games and turn reports and edits and submits orders through the REST API. It offers the same functionality as the web UI (UC-005, UC-006, UC-012 to UC-019).
 
 ---
 
-**Goal:** As an external application (e.g., mobile app), I want to call the REST API to access player game data and submit turns so that I can provide an alternative interface to the web UI.
+**Goal:** As an external application, I want to call the REST API to read a player's games and reports and to manage their orders so that I can offer an alternative to the web UI.
 
 **Status:** Pending
-**Date:** [YYYY-MM-DD]
+**Date:** 2026-12-22
 
 ---
 
@@ -20,84 +20,88 @@
 
 ## Preconditions
 
-- Player has valid authentication credentials (username/password or API token).
-- Player has joined at least one round.
-- API endpoints are accessible and functional.
+- The player has valid credentials and the client holds a valid token (`/api/auth/login`).
 
 ---
 
 ## Trigger
 
-External application makes an HTTP request to a REST API endpoint to retrieve or submit game data.
+The client sends an HTTP request to an API endpoint.
 
 ---
 
-## Main Flow — Retrieve Player Data
+## Main Flow — Read Games and Reports
 
-1. External app sends a GET request to `/api/player/rounds` with authentication headers.
-2. System validates the authentication token.
-3. System queries the database for all PlayerRoundState records for the authenticated player.
-4. System retrieves the latest TurnData for each round.
-5. System serializes the data to JSON and returns a 200 OK response with the player's rounds and game data.
+1. Client sends `GET /api/games`.
+2. System validates the token.
+3. System returns 200 with the player's games, with the same fields as the dashboard (UC-005 step 2).
+4. Client sends `GET /api/games/{gameId}/turns/{turnNumber}/report` (or `…/turns/latest/report`).
+5. System returns 200 with the turn report of the player's empire: PV overview, planets, GNP table, fleets, status, combat reports, ally, spy and message sections, and the Galactic Media (UC-012).
 
 ---
 
-## Main Flow — Submit Turn
+## Main Flow — Edit and Submit Orders
 
-1. External app sends a POST request to `/api/player/rounds/{roundId}/submit-turn` with turn data in JSON body and authentication headers.
-2. System validates the authentication token.
-3. System verifies that the round is ACTIVE and the player is a participant.
-4. System validates the turn data.
-5. System creates a TurnData record and updates PlayerRoundState.
-6. System returns a 200 OK response with the updated PlayerRoundState and confirmation of turn submission.
+1. Client sends `GET /api/games/{gameId}/orders` for the current turn.
+2. System returns 200 with the order sheet (created as DRAFT if none exists) and computed warnings.
+3. Client sends `PUT /api/games/{gameId}/orders` with the complete order sheet: production, flights, cargo, relations, home planet, renames, PP spending, press, messages and votes.
+4. System validates and stores it (UC-013 to UC-019) and returns 200 with the stored sheet and warnings.
+5. Client sends `POST /api/games/{gameId}/orders/submit`.
+6. System submits the sheet (UC-006) and returns 200 with status SUBMITTED and submitted_at.
 
 ---
 
 ## Alternative Flows
 
-### AF-1: Invalid or Missing Authentication
+### AF-1: Missing or invalid token
 
-**Branches from:** Main Flow step 2 (both flows)
-**Condition:** Authentication token is missing, invalid, or expired.
+**Branches from:** step 2 of either flow
+**Condition:** Token is missing, invalid or expired.
 
-1. System returns a 401 Unauthorized response with an error message.
-2. External app must re-authenticate or request a new token.
+1. System returns 401 Unauthorized.
 
-### AF-2: Player Not in Round
+### AF-2: Not a ruler in this game
 
-**Branches from:** Main Flow — Submit Turn, step 3
-**Condition:** Player has not joined the specified round.
+**Branches from:** any request with `{gameId}`
+**Condition:** The player has no Empire in the game.
 
-1. System returns a 403 Forbidden response with an error message: "You are not a participant in this round."
+1. System returns 403 Forbidden: "You are not a ruler in this game."
 
-### AF-3: Round Not Active
+### AF-3: Game or turn not found
 
-**Branches from:** Main Flow — Submit Turn, step 3
-**Condition:** Round status is ENDED.
+**Branches from:** any request with `{gameId}` or `{turnNumber}`
+**Condition:** The ID does not exist, or the turn is not evaluated yet.
 
-1. System returns a 400 Bad Request response with an error message: "This round is not active."
+1. System returns 404 Not Found.
 
-### AF-4: Validation Error
+### AF-4: Validation error
 
-**Branches from:** Main Flow — Submit Turn, step 4
-**Condition:** Turn data fails validation.
+**Branches from:** Orders flow step 4 or 6
+**Condition:** The sheet has blocking errors (UC-006 AF-1).
 
-1. System returns a 400 Bad Request response with detailed validation error messages.
+1. System returns 400 Bad Request with one error per field (section, row, field, message).
 
-### AF-5: Round Not Found
+### AF-5: Deadline passed or game not active
 
-**Branches from:** Main Flow — Submit Turn, step 3
-**Condition:** Round ID does not exist.
+**Branches from:** Orders flow steps 3–6
+**Condition:** The turn is no longer OPEN, the deadline has passed, or the game is ENDED.
 
-1. System returns a 404 Not Found response.
+1. System returns 409 Conflict: "Orders for turn (n) can no longer be changed."
+
+### AF-6: Withdraw submission
+
+**Branches from:** after Orders flow step 6
+**Condition:** Client sends `DELETE /api/games/{gameId}/orders/submit` before the deadline.
+
+1. System sets the sheet back to DRAFT (UC-006 AF-3) and returns 200.
 
 ---
 
 ## Postconditions
 
-- **On success (retrieve):** External app receives a 200 response with JSON containing all player rounds and latest game data.
-- **On success (submit):** External app receives a 200 response with updated PlayerRoundState and TurnData confirmation.
-- **On failure:** External app receives an appropriate HTTP error code (400, 401, 403, 404) with error details.
+- **On success (read):** The client has the player's games or the requested report.
+- **On success (orders):** The order sheet is stored or submitted exactly as through the web UI.
+- **On failure:** The client gets an error code (400, 401, 403, 404, 409) with details; nothing is changed.
 
 ---
 
@@ -105,24 +109,20 @@ External application makes an HTTP request to a REST API endpoint to retrieve or
 
 | ID | Rule |
 |----|------|
-| BR-01 | All REST API endpoints require authentication. |
-| BR-02 | Players can only access their own data via the API. |
-| BR-03 | Turn data submitted via API follows the same validation rules as the web UI. |
-| BR-04 | Successful turn submission returns the updated turn number and submission timestamp. |
-| BR-05 | API responses are in JSON format. |
+| BR-01 | All endpoints except login require authentication. |
+| BR-02 | A player can only access their own empires' data; the API never returns other players' identities. |
+| BR-03 | Orders sent through the API follow exactly the same validation and deadline rules as the web UI. |
+| BR-04 | `PUT …/orders` replaces the whole draft; partial updates are not supported. |
+| BR-05 | All requests and responses are JSON. |
 
 ---
 
 ## Tests
 
-- [ ] Main Flow (Retrieve) covered
-- [ ] Main Flow (Submit Turn) covered
-- [ ] AF-1 (invalid authentication) covered
-- [ ] AF-2 (player not in round) covered
-- [ ] AF-3 (round not active) covered
-- [ ] AF-4 (validation error) covered
-- [ ] AF-5 (round not found) covered
-- [ ] BR-01, BR-02, BR-03, BR-04, BR-05 covered
+- [ ] Main Flow (Read) covered
+- [ ] Main Flow (Orders) covered
+- [ ] AF-1 … AF-6 covered
+- [ ] BR-01 … BR-05 covered
 
 ---
 
@@ -130,14 +130,19 @@ External application makes an HTTP request to a REST API endpoint to retrieve or
 
 | Method | Endpoint | Purpose | Auth |
 |--------|----------|---------|------|
-| GET | `/api/player/rounds` | Retrieve all rounds joined by authenticated player | Required |
-| GET | `/api/player/rounds/{roundId}` | Retrieve game data for a specific round | Required |
-| POST | `/api/player/rounds/{roundId}/submit-turn` | Submit a turn for a round | Required |
-| POST | `/api/auth/login` | Authenticate and receive token | Not required |
-| POST | `/api/auth/logout` | Invalidate authentication token | Required |
+| POST | `/api/auth/login` | Authenticate and receive a token | Not required |
+| POST | `/api/auth/logout` | Invalidate the token | Required |
+| GET | `/api/games` | The player's games (dashboard data) | Required |
+| GET | `/api/games/{gameId}` | One game: header data, current turn, deadline | Required |
+| GET | `/api/games/{gameId}/turns/{turnNumber}/report` | Turn report of the player's empire (`latest` allowed) | Required |
+| GET | `/api/games/{gameId}/orders` | Order sheet of the current turn | Required |
+| PUT | `/api/games/{gameId}/orders` | Replace the order sheet of the current turn | Required |
+| POST | `/api/games/{gameId}/orders/submit` | Submit the order sheet | Required |
+| DELETE | `/api/games/{gameId}/orders/submit` | Withdraw the submission | Required |
+| GET | `/api/galaxy` | Reference data: planets, distances, map coordinates | Required |
 
 ---
 
 ## UI Surface
 
-This use case does not directly involve UI; it is consumed by external applications. However, documentation should be provided in the form of OpenAPI/Swagger specifications for the REST API.
+No UI of its own; it is used by external applications. The API is documented as an OpenAPI specification.

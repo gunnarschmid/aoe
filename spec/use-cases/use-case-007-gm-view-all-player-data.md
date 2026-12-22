@@ -1,79 +1,77 @@
-# UC-007: Game Master Views All Player Data in a Round
+# UC-007: Game Master Views All Empires of a Game
 
-> Game master views aggregated data from all players in a round.
+> The GM sees every empire of a game, including the identities hidden from players, and can open any empire's reports and orders.
 
 ---
 
-**Goal:** As a game master, I want to see all player data and turn submissions in a round so that I can monitor progress, evaluate the game state, and prepare for the next phase.
+**Goal:** As a game master, I want to see all empires, their players and their orders in my game so that I can monitor progress, answer rule questions and prepare the evaluation.
 
 **Status:** Pending
-**Date:** [YYYY-MM-DD]
+**Date:** 2026-12-22
 
 ---
 
 ## Actors
 
-- **Primary actor:** Game Master (authenticated admin user)
+- **Primary actor:** Game Master (ADMIN, GM of the game)
 
 ---
 
 ## Preconditions
 
 - User is authenticated and has the ADMIN role.
-- User is the admin who created the round.
-- Round exists and has at least one player participant.
+- User is the GM of the game.
 
 ---
 
 ## Trigger
 
-Game Master navigates to the round management page and clicks "View All Player Data" or similar.
+GM opens "Empires" on the game administration page.
 
 ---
 
 ## Main Flow
 
-1. System queries the database for all PlayerRoundState records in the round.
-2. System retrieves the most recent TurnData for each player.
-3. System displays a summary view listing all players in the round with their current turn number and last submission time.
-4. Actor clicks on a specific player to view their detailed game data and turn history.
-5. System retrieves and displays all TurnData records for that player in that round.
-6. System shows a detailed view of the player's current state and historical turns.
+1. System loads the eight Empires of the game.
+2. System shows one row per empire: player number, ruler and empire name, the player's username and email, status (ACTIVE / ELIMINATED / RESIGNED / VACANT), consecutive NMR count, order sheet status for the current turn with submitted_at, number of planets, and GNP position.
+3. Actor clicks an empire.
+4. System shows that empire's turn report for the latest evaluated turn (as in UC-012), with a turn selector for earlier turns.
+5. System also shows the empire's order sheet for the current turn, read-only, and its order sheets of earlier turns.
 
 ---
 
 ## Alternative Flows
 
-### AF-1: No Players in Round
+### AF-1: Permission denied
 
 **Branches from:** Main Flow step 1
-**Condition:** No PlayerRoundState records exist for the round.
+**Condition:** User is not the GM of this game.
 
-1. System displays an empty state message: "No players have joined this round yet."
+1. System shows "You do not have permission to view this game's empires."
 2. Use case ends.
 
-### AF-2: Permission Denied
+### AF-2: Game not found
 
 **Branches from:** Main Flow step 1
-**Condition:** Authenticated user is not the admin of this round.
+**Condition:** The game ID is invalid.
 
-1. System displays an error message: "You do not have permission to view this round's data."
+1. System shows "Game not found."
 2. Use case ends.
 
-### AF-3: Round Not Found
+### AF-3: Vacant seat
 
-**Branches from:** Main Flow step 1
-**Condition:** Round ID is invalid or the round no longer exists.
+**Branches from:** Main Flow step 2
+**Condition:** An empire is VACANT.
 
-1. System displays an error message: "Round not found."
-2. Use case ends.
+1. System shows the seat without a player and offers "Offer to stand-by" (UC-024).
+2. Continues with Main Flow step 3.
 
 ---
 
 ## Postconditions
 
-- **On success:** Game Master sees a summary of all players and their current progress; can click through to view detailed turn history for each player.
-- **On failure:** Game Master is shown an error message or empty state.
+- **On success:** GM sees the full state of every empire; nothing is changed.
+- **On failure:** No data is shown.
 
 ---
 
@@ -81,29 +79,27 @@ Game Master navigates to the round management page and clicks "View All Player D
 
 | ID | Rule |
 |----|------|
-| BR-01 | Only the round's admin can view all player data for that round. |
-| BR-02 | Aggregated view shows current turn number and last submission time for each player. |
-| BR-03 | Detailed player data shows all submitted turns in chronological order. |
-| BR-04 | Game Master can view data for both ACTIVE and ENDED rounds. |
+| BR-01 | Only the game's own GM sees all empires, player identities and contact details. |
+| BR-02 | The GM sees orders of the current turn, including drafts, but cannot edit them. |
+| BR-03 | The GM can view ACTIVE and ENDED games. |
+| BR-04 | The GM also sees the hidden authors of player press and the senders of secret messages. |
 
 ---
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–6)
-- [ ] AF-1 (no players in round) covered
-- [ ] AF-2 (permission denied) covered
-- [ ] AF-3 (round not found) covered
-- [ ] BR-01, BR-02, BR-03, BR-04 covered
+- [ ] Main Flow covered (steps 1–5)
+- [ ] AF-1, AF-2, AF-3 covered
+- [ ] BR-01 … BR-04 covered
 
 ---
 
 ## UI Surface
 
-- **Round Management Page:** Shows a summary table of all players in the round (name, current turn, last submission). Each player row is clickable.
-- **Player Detail View:** Displays the full turn history for a selected player, including all submitted TurnData with timestamps and game state information.
+- **Empires overview:** table of the eight empires with the columns of step 2.
+- **Empire detail:** turn report (UC-012 layout) plus read-only order sheet, with a turn selector.
 
 | Page | Access |
 |------|--------|
-| Round Management | Admin (round admin only) |
-| Player Detail View | Admin (round admin only) |
+| Empires overview | Admin (GM of the game) |
+| Empire detail | Admin (GM of the game) |

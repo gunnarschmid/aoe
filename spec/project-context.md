@@ -4,12 +4,12 @@
 
 ## 1. Vision
 
-The Ashes of Empire Evaluation System is a web application that manages game sessions for the tabletop game "The Ashes of Empire" (originally by Mike Costello and Harald Topf). It enables game masters to orchestrate multiple game rounds and allows players to view their game data and submit turns from both a web interface and via REST API (supporting future mobile apps). The system serves as the single source of truth for all game data and round progression.
+The Ashes of Empire Evaluation System is a web application that manages game sessions for the tabletop game "The Ashes of Empire" (originally by Mike Costello and Harald Topf). It enables game masters to run multiple games and allows players to view their turn reports and submit their orders from both a web interface and via REST API (supporting future mobile apps). The system serves as the single source of truth for all game data and turn progression.
 
 ## 2. Users
 
-- **Game Master (GM):** An authenticated user with elevated permissions who can start and end game rounds, view all player data, and manage the overall game progression.
-- **Player:** An authenticated user who can view only their own game data, submit their next turn, and monitor the game state within their round.
+- **Game Master (GM):** An authenticated user with elevated permissions who can start and end games, set turn deadlines, run turn evaluations, view all player data, and manage the overall game progression.
+- **Player:** An authenticated user who can view only their own game data, submit their orders for the next turn, and monitor the game state within their games.
 - **Mobile/External App:** A client consuming the REST API to access player game data and submit turns (future integration point).
 
 ## 3. Constraints
@@ -17,8 +17,9 @@ The Ashes of Empire Evaluation System is a web application that manages game ses
 - All data and business logic runs within the application itself — no external system integrations.
 - Game rules will be provided in a separate document and may be integrated into the application at a later phase.
 - Authentication and authorization are required; unauthenticated access is not permitted.
-- The application must support concurrent game rounds.
+- The application must support concurrent games.
 - Both Web UI and REST API must expose the same core functionality.
+- Out of scope: the postal-play money system of the rulebook (§1.4, §1.5): player accounts, turn fees, bonuses on credit, withholding reports for unpaid fees, refunds, and postage for express messages. Playing is free of charge; a paid model would be a new use case.
 
 > For technology stack and application structure details, see [`architecture.md`](architecture.md).
 

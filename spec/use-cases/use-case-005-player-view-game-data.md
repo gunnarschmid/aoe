@@ -1,13 +1,13 @@
-# UC-005: Player Views Their Game Data
+# UC-005: Player Views Their Games (Dashboard)
 
-> A player views their game state and history within a round.
+> A player sees all games they play in and opens one. The content of a single game's turn report is specified in [UC-012](use-case-012-player-view-turn-report.md).
 
 ---
 
-**Goal:** As a player, I want to view my game data and turn history so that I can understand my current state and what happened in previous turns.
+**Goal:** As a player, I want an overview of all my games so that I see at a glance where orders are due and can open each game.
 
 **Status:** Pending
-**Date:** [YYYY-MM-DD]
+**Date:** 2026-12-22
 
 ---
 
@@ -20,69 +20,58 @@
 ## Preconditions
 
 - User is authenticated and has the PLAYER role.
-- Player has joined at least one ACTIVE round (PlayerRoundState exists).
-- User is viewing their own player dashboard or a specific round view.
 
 ---
 
 ## Trigger
 
-Player navigates to their dashboard or selects a round they have joined.
+Player opens their dashboard (the start page after login).
 
 ---
 
 ## Main Flow
 
-1. System queries the database for all PlayerRoundState records for the current player.
-2. System retrieves the most recent TurnData for each round.
-3. System displays a list of rounds the player is participating in, showing round name, status, current turn number, and last submission time.
-4. Actor clicks on a specific round to view detailed game data.
-5. System retrieves all TurnData records for that PlayerRoundState.
-6. System displays the player's game state (from the latest TurnData) and a history of previous turns.
+1. System loads all Empires linked to the player, in ACTIVE and ENDED games.
+2. System shows one row per game: game number and name, the player's ruler name and player number, game status, current turn number, deadline, order sheet status for the current turn (none / DRAFT / SUBMITTED), and the player's current GNP position.
+3. System sorts active games by deadline (soonest first), followed by ended games.
+4. System also shows the player's waiting-list entries (UC-010) and any pending stand-by offer (UC-024).
+5. Actor clicks a game.
+6. System opens the latest turn report of that game (UC-012), with a link to the order sheet if the turn is OPEN.
 
 ---
 
 ## Alternative Flows
 
-### AF-1: Player Has No Joined Rounds
+### AF-1: No games yet
 
 **Branches from:** Main Flow step 1
-**Condition:** No PlayerRoundState records exist for the player.
+**Condition:** The player has no Empire in any game.
 
-1. System displays an empty state message: "You have not joined any rounds yet. Browse available rounds to join one."
+1. System shows an empty state: "You are not playing in any game yet." with a link to the waiting list (UC-010).
 2. Use case ends.
 
-### AF-2: Round Has No Turn Data
+### AF-2: Foreign game requested
 
 **Branches from:** Main Flow step 5
-**Condition:** PlayerRoundState exists but no TurnData has been submitted yet.
+**Condition:** The player opens a game (e.g. by URL) in which they have no Empire.
 
-1. System displays a message: "No turns have been submitted yet."
-2. System shows only the initial game state (empty or default state).
-3. Use case continues.
-
-### AF-3: Permission Denied
-
-**Branches from:** Main Flow step 4
-**Condition:** Player attempts to view another player's game data for the same round.
-
-1. System displays an error message: "You do not have permission to view this data."
+1. System shows "You are not a ruler in this game."
 2. Use case ends.
 
-### AF-4: Round Not Found
+### AF-3: Game not found
 
-**Branches from:** Main Flow step 4
-**Condition:** Round ID or PlayerRoundState ID is invalid.
+**Branches from:** Main Flow step 5
+**Condition:** The game ID is invalid.
 
-1. System displays an error message: "Round not found."
+1. System shows "Game not found."
 2. Use case ends.
 
 ---
 
 ## Postconditions
 
-- **On success:** Player sees their game data, turn history, and current state for the selected round.
-- **On failure:** Player remains on the dashboard or is shown an error message.
+- **On success:** Player sees their games and opens the selected game's report.
+- **On failure:** Player stays on the dashboard with an error message.
 
 ---
 
@@ -90,30 +79,25 @@ Player navigates to their dashboard or selects a round they have joined.
 
 | ID | Rule |
 |----|------|
-| BR-01 | Players can only view their own game data, not other players'. |
-| BR-02 | Turn history is displayed in chronological order (oldest to newest). |
-| BR-03 | Current turn number and last submission timestamp are always displayed. |
-| BR-04 | Game data is stored as JSON in TurnData and displayed to the player. |
+| BR-01 | A player only sees games in which they hold an Empire, and only their own empire's data. |
+| BR-02 | A seat the player left (RESIGNED) or was removed from still appears, read-only, up to the last turn they played. |
+| BR-03 | Games whose current turn has no SUBMITTED order sheet from the player are highlighted. |
+| BR-04 | The planned game length is never shown (it is secret, UC-019 BR-01). |
 
 ---
 
 ## Tests
 
 - [ ] Main Flow covered (steps 1–6)
-- [ ] AF-1 (no joined rounds) covered
-- [ ] AF-2 (no turn data yet) covered
-- [ ] AF-3 (permission denied) covered
-- [ ] AF-4 (round not found) covered
-- [ ] BR-01, BR-02, BR-03, BR-04 covered
+- [ ] AF-1, AF-2, AF-3 covered
+- [ ] BR-01 … BR-04 covered
 
 ---
 
 ## UI Surface
 
-- **Player Dashboard:** Lists all rounds the player has joined, with round name, status, current turn, and last submission time. Each round is clickable.
-- **Round Game Data View:** Displays the current game state (from latest TurnData) and a list/timeline of previous turn submissions with timestamps and details.
+- **Player dashboard:** table or cards of the player's games with the columns of step 2; a highlight for orders due; a section for waiting-list entries and stand-by offers.
 
 | Page | Access |
 |------|--------|
-| Player Dashboard | Authenticated Player |
-| Round Game Data | Authenticated Player (own data only) |
+| Player dashboard | Authenticated player |

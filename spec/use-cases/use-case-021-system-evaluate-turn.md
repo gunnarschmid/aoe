@@ -1,0 +1,110 @@
+# UC-021: System Evaluates a Turn
+
+> The evaluation engine processes all order sheets of a turn in the fixed order of the rulebook and produces the next snapshot. Rulebook §7.1–§7.11, §4.41–§4.46, §6.1, §6.35.
+
+---
+
+**Goal:** As a game master, I want the system to evaluate all orders of a turn by the rules so that every player gets a correct new turn report.
+
+**Status:** Pending
+**Date:** 2026-12-22
+
+---
+
+## Actors
+
+- **Primary actor:** Game Master (starts the evaluation)
+- **Secondary actors:** Evaluation engine (system)
+
+---
+
+## Preconditions
+
+- Game is ACTIVE; the current Turn is OPEN and its deadline has passed (or all orders are in, UC-020 AF-2).
+
+---
+
+## Trigger
+
+GM clicks "Evaluate turn".
+
+---
+
+## Main Flow
+
+1. System sets the Turn to EVALUATING and locks all order sheets. Empires without a SUBMITTED sheet are recorded as NMR (UC-024).
+2. **Diplomacy & admin (§7.1):** System applies RelationOrders (effective PV = minimum of both sides), home planet changes and renames.
+3. **Cargo loading (§7.2):** System loads cargo ships from orders (whole ships only); it removes the goods and TR from the origin and creates CargoShipments.
+4. **Movement (§7.3):** System creates fleets from FlightOrders, moves every fleet and cargo shipment one stage closer, and turns arrivals into orbit fleets. Neutral planets launch fleets according to their strategy (UC-027).
+5. **Production orders (§7.4):** For each planet, System builds in the order PDU, FP, OP, RP, FY, TY, FI, TR, cutting what exceeds A, stock or yards, and publishes "… short on (planet)" news. Neutral planets produce according to their strategy (UC-027).
+6. **Revolts (§7.5):** For every owned planet with PDU < HD, and for all planets of an empire with PP < 0, System destroys a random 0 … HD PDU (PM% −1 each). If no PDU are left, the planet becomes neutral with PM% 50. Revolts and revolutions are published.
+7. **Output & growth (§7.6):** System adds `int(plants × PR)` to FUEL/ORE/RARE, capped at `plants × 10`. It then recalculates PM% (+10, max 250) and GIP, grows A and PR for every multiple of 40 / 200 that GIP passes above the planet's `gip_high_water` (BR-06), raises the high-water mark, and recalculates HD. On neutral planets PDU is set to at least HD.
+8. **Political points:** System applies +1 PP per effective PV = 2 and −1 PP per PV = 0, then PP spending (spying, research with 50 % chance each).
+9. **Combat (§7.7, §7.8):** System resolves space combat and landing attempts on every planet with a hostile fleet in orbit (UC-022).
+10. **Cargo unloading (§7.9):** System unloads arrived cargo where the planet's owner has an own FI in orbit; goods go to the owner, the ships become the owner's TR, and surplus over storage is lost. Other cargo waits in D+0.
+11. **Scoring & end (§7.10, §7.11):** System computes the GNP table and checks the victory conditions (UC-023).
+12. System writes all snapshots for the new turn, publishes the Galactic Media, delivers secret messages and spy/ally reports, and sets the Turn to EVALUATED.
+13. If the game continues, System opens the next Turn with a new deadline (default: same interval as before).
+
+---
+
+## Alternative Flows
+
+### AF-1: Engine error
+
+**Branches from:** any step 2–12
+**Condition:** An unexpected error occurs.
+
+1. System rolls back all changes of this evaluation, sets the Turn back to OPEN with the sheets locked, and shows the error to the GM.
+2. Use case ends.
+
+### AF-2: Game ends
+
+**Branches from:** Main Flow step 11
+**Condition:** A victory or end condition is met.
+
+1. System ends the game (UC-023) and does not open a new turn.
+
+---
+
+## Postconditions
+
+- **On success:** Snapshots for turn n exist, the reports are visible, and turn n+1 is OPEN (or the game is ENDED).
+- **On failure:** No snapshot of turn n is written; the GM can retry.
+
+---
+
+## Business Rules
+
+| ID | Rule |
+|----|------|
+| BR-01 | The phase order 7.1 → 7.11 is fixed and is the same for every game. |
+| BR-02 | Evaluation is atomic: either every change of a turn is stored or none is. |
+| BR-03 | A finished evaluation cannot be repeated or changed (§1.7). |
+| BR-04 | Random decisions (revolts, research, neutral moves, ties) come from a seeded random source stored with the Turn, so an evaluation can be reproduced for auditing. |
+| BR-05 | HD is checked for revolts before growth: if A grows and pushes HD above PDU during growth, there is no revolt this turn. |
+| BR-06 | GIP = FP + OP + RP + int(A × PR / 20) + int(SP / 10). A rises by 1 for every multiple of 40, and PR by 0.016 for every multiple of 200, that GIP rises above the planet's highest GIP so far (`gip_high_water`). GIP falling and climbing back to a level already reached gives no growth. See data model "GIP High-Water Mark". |
+| BR-09 | PR never decreases. A decreases only by C0 cargo loading. `gip_high_water` never decreases and is kept on change of owner. |
+| BR-07 | HD = int((A − 1) / 40) + 1. |
+| BR-08 | Orders for planets or ships the empire no longer controls at that phase are skipped silently. |
+
+---
+
+## Tests
+
+- [ ] Main Flow covered (steps 1–13)
+- [ ] AF-1, AF-2 covered
+- [ ] BR-01 … BR-09 covered
+- [ ] GIP high-water: a planet whose GIP drops from 85 to 70 and climbs back to 85 gains no A; climbing to 125 gains +1 A (above 120); a later jump from 100 to 205 (mark 125) gains +2 A (above 160 and 200) and +0.016 PR (above 200).
+- [ ] Rulebook worked examples: 30 FP × PR 0.816 = 24 FUEL; 16 FP × PR 1.166 = 18 FUEL; 10 FP × PR 0.7 = 7 FUEL; storage of 16 FP = 160.
+
+---
+
+## UI Surface
+
+- "Evaluate turn" confirmation dialog listing the NMR empires.
+- Progress and result page for the GM, with a summary: combats, ownership changes, revolts, shortages.
+
+| Page | Access |
+|------|--------|
+| Turn management – Evaluate | Admin (GM of the game) |
