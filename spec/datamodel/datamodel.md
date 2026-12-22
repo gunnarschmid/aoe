@@ -2,7 +2,7 @@
 
 > Entity definitions and relationships. Derived from the Ashes of Empire rulebook (`aoe-regeln.pdf`, revision of the 1989 8th edition). Section references like (§6.24) point into that rulebook.
 
-> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`.
+> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`. `V3__user_registration.sql` adds the tables for user registration (UC-028).
 
 ## Terminology
 
@@ -51,7 +51,9 @@ The rulebook uses German terms and abbreviations. The data model uses English na
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **User** (table `app_user`) | id, username, password_hash, email, role (PLAYER \| ADMIN), enabled, created_at | Has many Empires; may be game master of many Games; has many WaitingListEntries |
+| **User** (table `app_user`) | id, username, username_key (lower-case username; unique), password_hash, email (stored trimmed and lower-case; unique), role (PLAYER \| ADMIN), enabled (false until the email is confirmed, UC-028), created_at | Has many Empires; may be game master of many Games; has many WaitingListEntries and EmailConfirmations |
+| **EmailConfirmation** | id, user_id, token_hash (SHA-256 of the link token; unique), created_at, expires_at (created_at + 24 h), used_at (nullable), invalidated_at (nullable; set when a newer link replaces it) | Belongs to User; deleted with it |
+| **AppSetting** (table `app_setting`) | setting_key (PK), setting_value (text; booleans as `true`/`false`), updated_at, updated_by_user_id (nullable) | Optionally references the User who changed it |
 | **WaitingListEntry** | id, user_id, list_type (NEW_GAME \| STANDBY), position, created_at, status (WAITING \| ASSIGNED \| DECLINED \| WITHDRAWN) | Belongs to User; has many HomePlanetPreferences |
 | **HomePlanetPreference** | id, waiting_list_entry_id, rank (1–8), planet_number (1–8) | Belongs to WaitingListEntry |
 | **HallOfFameEntry** | id, user_id, game_id, final_rank, final_gnp, victory_type | Belongs to User and Game |
@@ -244,6 +246,7 @@ Other constants: 8 empires, 40 planets, PM% +10 per turn up to 250 and 50 after 
 
 ```
 User ──< WaitingListEntry ──< HomePlanetPreference
+User ──< EmailConfirmation
 User (GM) ──< Game
 Game ──< Turn
 Game ──< Empire >── User (player)

@@ -6,13 +6,20 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.Locale;
 
 /**
  * An account (player or game master). Table app_user because USER is reserved.
+ * <p>
+ * Username and email are unique regardless of case (UC-028 BR-01, BR-02). Because the
+ * databases compare text differently, uniqueness is enforced on normalized values:
+ * {@code usernameKey} is the lower-case username, and the email is stored trimmed and
+ * lower-case. Both are set by the setters.
  */
 @Entity
 @Table(name = "app_user")
@@ -20,6 +27,9 @@ public class AppUser extends AbstractEntity {
 
     @Column(name = "username", nullable = false, length = 50)
     private String username;
+
+    @Column(name = "username_key", nullable = false, length = 50)
+    private String usernameKey;
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
@@ -46,8 +56,16 @@ public class AppUser extends AbstractEntity {
         return username;
     }
 
+    /**
+     * Sets the username as the user typed it, and its lower-case key.
+     */
     public void setUsername(String username) {
         this.username = username;
+        this.usernameKey = usernameKey(username);
+    }
+
+    public String getUsernameKey() {
+        return usernameKey;
     }
 
     public String getPasswordHash() {
@@ -62,8 +80,11 @@ public class AppUser extends AbstractEntity {
         return email;
     }
 
+    /**
+     * Stores the email trimmed and in lower case.
+     */
     public void setEmail(String email) {
-        this.email = email;
+        this.email = normalizeEmail(email);
     }
 
     public Role getRole() {
@@ -88,5 +109,19 @@ public class AppUser extends AbstractEntity {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    /**
+     * The key under which a username is unique: the username in lower case.
+     */
+    public static String usernameKey(String username) {
+        return StringUtils.lowerCase(username, Locale.ROOT);
+    }
+
+    /**
+     * The form in which an email is stored and compared: trimmed and in lower case.
+     */
+    public static String normalizeEmail(String email) {
+        return StringUtils.lowerCase(StringUtils.trim(email), Locale.ROOT);
     }
 }
