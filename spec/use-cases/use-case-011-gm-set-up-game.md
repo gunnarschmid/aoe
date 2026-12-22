@@ -1,10 +1,10 @@
 # UC-011: Game Master Sets Up a New Game (Turn 0)
 
-> The GM opens a new game from the waiting list, assigns the eight seats and generates the starting position ("Auswertung Runde 0"). Rulebook §0.1, §3.2, §8. Replaces UC-002 (superseded).
+> The admin creates a game and assigns its game master (admin use case, still to be specified). The game master then fills the eight seats from the waiting list, starts the game and generates the starting position ("Auswertung Runde 0"). Rulebook §0.1, §3.2, §8. Replaces UC-002 (superseded).
 
 ---
 
-**Goal:** As a game master, I want to create a game from eight waiting players so that each receives their starting position and can submit the first turn.
+**Goal:** As the game master of a new game, I want to fill it with eight waiting players and start it so that each receives their starting position and can submit the first turn.
 
 **Status:** Pending
 **Date:** 2026-12-22
@@ -13,39 +13,40 @@
 
 ## Actors
 
-- **Primary actor:** Game Master (ADMIN)
+- **Primary actor:** Game Master of the game
 - **Secondary actors:** Players on the NEW_GAME waiting list
 
 ---
 
 ## Preconditions
 
-- User has the ADMIN role.
-- At least eight WAITING entries exist on the NEW_GAME list.
+- The admin has created the game: it has a game_number and a name, status SETUP, and this user as its game master (Game.game_master_user_id).
+- At least eight WAITING entries of users other than the game master exist on the NEW_GAME list.
 - Reference data (PlanetTemplate, PlanetDistance) is loaded.
 
 ---
 
 ## Trigger
 
-GM clicks "Create game" on the game administration page.
+GM clicks "Set up game" on the administration page of the game.
 
 ---
 
 ## Main Flow
 
-1. System proposes the first eight players of the NEW_GAME list.
-2. Actor confirms or swaps players, and enters a game name, the first deadline (ZAT) and the neutral planet strategy (UC-026; default CLASSIC).
-3. System assigns home planets 1–8 by honouring preferences in list order; conflicts and empty slots are decided by lot.
-4. System creates the Game with the next game_number, status ACTIVE and current_turn_number 0.
-5. System creates eight Empires (player_number = home planet number) and marks the waiting entries ASSIGNED.
-6. System creates Turn 0 (EVALUATED) and Turn 1 (OPEN, with the deadline).
-7. System copies all 40 PlanetTemplates into PlanetTurnStates for Turn 0: planets 1–8 owned by their empire, 9–16 owned by empires 1–8 as origin colonies, 17–40 neutral. Each planet's `gip_high_water` is set to its starting GIP, and each neutral planet gets its strategy (UC-026).
-8. System creates the EmpireTurnStates for Turn 0: home planet = player number, PP 0, FM% 100, TM% 100, and default ruler names.
-9. System creates PoliticalRelations for Turn 0 with every pair at 1.
-10. System creates an initial fleet in orbit for every planet that has initial FI/TR.
-11. System opens the GAME_LENGTH vote (10–30) and publishes a Galactic Media item that reminds players of it.
-12. System shows the game page; all eight players can now see their Turn 0 report (UC-012).
+1. System proposes the first eight players of the NEW_GAME list, skipping the game master's own entry (BR-07).
+2. GM confirms or swaps players.
+3. GM enters the first deadline (ZAT) and picks the neutral planet strategy (UC-026; default CLASSIC), then clicks "Start game".
+4. System assigns home planets 1–8 by honouring preferences in list order; conflicts and empty slots are decided by lot.
+5. System sets the game to status ACTIVE with current_turn_number 0.
+6. System creates eight Empires (player_number = home planet number) and marks the waiting entries ASSIGNED.
+7. System creates Turn 0 (EVALUATED) and Turn 1 (OPEN, with the deadline).
+8. System copies all 40 PlanetTemplates into PlanetTurnStates for Turn 0: planets 1–8 owned by their empire, 9–16 owned by empires 1–8 as origin colonies, 17–40 neutral. Each planet's `gip_high_water` is set to its starting GIP, and each neutral planet gets its strategy (UC-026).
+9. System creates the EmpireTurnStates for Turn 0: home planet = player number, PP 0, FM% 100, TM% 100, and default ruler names.
+10. System creates PoliticalRelations for Turn 0 with every pair at 1.
+11. System creates an initial fleet in orbit for every planet that has initial FI/TR.
+12. System opens the GAME_LENGTH vote (10–30) and publishes a Galactic Media item that reminds players of it.
+13. System shows the game page; all eight players can now see their Turn 0 report (UC-012).
 
 ---
 
@@ -54,33 +55,33 @@ GM clicks "Create game" on the game administration page.
 ### AF-1: Not enough players
 
 **Branches from:** Main Flow step 1
-**Condition:** Fewer than eight WAITING entries.
+**Condition:** Fewer than eight WAITING entries of users other than the game master.
 
-1. System disables "Create game" and shows how many players are missing.
+1. System disables "Start game" and shows how many players are missing.
 2. Use case ends.
 
 ### AF-2: Deadline in the past
 
-**Branches from:** Main Flow step 2
+**Branches from:** Main Flow step 3
 **Condition:** The deadline is not in the future.
 
 1. System shows a validation error.
-2. Returns to Main Flow step 2.
+2. Returns to Main Flow step 3.
 
 ### AF-3: Additional rule questions
 
-**Branches from:** Main Flow step 11
+**Branches from:** Main Flow step 12
 **Condition:** GM adds further questions (e.g. deadline rhythm, rule deviations).
 
 1. System creates one RULE_QUESTION vote per question.
-2. Returns to Main Flow step 12.
+2. Returns to Main Flow step 13.
 
 ---
 
 ## Postconditions
 
 - **On success:** An ACTIVE game with 8 empires, a complete Turn 0 snapshot and an OPEN Turn 1 exists.
-- **On failure:** Nothing is created; waiting entries are unchanged.
+- **On failure:** The game stays in SETUP; no empires, turns or snapshots are created; waiting entries are unchanged.
 
 ---
 
@@ -89,27 +90,31 @@ GM clicks "Create game" on the game administration page.
 | ID | Rule |
 |----|------|
 | BR-01 | A game always starts with exactly 8 empires. |
-| BR-02 | Game numbers are unique and sequential. |
+| BR-02 | Game numbers are unique and sequential; the admin's creation of the game assigns it. |
 | BR-03 | Every planet starts with 3 FP, 3 OP, 3 RP, 30 FUEL, 30 ORE, 30 RARE, 6 FY and 3 TY, plus its individual A, PR, PDU, FI and TR from the planet table. |
 | BR-04 | Home planets start with PM% 150; all other planets start with PM% 100. |
 | BR-05 | All PVs between empires start at 1; PV to neutral is 0 and cannot be changed. |
 | BR-06 | Players' identities are visible only to the GM; other players see only ruler names. |
+| BR-07 | The game master never gets a seat in their own game: their own waiting entry is not proposed, cannot be swapped in, and stays WAITING. The admin is never on a waiting list. |
+| BR-08 | Only the game's own game master can set it up and start it; the game master of another game cannot. |
 
 ---
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–12)
+- [ ] Main Flow covered (steps 1–13)
 - [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-06 covered
+- [ ] BR-01 … BR-08 covered
 
 ---
 
 ## UI Surface
 
-- Create-game dialog: proposed players (swappable), name, first deadline, optional rule questions.
-- Game administration page: list of games with number, status and current turn.
+- Game set-up page: proposed players (swappable), first deadline, neutral strategy, optional rule questions, "Start game".
+- Game administration page of one game: number, name, status and current turn, with "Set up game" while the game is in SETUP.
+- "My games as game master": the list of games the user runs, each leading to its administration page.
 
 | Page | Access |
 |------|--------|
-| Game administration | Admin |
+| Game administration, game set-up | Game master of the game |
+| My games as game master | Any logged-in user except the admin; lists only the games they run |

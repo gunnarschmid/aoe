@@ -13,12 +13,13 @@
 
 ## Actors
 
-- **Primary actor:** Game Master (ADMIN, GM of the game)
+- **Primary actor:** Game Master of the game
 
 ---
 
 ## Preconditions
 
+- User is the game master of the game (Game.game_master_user_id).
 - Game is ACTIVE.
 
 ---
@@ -91,4 +92,4 @@ GM opens the Galactic Media editor of the current or the upcoming turn.
 
 | Page | Access |
 |------|--------|
-| Galactic Media editor | Admin (GM of the game) |
+| Galactic Media editor | Game master of the game |

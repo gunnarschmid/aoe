@@ -62,7 +62,7 @@ The visitor opens the login page (`/login`): directly, with "Log in" on the star
 ### AF-3: Account disabled
 
 **Branches from:** Main Flow step 4
-**Condition:** The password is correct, the email is confirmed, but an admin has disabled the account.
+**Condition:** The password is correct, the email is confirmed, but the admin has disabled the account.
 
 1. System shows the error "Account not active" with the text "Your account is not active. Contact the administrator."
 2. Use case ends.
@@ -109,8 +109,8 @@ The visitor opens the login page (`/login`): directly, with "Log in" on the star
 | BR-03 | A session stays alive as long as a browser tab of the application is open. After the last tab is closed, the session ends after an idle timeout of 30 minutes; the timeout is configurable. Logging out (UC-009) or a password reset (UC-030 BR-07) ends it at once. |
 | BR-04 | The username is compared regardless of case. The session carries the spelling stored with the account. |
 | BR-05 | The login page reveals the state of an account only after the correct password: an unknown username and a wrong password get the same message (AF-1), also for disabled and unconfirmed accounts. |
-| BR-06 | Only enabled accounts can log in. Whether a disabled account awaits email confirmation (AF-2) or was disabled by an admin (AF-3) is decided by the account's email confirmation (UC-028 BR-06, UC-030 BR-06). |
-| BR-07 | The account's role becomes its access: PLAYER or ADMIN. Admin pages require ADMIN. |
+| BR-06 | Only enabled accounts can log in. Whether a disabled account awaits email confirmation (AF-2) or was disabled by the admin (AF-3) is decided by the account's email confirmation (UC-028 BR-06, UC-030 BR-06). |
+| BR-07 | The account's role becomes its account-wide access: USER (still stored as PLAYER until the role rename, see the data model) or ADMIN. Admin pages require ADMIN. Being game master or player is not a role: it is decided per game (data model, "Roles and Game Membership"). |
 | BR-08 | The session id changes at login (protection against session fixation). |
 
 ---

@@ -107,4 +107,4 @@ GM clicks "Evaluate turn".
 
 | Page | Access |
 |------|--------|
-| Turn management – Evaluate | Admin (GM of the game) |
+| Turn management – Evaluate | Game master of the game |

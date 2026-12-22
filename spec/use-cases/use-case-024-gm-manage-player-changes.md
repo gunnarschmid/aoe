@@ -13,7 +13,7 @@
 
 ## Actors
 
-- **Primary actor:** Game Master (ADMIN, GM of the game)
+- **Primary actor:** Game Master of the game
 - **Secondary actors:** Resigning player; stand-by player
 
 ---
@@ -21,6 +21,7 @@
 ## Preconditions
 
 - Game is ACTIVE.
+- For the GM's actions: user is the game master of the game (Game.game_master_user_id).
 
 ---
 
@@ -83,8 +84,10 @@ One of: an evaluation records an NMR (UC-021 step 1); a player clicks "Leave gam
 | BR-01 | Two missed turns in a row mean the player is no longer interested in the game. |
 | BR-02 | A player can leave at any time without giving a reason. |
 | BR-03 | Stand-by players have no say in which game or seat they get. |
-| BR-04 | A stand-by player is never placed in a game they already play in. |
+| BR-04 | A stand-by player is never placed in a game they already play in or run as its game master. |
 | BR-05 | Without orders, nothing is built and nothing moves except ships already in transit; PV stays the same. |
+| BR-06 | The game master can never take over an empire of their own game. |
+| BR-07 | When the admin disables a player's account, the empire stays in the game and counts as NMR every turn until the GM hands it to another user. |
 
 ---
 
@@ -103,5 +106,5 @@ One of: an evaluation records an NMR (UC-021 step 1); a player clicks "Leave gam
 
 | Page | Access |
 |------|--------|
-| Game players | Admin (GM of the game) |
+| Game players | Game master of the game |
 | Stand-by offer | Authenticated (offered player) |

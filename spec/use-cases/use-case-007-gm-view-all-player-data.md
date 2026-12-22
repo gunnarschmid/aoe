@@ -13,13 +13,13 @@
 
 ## Actors
 
-- **Primary actor:** Game Master (ADMIN, GM of the game)
+- **Primary actor:** Game Master of the game
 
 ---
 
 ## Preconditions
 
-- User is authenticated and has the ADMIN role.
+- User is the game master of the game (Game.game_master_user_id).
 - User is the GM of the game.
 
 ---
@@ -101,5 +101,5 @@ GM opens "Empires" on the game administration page.
 
 | Page | Access |
 |------|--------|
-| Empires overview | Admin (GM of the game) |
-| Empire detail | Admin (GM of the game) |
+| Empires overview | Game master of the game |
+| Empire detail | Game master of the game |

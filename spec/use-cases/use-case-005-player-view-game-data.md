@@ -13,13 +13,13 @@
 
 ## Actors
 
-- **Primary actor:** Player (authenticated user with PLAYER role)
+- **Primary actor:** Player (a user who holds an Empire in at least one game)
 
 ---
 
 ## Preconditions
 
-- User is authenticated and has the PLAYER role.
+- User is authenticated and is not the admin.
 
 ---
 

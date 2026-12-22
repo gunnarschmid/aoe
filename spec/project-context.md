@@ -8,9 +8,11 @@ The Ashes of Empire Evaluation System is a web application that manages game ses
 
 ## 2. Users
 
-- **Game Master (GM):** An authenticated user with elevated permissions who can start and end games, set turn deadlines, run turn evaluations, view all player data, and manage the overall game progression.
-- **Player:** An authenticated user who can view only their own game data, submit their orders for the next turn, and monitor the game state within their games.
-- **Visitor:** Someone who is not logged in. A visitor can see the start page, log in, create a player account while an admin has opened registration (UC-028), and reset a forgotten password (UC-030). Visitors never see game data.
+- **Admin:** The one administrator account of an installation, created from environment variables at startup (UC-029). Only the admin can create new games and assign their game master, disable, re-enable and delete user accounts, and open or close registration. The admin does not play and does not run games; a person who wants to do that as well uses a second, ordinary account.
+- **User:** Anyone with an ordinary account. Whether a user is a game master or a player is decided per game, not by the account: the same user can run one game and play in another.
+- **Game Master (GM):** The user the admin has assigned to run one particular game. Each game has exactly one game master, whom the admin can replace. The game master sets up the game (players, home planets, neutral strategy), starts and ends it, sets turn deadlines, runs turn evaluations, sees all player data of that game, and manages its progression. A game master has no rights in other games.
+- **Player:** A user who holds an empire in a game. A player sees only their own data of that game, submits orders for the next turn, and follows the game state. In any one game a user is either its game master or a player, never both.
+- **Visitor:** Someone who is not logged in. A visitor can see the start page, log in, create an account while the admin has opened registration (UC-028), and reset a forgotten password (UC-030). Visitors never see game data.
 - **Mobile/External App:** A client consuming the REST API to access player game data and submit turns (future integration point).
 
 ## 3. Constraints
@@ -20,6 +22,8 @@ The Ashes of Empire Evaluation System is a web application that manages game ses
 - Game rules will be provided in a separate document and may be integrated into the application at a later phase.
 - Authentication and authorization are required for everything except a small set of public pages: the start page, login, sign-up with email confirmation, and password reset. All game data requires login.
 - The application must support concurrent games.
+- Access to game data depends on the user's part in that game (game master or player), not on an account-wide role. Only the admin's rights are account-wide.
+- Game history is never changed after the fact. Accounts that have taken part in a game are therefore not deleted but anonymized: their personal data is removed and their empire stays in the history as a former player. Only accounts that never took part in a game are deleted completely.
 - Both Web UI and REST API must expose the same core functionality.
 - Out of scope: the postal-play money system of the rulebook (§1.4, §1.5): player money accounts, turn fees, bonuses on credit, withholding reports for unpaid fees, refunds, and postage for express messages. Playing is free of charge; a paid model would be a new use case.
 

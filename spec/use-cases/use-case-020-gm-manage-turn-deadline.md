@@ -13,12 +13,13 @@
 
 ## Actors
 
-- **Primary actor:** Game Master (ADMIN, GM of the game)
+- **Primary actor:** Game Master of the game
 
 ---
 
 ## Preconditions
 
+- User is the game master of the game (Game.game_master_user_id).
 - Game is ACTIVE and the current Turn is OPEN.
 
 ---
@@ -91,4 +92,4 @@ GM opens the game's turn management page.
 
 | Page | Access |
 |------|--------|
-| Turn management | Admin (GM of the game) |
+| Turn management | Game master of the game |

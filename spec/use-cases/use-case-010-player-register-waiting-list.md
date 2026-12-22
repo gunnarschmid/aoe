@@ -13,13 +13,13 @@
 
 ## Actors
 
-- **Primary actor:** Player (authenticated user with PLAYER role)
+- **Primary actor:** User who wants to play (any account except the admin)
 
 ---
 
 ## Preconditions
 
-- User is authenticated.
+- User is authenticated and is not the admin (the admin never plays).
 - User has no WAITING entry on the chosen list yet.
 
 ---
@@ -83,7 +83,7 @@ Player opens "Join a game" and chooses "New game" or "Stand-by".
 |----|------|
 | BR-01 | Preferences are only for home planets 1–8, each planet at most once, ranked in descending priority. |
 | BR-02 | Stand-by entries have no planet preferences; the seat is assigned by the system (UC-024). |
-| BR-03 | A stand-by player is never assigned to a game in which they already play. |
+| BR-03 | A stand-by player is never assigned to a game in which they already play or which they run as its game master. |
 | BR-04 | A player who declines a stand-by seat is put back at the end of the stand-by list. |
 | BR-05 | Lists are ordered first-come, first-served by created_at. |
 

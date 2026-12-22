@@ -4,6 +4,8 @@
 
 > **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`. `V3__user_registration.sql` adds the tables for user registration (UC-028). `V4__signup_warning_rate_limit.sql` adds the column for the sign-up warning rate limit (UC-028 BR-12). `V5__password_reset.sql` adds the table for password reset links and the explicit email confirmation time (UC-030).
 
+> **Not yet in the schema:** the role value USER (the schema still stores PLAYER for ordinary accounts) and `app_user.anonymized_at`. Both follow the decision that the admin is the only account-wide role and that game master and player are parts per game (see [Roles and Game Membership](#roles-and-game-membership)). They come with the migration of the use case that first needs them.
+
 ## Terminology
 
 The rulebook uses German terms and abbreviations. The data model uses English names. **Note:** the rulebook's "Runde" means one *turn* of a game. One whole game is a "Partie". The use cases call a whole game a **Game** and one evaluation cycle a **Turn**; the word "round" is not used. (An earlier draft of the spec called a game a "Round"; see the mapping at the end.)
@@ -12,7 +14,7 @@ The rulebook uses German terms and abbreviations. The data model uses English na
 |---|---|---|
 | Partie | – | Game |
 | Runde / Zugrunde | – | Turn |
-| Spielleiter | SL | Game Master (User with role ADMIN) |
+| Spielleiter | SL | Game Master (the User in Game.game_master_user_id; a part per game, not a role) |
 | Mitspieler / Herrscher | MS | Empire (a player's seat in a game) |
 | Auswertung | – | Turn report (derived from snapshots) |
 | Befehlsblatt | – | OrderSheet |
@@ -44,6 +46,18 @@ The rulebook uses German terms and abbreviations. The data model uses English na
 - **Orders are structured.** An `OrderSheet` holds typed order rows rather than one JSON blob. This replaces `TurnData.game_data_json` from the earlier model.
 - **Derived values are computed, not entered.** HD, GIP, SP and effective PV come from formulas. They may be cached in the snapshot for reporting but are never edited by hand.
 - **Neutral = no owner.** Player 0 / "Neutral" is `owner_empire_id = NULL`. PV to neutral is always 0 (§4.3).
+- **Game history is kept.** Accounts that took part in a game are anonymized, never deleted (see below).
+
+## Roles and Game Membership
+
+- **Account-wide role.** `User.role` is ADMIN or USER. There is exactly one ADMIN per installation, created from environment variables (UC-029). Every other account is a USER.
+- **Admin rights.** Only the admin creates games, assigns and replaces their game master, disables, re-enables and deletes accounts, and changes the application settings. The admin is never the game master of a game and never holds an Empire.
+- **Parts per game.** A user is the game master of a game when `Game.game_master_user_id` points to them, and a player when an `Empire` of that game has their `user_id`. A user can run some games and play in others.
+- **One part per game.** In one game a user is either its game master or holds at most one Empire, never both.
+- **One game master per game.** Every game has exactly one game master from its creation on. The admin can replace them; the new game master takes over all of the game master's rights in that game at once.
+- **Disabling.** A disabled account cannot log in; nothing else about it changes. Before the admin disables or deletes the game master of a game that has not ended, the admin must assign a new game master. A disabled player's Empire stays in the game and counts as "no moves received" (NMR) every turn until the game master hands it to another user (UC-024).
+- **Re-enabling.** A re-enabled account regains exactly the parts it had: its Empires and games it runs are unchanged.
+- **Deleting.** An account that never had a part in any game (no Empire, never game master, no HallOfFameEntry) is deleted completely, with its waiting list entries, confirmation links and reset links. Any other account is anonymized: `anonymized_at` is set, `enabled` becomes false, username and email are replaced by placeholders derived from the id, the password is removed, and waiting list entries, confirmation and reset links are deleted. Its Empires, turn snapshots, orders, Galactic Media, messages and Hall of Fame entries stay and show the empire's ruler and empire names from the game; where a username would be shown, the report shows "former player". An anonymized account can never log in again and cannot be re-enabled.
 
 ## Entities
 
@@ -51,7 +65,7 @@ The rulebook uses German terms and abbreviations. The data model uses English na
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **User** (table `app_user`) | id, username, username_key (lower-case username; unique), password_hash, email (stored trimmed and lower-case; unique), role (PLAYER \| ADMIN), enabled (false until the email is confirmed, UC-028, or after an admin disabled the account), created_at, email_confirmed_at (nullable; set when the email is confirmed by a confirmation link, a password reset or because an operator configured it, UC-028/029/030; tells an account awaiting confirmation apart from a disabled one), signup_warning_sent_at (nullable; last warning about a sign-up with this email, UC-028 BR-12) | Has many Empires; may be game master of many Games; has many WaitingListEntries, EmailConfirmations and PasswordResets |
+| **User** (table `app_user`) | id, username, username_key (lower-case username; unique), password_hash, email (stored trimmed and lower-case; unique), role (USER \| ADMIN; exactly one ADMIN per installation; see [Roles and Game Membership](#roles-and-game-membership)), enabled (false until the email is confirmed, UC-028, or after the admin disabled the account), created_at, email_confirmed_at (nullable; set when the email is confirmed by a confirmation link, a password reset or because an operator configured it, UC-028/029/030; tells an account awaiting confirmation apart from a disabled one), signup_warning_sent_at (nullable; last warning about a sign-up with this email, UC-028 BR-12), anonymized_at (nullable; set when the admin deleted an account that had taken part in a game) | Has many Empires (as player); may be game master of many Games; has many WaitingListEntries, EmailConfirmations and PasswordResets |
 | **EmailConfirmation** | id, user_id, token_hash (SHA-256 of the link token; unique), created_at, expires_at (created_at + 24 h), used_at (nullable), invalidated_at (nullable; set when a newer link replaces it) | Belongs to User; deleted with it |
 | **PasswordReset** | id, user_id, token_hash (SHA-256 of the link token; unique), created_at, expires_at (created_at + 1 h), used_at (nullable), invalidated_at (nullable; set when a newer link replaces it or the password is reset) | Belongs to User; deleted with it (UC-030) |
 | **AppSetting** (table `app_setting`) | setting_key (PK), setting_value (text; booleans as `true`/`false`), updated_at, updated_by_user_id (nullable) | Optionally references the User who changed it |
@@ -143,7 +157,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **Game** | id, game_number (unique, sequential), name, status (SETUP \| ACTIVE \| ENDED), game_master_user_id, current_turn_number, planned_turn_count (secret), created_at, started_at, ended_at, end_reason (TURN_LIMIT \| PLANET_VICTORY \| MAJORITY_ABORT \| GM_ABORT), winner_empire_id, neutral_strategy (strategy key or RANDOM; default CLASSIC), random_seed | Has 8 Empires; has many Turns; belongs to User (GM) |
+| **Game** | id, game_number (unique, sequential), name, status (SETUP \| ACTIVE \| ENDED; created in SETUP by the admin), game_master_user_id (never NULL; assigned and replaced by the admin; never the admin and never a user with an Empire in this game), current_turn_number, planned_turn_count (secret), created_at, started_at, ended_at, end_reason (TURN_LIMIT \| PLANET_VICTORY \| MAJORITY_ABORT \| GM_ABORT), winner_empire_id, neutral_strategy (strategy key or RANDOM; default CLASSIC), random_seed | Has 8 Empires; has many Turns; belongs to User (its game master) |
 | **Turn** (table `game_turn`) | id, game_id, turn_number (0 = start setup), deadline (ZAT), status (OPEN \| EVALUATING \| EVALUATED), opened_at, evaluated_at, random_seed | Belongs to Game; has many OrderSheets and snapshots |
 | **RuleVariant** | id, game_id, key, value, decided_in_turn | Belongs to Game (results of votes on deviations from the official rules, §3.2, §6.3) |
 
@@ -151,7 +165,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **Empire** | id, game_id, player_number (1–8), user_id (NULL while vacant), status (ACTIVE \| ELIMINATED \| RESIGNED \| VACANT), consecutive_nmr, joined_at | Belongs to Game and User; has many EmpireTurnStates, OrderSheets |
+| **Empire** | id, game_id, player_number (1–8), user_id (NULL while vacant; never the game's game master; a user holds at most one Empire per game), status (ACTIVE \| ELIMINATED \| RESIGNED \| VACANT), consecutive_nmr, joined_at | Belongs to Game and User; has many EmpireTurnStates, OrderSheets |
 | **EmpireTurnState** | id, empire_id, turn_id, ruler_name, empire_name, home_planet_number, political_points, fighter_morale (50–150), transporter_morale (50–150) | Belongs to Empire and Turn |
 | **PoliticalRelation** | id, game_id, turn_id, from_empire_id, to_empire_id, declared_value (0–2) | Belongs to Game and Turn. Effective PV = `min(declared(a→b), declared(b→a))` (§6.31) |
 
@@ -248,7 +262,7 @@ Other constants: 8 empires, 40 planets, PM% +10 per turn up to 250 and 50 after 
 ```
 User ──< WaitingListEntry ──< HomePlanetPreference
 User ──< EmailConfirmation
-User (GM) ──< Game
+User (game master) ──< Game
 Game ──< Turn
 Game ──< Empire >── User (player)
 Game ──< Vote ──< VoteBallot

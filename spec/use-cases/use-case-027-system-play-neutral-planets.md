@@ -121,4 +121,4 @@ UC-021 reaches the movement phase (step 4) or the production phase (step 5).
 
 | Page | Access |
 |------|--------|
-| (part of the evaluation summary) | Admin (GM of the game) |
+| (part of the evaluation summary) | Game master of the game |

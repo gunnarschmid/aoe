@@ -13,20 +13,20 @@
 
 ## Actors
 
-- **Primary actor:** Game Master (ADMIN, GM of the game)
+- **Primary actor:** Game Master of the game
 
 ---
 
 ## Preconditions
 
-- User is the GM of the game (or is creating it, UC-011).
+- User is the game master of the game (Game.game_master_user_id).
 - Game is not ENDED, and no evaluation is running.
 
 ---
 
 ## Trigger
 
-GM picks a neutral strategy in the create-game dialog (UC-011 step 2), or clicks "Neutral strategy" on the game administration page.
+GM picks a neutral strategy while setting up the game (UC-011 step 3), or clicks "Neutral strategy" on the game administration page.
 
 ---
 
@@ -90,11 +90,11 @@ GM picks a neutral strategy in the create-game dialog (UC-011 step 2), or clicks
 
 ## UI Surface
 
-- Strategy select (with descriptions) in the create-game dialog and on the game administration page.
+- Strategy select (with descriptions) on the game set-up page (UC-011) and on the game administration page.
 - For RANDOM: a GM-only list of neutral planets with their drawn strategy.
 - Game information for players: "Neutral planets: (strategy)".
 
 | Page | Access |
 |------|--------|
-| Game administration – Neutral strategy | Admin (GM of the game) |
+| Game administration – Neutral strategy | Game master of the game |
 | Game information | Authenticated players of the game |

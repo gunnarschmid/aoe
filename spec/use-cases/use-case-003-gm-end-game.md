@@ -13,13 +13,13 @@
 
 ## Actors
 
-- **Primary actor:** Game Master (ADMIN, GM of the game)
+- **Primary actor:** Game Master of the game
 
 ---
 
 ## Preconditions
 
-- User is authenticated and has the ADMIN role.
+- User is the game master of the game (Game.game_master_user_id).
 - User is the GM of the game.
 - Game status is ACTIVE and no evaluation is running.
 
@@ -123,4 +123,4 @@ GM clicks "End game" on the game administration page.
 
 | Page | Access |
 |------|--------|
-| Game administration | Admin (GM of the game) |
+| Game administration | Game master of the game |
