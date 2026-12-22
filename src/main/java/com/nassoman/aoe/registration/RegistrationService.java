@@ -54,6 +54,8 @@ public class RegistrationService {
     public static final int MAX_RESENDS_PER_DAY = 5;
     /** BR-10 */
     public static final Duration UNCONFIRMED_RETENTION = Duration.ofDays(7);
+    /** BR-12 */
+    public static final Duration SIGNUP_WARNING_INTERVAL = Duration.ofHours(24);
 
     private static final Logger log = LoggerFactory.getLogger(RegistrationService.class);
 
@@ -162,9 +164,20 @@ public class RegistrationService {
     }
 
     /**
-     * AF-5: tells the owner of the address, and answers exactly like a successful sign-up (BR-08).
+     * AF-5: tells the owner of the address, at most once per {@link #SIGNUP_WARNING_INTERVAL}
+     * (BR-12), and answers exactly like a successful sign-up either way (BR-08).
      */
     private RegistrationResult emailAlreadyRegistered(String email) {
+        Instant now = now();
+        Integer claimed = transaction.execute(status ->
+                users.claimSignupWarning(email, now, now.minus(SIGNUP_WARNING_INTERVAL)));
+        if (claimed != null && claimed > 0) {
+            sendSignupWarning(email);
+        }
+        return new RegistrationResult.Submitted(new PendingRegistration(null, email, true));
+    }
+
+    private void sendSignupWarning(String email) {
         try {
             mailer.send(email, "Sign-up attempt with your email address",
                     "Someone tried to create an Ashes of Empire account with your email address. "
@@ -173,7 +186,6 @@ public class RegistrationService {
         } catch (MailException e) {
             log.warn("Sign-up warning email could not be sent", e);
         }
-        return new RegistrationResult.Submitted(new PendingRegistration(null, email, true));
     }
 
     // --- Send again ----------------------------------------------------------------------------

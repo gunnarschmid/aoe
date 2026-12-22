@@ -669,6 +669,36 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
         assertThat(settings.isRegistrationOpen()).as("missing setting").isFalse();
     }
 
+    @Test
+    void br12_signupWarningAtMostOncePerDayPerAddress() {
+        AppUser owner = users.save(account("owner", "owner@example.org", Role.PLAYER, true));
+
+        // Repeated attempts within 24 hours: one warning, and every answer looks like success.
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            assertThat(registration.register(form("Someone" + attempt, "Owner@Example.org", PASSWORD)))
+                    .as("attempt %d", attempt)
+                    .isInstanceOfSatisfying(RegistrationResult.Submitted.class,
+                            s -> assertThat(s.pending().email()).isEqualTo("owner@example.org"));
+        }
+        assertThat(mailer.sent()).hasSize(1);
+        Instant warnedAt = users.findById(owner.getId()).orElseThrow().getSignupWarningSentAt();
+        assertThat(warnedAt).isNotNull();
+
+        // Another address is limited on its own.
+        users.save(account("other", "other@example.org", Role.PLAYER, true));
+        registration.register(form("Someone4", "other@example.org", PASSWORD));
+        assertThat(mailer.sent()).hasSize(2);
+
+        // After 24 hours the owner is warned again.
+        AppUser aged = users.findById(owner.getId()).orElseThrow();
+        aged.setSignupWarningSentAt(warnedAt.minus(RegistrationService.SIGNUP_WARNING_INTERVAL).minusSeconds(1));
+        users.save(aged);
+        registration.register(form("Someone5", "owner@example.org", PASSWORD));
+        assertThat(mailer.sent()).hasSize(3);
+        assertThat(mailer.sent().getLast().to()).isEqualTo("owner@example.org");
+        assertThat(users.count()).as("no account created").isEqualTo(2);
+    }
+
     // --- Helpers ----------------------------------------------------------------------------
 
     private void setRegistrationOpen(boolean open) {

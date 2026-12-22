@@ -48,6 +48,10 @@ public class AppUser extends AbstractEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** When the owner was last warned about a sign-up with this email (UC-028 BR-12); null if never. */
+    @Column(name = "signup_warning_sent_at")
+    private Instant signupWarningSentAt;
+
     public AppUser() {
         // id is assigned by the database on persist
     }
@@ -109,6 +113,14 @@ public class AppUser extends AbstractEntity {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getSignupWarningSentAt() {
+        return signupWarningSentAt;
+    }
+
+    public void setSignupWarningSentAt(Instant signupWarningSentAt) {
+        this.signupWarningSentAt = signupWarningSentAt;
     }
 
     /**

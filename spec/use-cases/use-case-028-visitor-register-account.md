@@ -84,7 +84,7 @@ The visitor clicks "Create account" on the login page (`/login`) or the sign-up 
 **Condition:** An account with the same email exists (compared regardless of case).
 
 1. System does not create an account.
-2. System sends the owner of the existing account an email: "Someone tried to create an Ashes of Empire account with your email address. If this was you, log in or reset your password. Otherwise you can ignore this email."
+2. System sends the owner of the existing account an email, unless it already sent one within the last 24 hours (BR-12): "Someone tried to create an Ashes of Empire account with your email address. If this was you, log in or reset your password. Otherwise you can ignore this email."
 3. System shows the same "Check your inbox" page as in Main Flow step 7, so the visitor cannot tell whether the address is registered.
 4. Use case ends.
 
@@ -158,6 +158,7 @@ The visitor clicks "Create account" on the login page (`/login`) or the sign-up 
 | BR-09 | "Send again" is rate-limited per account: at most once per minute and 5 times per day. |
 | BR-10 | A daily cleanup deletes accounts that have not been confirmed within 7 days of creation, together with their links. This frees the username and email again. |
 | BR-11 | The setting "registration open" is off on a new installation. Only admins can change it (AF-10). |
+| BR-12 | The warning email of AF-5 is sent at most once per 24 hours per email address. Further attempts in that time send nothing, and the visitor sees the same page as always (BR-08). |
 
 ---
 
@@ -167,7 +168,7 @@ Test class: `src/test/java/com/nassoman/aoe/usecases/uc028_visitor_register_acco
 
 - [x] Main Flow covered (steps 1–10)
 - [x] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6, AF-7, AF-8, AF-9, AF-10 covered
-- [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08, BR-09, BR-10, BR-11 covered
+- [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08, BR-09, BR-10, BR-11, BR-12 covered
 - [x] The mail server is replaced by a test double that records sent emails; tests read the confirmation link from the recorded email.
 
 ---

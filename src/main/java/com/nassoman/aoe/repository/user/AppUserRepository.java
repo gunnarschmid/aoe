@@ -42,4 +42,20 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
               and not exists (select c from EmailConfirmation c where c.user = u and c.usedAt is not null)
             """)
     int deleteUnconfirmedCreatedBefore(@Param("cutoff") Instant cutoff);
+
+    /**
+     * Records a sign-up warning for the account with this email, unless one was sent at or
+     * after the cutoff (UC-028 BR-12). A single conditional update, so concurrent sign-up
+     * attempts cannot both claim the warning.
+     *
+     * @return 1 if the warning may be sent now, 0 otherwise
+     */
+    @Modifying
+    @Query("""
+            update AppUser u
+            set u.signupWarningSentAt = :now
+            where u.email = :email
+              and (u.signupWarningSentAt is null or u.signupWarningSentAt < :cutoff)
+            """)
+    int claimSignupWarning(@Param("email") String email, @Param("now") Instant now, @Param("cutoff") Instant cutoff);
 }
