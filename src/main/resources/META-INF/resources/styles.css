@@ -95,10 +95,129 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     font-size: var(--aura-font-size-s);
 }
 
-/* Start page (UC-012) */
-.start-games {
+/* Player dashboard (UC-005) */
+.dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-m);
+}
+
+.dashboard h2 {
+    margin: var(--vaadin-gap-s) 0 0;
+}
+
+.dashboard-empty {
     margin: 0;
-    padding-left: 1.25rem;
+}
+
+.dashboard-games {
+    display: grid;
+    gap: var(--vaadin-gap-s);
+}
+
+.dashboard-game {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-xs);
+    padding: var(--vaadin-padding-m);
+    border: 1px solid var(--vaadin-border-color-secondary);
+    border-radius: var(--vaadin-radius-l);
+    background: var(--aura-surface-color);
+    color: var(--vaadin-text-color);
+    text-decoration: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dashboard-game:hover,
+.dashboard-game:focus-visible {
+    border-color: var(--aura-accent-border-color);
+    box-shadow: var(--aura-shadow-s);
+}
+
+/* BR-03: orders are due. An inset shadow, so the content does not shift. */
+.dashboard-game.orders-due {
+    box-shadow: inset 4px 0 0 var(--aura-accent-color);
+}
+
+.dashboard-game.orders-due:hover,
+.dashboard-game.orders-due:focus-visible {
+    box-shadow: inset 4px 0 0 var(--aura-accent-color), var(--aura-shadow-s);
+}
+
+.dashboard-game-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vaadin-gap-s);
+}
+
+.dashboard-game-title {
+    font-weight: 600;
+    font-size: var(--aura-font-size-l);
+}
+
+.dashboard-game-ruler {
+    color: var(--vaadin-text-color-secondary);
+    font-size: var(--aura-font-size-s);
+}
+
+/* BR-03 */
+.dashboard-badge {
+    flex-shrink: 0;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: var(--aura-font-size-s);
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--aura-accent-surface);
+    color: var(--aura-accent-text-color);
+}
+
+.dashboard-game-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vaadin-gap-s) var(--vaadin-gap-l);
+    margin-top: var(--vaadin-gap-s);
+}
+
+.dashboard-fact {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Wide enough: the facts line up from card to card. */
+@media (min-width: 40rem) {
+    .dashboard-game-facts {
+        display: grid;
+        grid-template-columns: 6rem 4rem 6.5rem 7rem auto;
+        gap: var(--vaadin-gap-m);
+    }
+
+    .dashboard-fact-status { grid-column: 1; }
+    .dashboard-fact-turn { grid-column: 2; }
+    .dashboard-fact-orders { grid-column: 3; }
+    .dashboard-fact-gnp { grid-column: 4; }
+    .dashboard-fact-deadline { grid-column: 5; }
+}
+
+.dashboard-fact-label {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.dashboard-fact-value {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.dashboard-waiting {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-xs);
+}
+
+.dashboard-waiting p {
+    margin: 0;
 }
 
 /* Turn report (UC-012) */

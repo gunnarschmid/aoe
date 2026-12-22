@@ -26,7 +26,7 @@
 
 ## Trigger
 
-Player opens a game from their dashboard (UC-005; until it exists, from "Your games" on the start page), or selects an earlier turn in the turn selector.
+Player opens a game from their dashboard (UC-005), or selects an earlier turn in the turn selector.
 
 ---
 
@@ -109,7 +109,6 @@ Player opens a game from their dashboard (UC-005; until it exists, from "Your ga
 - Tabs: Overview (status as tiles, political relations with PV badges 0 hostile / 1 neutral / 2 allied), Planets, Fleets (own ships by planet and stage I, D … D+3; cargo in transit), GNP (12 ranks and GNP, own row highlighted), Combat, Intelligence (ally reports, spy reports, secret messages; "Unknown sender" when the sender is hidden), Galactic Media (source or press signature, then the text). Combat and Intelligence appear only when they have content (AF-3). For a turn after the empire left only Galactic Media is shown, with a note (AF-1).
 - Wide tables scroll sideways on small screens, with number and name kept in view.
 - Glossary tooltips for all abbreviations (A, PR, HD, PM%, Stage, …).
-- Start page: "Your games" lists the games the user plays in, each leading to its latest report.
 
 | Page | Access |
 |------|--------|

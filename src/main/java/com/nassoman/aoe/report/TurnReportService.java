@@ -9,7 +9,6 @@ import com.nassoman.aoe.model.game.EmpireStatus;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.model.game.Fleet;
 import com.nassoman.aoe.model.game.Game;
-import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.game.PlanetTurnState;
 import com.nassoman.aoe.model.game.PoliticalRelation;
@@ -89,17 +88,6 @@ public class TurnReportService {
         this.messages = messages;
         this.news = news;
         this.users = users;
-    }
-
-    /** The games the user has an empire in, once they have started; newest first. */
-    @Transactional(readOnly = true)
-    public List<PlayerGame> gamesOf(String username) {
-        return user(username).map(user -> empires.findByUser(user).stream()
-                .filter(empire -> empire.getGame().getStatus() != GameStatus.SETUP)
-                .sorted(Comparator.comparingInt((Empire e) -> e.getGame().getGameNumber()).reversed())
-                .map(e -> new PlayerGame(e.getGame().getGameNumber(), e.getGame().getName(), e.getGame().getStatus(),
-                        e.getPlayerNumber()))
-                .toList()).orElse(List.of());
     }
 
     /**

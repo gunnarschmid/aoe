@@ -155,7 +155,7 @@ class UC012PlayerViewTurnReport extends SpringBrowserlessTest {
         navigate("games/" + gameNumber + "/report", TurnReportView.class); // leave the start page built before setUp
         navigate(StartView.class);
 
-        RouterLink link = $(RouterLink.class).withText("Game " + gameNumber + ": Dawn (player 1)").single();
+        RouterLink link = $(RouterLink.class).withClassName("dashboard-game").single(); // UC-005
         UI.getCurrent().navigate(link.getHref());
 
         assertThat(getCurrentView()).isInstanceOf(TurnReportView.class);
