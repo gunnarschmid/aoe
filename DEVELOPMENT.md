@@ -39,4 +39,15 @@ See `spec/architecture.md`, section 5.
   DB_PASSWORD=<password>
   ```
 
-- **Schema changes** are Flyway migrations in `src/main/resources/db/migration` (`V<n>__<description>.sql`), written in SQL that runs on both MariaDB and H2. Hibernate only validates the schema.
+- **MariaDB database** must use UTF-8 for names and messages:
+
+  ```sql
+  CREATE DATABASE aoe CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+  ```
+
+- **Schema changes** are Flyway migrations in `src/main/resources/db/migration` (`V<n>__<description>.sql`), written in SQL that runs on both MariaDB and H2. Hibernate only validates the schema. Never edit a migration that has been applied; add a new one.
+- **Galaxy data** (`V2__galaxy_data.sql`) is generated from `spec/datamodel/galaxy/*.csv`:
+
+  ```bash
+  python3 scripts/generate-galaxy-migration.py spec/datamodel/galaxy src/main/resources/db/migration/V2__galaxy_data.sql
+  ```

@@ -2,6 +2,8 @@
 
 > Entity definitions and relationships. Derived from the Ashes of Empire rulebook (`aoe-regeln.pdf`, revision of the 1989 8th edition). Section references like (§6.24) point into that rulebook.
 
+> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`.
+
 ## Terminology
 
 The rulebook uses German terms and abbreviations. The data model uses English names. **Note:** the rulebook's "Runde" means one *turn* of a game. One whole game is a "Partie". The use cases call a whole game a **Game** and one evaluation cycle a **Turn**; the word "round" is not used. (An earlier draft of the spec called a game a "Round"; see the mapping at the end.)
@@ -49,7 +51,7 @@ The rulebook uses German terms and abbreviations. The data model uses English na
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **User** | id, username, password_hash, email, role (PLAYER \| ADMIN) | Has many Empires; may be game master of many Games; has many WaitingListEntries |
+| **User** (table `app_user`) | id, username, password_hash, email, role (PLAYER \| ADMIN), enabled, created_at | Has many Empires; may be game master of many Games; has many WaitingListEntries |
 | **WaitingListEntry** | id, user_id, list_type (NEW_GAME \| STANDBY), position, created_at, status (WAITING \| ASSIGNED \| DECLINED \| WITHDRAWN) | Belongs to User; has many HomePlanetPreferences |
 | **HomePlanetPreference** | id, waiting_list_entry_id, rank (1–8), planet_number (1–8) | Belongs to WaitingListEntry |
 | **HallOfFameEntry** | id, user_id, game_id, final_rank, final_gnp, victory_type | Belongs to User and Game |
@@ -59,7 +61,7 @@ The rulebook uses German terms and abbreviations. The data model uses English na
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
 | **PlanetTemplate** | number (1–40, PK), default_name, category (HOME \| ORIGIN_COLONY \| NEUTRAL), initial_owner_player_number (1–8 or NULL), initial_workforce, initial_production_rate, initial_pdu, initial_fighters, initial_transporters, map_x, map_y | Has many PlanetDistances |
-| **PlanetDistance** | from_planet, to_planet, distance (0–3 = D … D+3), turns (= distance + 1) | Belongs to two PlanetTemplates |
+| **PlanetDistance** | from_planet, to_planet, distance (0–3 = D … D+3); travel turns = distance + 1 (derived, not stored) | Belongs to two PlanetTemplates |
 | **CargoType** | code (C0–C9), good (WORKFORCE \| PDU \| FP \| OP \| RP \| FUEL \| ORE \| RARE \| FY \| TY), quantity_per_ship | – |
 
 Every planet also starts with 3 FP, 3 OP, 3 RP, 30 FUEL, 30 ORE, 30 RARE, 6 FY and 3 TY (§8). Home planets 1–8 start with PM% 150, all others with PM% 100 (§4.42).
@@ -139,7 +141,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
 | **Game** | id, game_number (unique, sequential), name, status (SETUP \| ACTIVE \| ENDED), game_master_user_id, current_turn_number, planned_turn_count (secret), created_at, started_at, ended_at, end_reason (TURN_LIMIT \| PLANET_VICTORY \| MAJORITY_ABORT \| GM_ABORT), winner_empire_id, neutral_strategy (strategy key or RANDOM; default CLASSIC), random_seed | Has 8 Empires; has many Turns; belongs to User (GM) |
-| **Turn** | id, game_id, number (0 = start setup), deadline (ZAT), status (OPEN \| EVALUATING \| EVALUATED), opened_at, evaluated_at | Belongs to Game; has many OrderSheets and snapshots |
+| **Turn** (table `game_turn`) | id, game_id, turn_number (0 = start setup), deadline (ZAT), status (OPEN \| EVALUATING \| EVALUATED), opened_at, evaluated_at, random_seed | Belongs to Game; has many OrderSheets and snapshots |
 | **RuleVariant** | id, game_id, key, value, decided_in_turn | Belongs to Game (results of votes on deviations from the official rules, §3.2, §6.3) |
 
 ### Empires and Diplomacy
@@ -176,7 +178,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **NewsItem** (Galactic Media) | id, game_id, turn_id, source (SYSTEM \| GAME_MASTER \| PLAYER), category (REVOLT \| REVOLUTION \| OWNERSHIP_CHANGE \| SHORTAGE \| NMR \| PLAYER_CHANGE \| ELIMINATION \| VOTE \| EDITORIAL \| PRESS), author_empire_id (hidden from players), signature, text (player press ≤ 8 lines), recipient_empire_id (NULL = all) | Belongs to Game and Turn |
+| **NewsItem** (Galactic Media) | id, game_id, turn_id, source (SYSTEM \| GAME_MASTER \| PLAYER), category (REVOLT \| REVOLUTION \| OWNERSHIP_CHANGE \| SHORTAGE \| NMR \| PLAYER_CHANGE \| ELIMINATION \| VOTE \| EDITORIAL \| PRESS), author_empire_id (hidden from players), signature, body (player press ≤ 8 lines), recipient_empire_id (NULL = all), review_status (PENDING \| PUBLISHED \| REJECTED), rejection_reason | Belongs to Game and Turn |
 | **SecretMessage** | id, game_id, turn_id, sender_empire_id, recipient_empire_id, text, is_express, show_sender, delivered_at | Belongs to Game, Turn and two Empires |
 | **Vote** | id, game_id, opened_in_turn, type (GAME_LENGTH \| EXTENSION \| ABORT \| RULE_QUESTION), question, min_value, max_value, status (OPEN \| CLOSED), result | Belongs to Game; has many VoteBallots |
 
