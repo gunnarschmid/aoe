@@ -73,7 +73,7 @@ The application starts.
 ### AF-4: Username or email already used
 
 **Branches from:** Main Flow step 4
-**Condition:** A PLAYER account with the same username or email exists (compared regardless of case).
+**Condition:** A USER account with the same username or email exists (compared regardless of case).
 
 1. System creates nothing and does not change the existing account.
 2. System stops the startup with an error saying that the username or email is already used by another account.

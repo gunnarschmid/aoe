@@ -27,7 +27,7 @@ public class AdminSettingsView extends PublicPage {
 
     public AdminSettingsView(ApplicationSettingsService settings, AuthenticationContext authentication) {
         registrationOpen.setValue(settings.isRegistrationOpen());
-        registrationOpen.setHelperText("When on, visitors can create player accounts themselves.");
+        registrationOpen.setHelperText("When on, visitors can create accounts themselves.");
         save.addThemeVariants(ButtonVariant.PRIMARY);
         save.addClickListener(e -> {
             settings.setRegistrationOpen(registrationOpen.getValue(), authentication.getPrincipalName().orElseThrow());

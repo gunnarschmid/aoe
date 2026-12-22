@@ -12,7 +12,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
  * <p>
  * The username is matched regardless of case (UC-028 BR-01). An account that is not
  * enabled, for example because its email is not yet confirmed, cannot log in
- * (UC-028 BR-06). The role becomes the authority {@code ROLE_PLAYER} or {@code ROLE_ADMIN}.
+ * (UC-028 BR-06). The role becomes the authority {@code ROLE_USER} or {@code ROLE_ADMIN}.
  * <p>
  * Not a Spring bean: only the login's authentication provider uses it
  * ({@link SecurityConfiguration}), which checks the password before the account status

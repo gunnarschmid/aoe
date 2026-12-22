@@ -99,7 +99,7 @@ class UC030VisitorResetPassword extends SpringBrowserlessTest {
         confirmations.deleteAll();
         users.deleteAll();
         mailer.reset();
-        player = users.save(confirmedAccount("Sunfire", "sunfire@example.org", Role.PLAYER));
+        player = users.save(confirmedAccount("Sunfire", "sunfire@example.org", Role.USER));
     }
 
     // --- Main flow --------------------------------------------------------------------------
@@ -146,7 +146,7 @@ class UC030VisitorResetPassword extends SpringBrowserlessTest {
     // --- Alternative flows ------------------------------------------------------------------
 
     @Test
-    @WithMockUser(username = "Sunfire", roles = "PLAYER")
+    @WithMockUser(username = "Sunfire", roles = "USER")
     void af1_loggedIn_forwardedToStartPage() {
         navigate("forgot-password", StartView.class);
 
@@ -446,7 +446,7 @@ class UC030VisitorResetPassword extends SpringBrowserlessTest {
 
     @Test
     void br07_otherSessionsOfTheAccountAreLoggedOut() throws Exception {
-        users.save(confirmedAccount("Other", "other@example.org", Role.PLAYER));
+        users.save(confirmedAccount("Other", "other@example.org", Role.USER));
         MockHttpSession sunfireOnPhone = loggedInSession("Sunfire", OLD_PASSWORD);
         MockHttpSession sunfireOnLaptop = loggedInSession("sunfire", OLD_PASSWORD);
         MockHttpSession other = loggedInSession("Other", OLD_PASSWORD);
@@ -539,7 +539,7 @@ class UC030VisitorResetPassword extends SpringBrowserlessTest {
     }
 
     private AppUser unconfirmedAccount(String username, String email) {
-        AppUser user = confirmedAccount(username, email, Role.PLAYER);
+        AppUser user = confirmedAccount(username, email, Role.USER);
         user.setEnabled(false);
         user.setEmailConfirmedAt(null);
         return user;

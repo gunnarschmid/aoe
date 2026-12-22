@@ -69,14 +69,14 @@ class UC009PlayerLogout extends SpringBrowserlessTest {
         confirmations.deleteAll();
         users.deleteAll();
         users.save(account("Boss", "boss@example.org", Role.ADMIN));
-        users.save(account("Sunfire", "sunfire@example.org", Role.PLAYER));
+        users.save(account("Sunfire", "sunfire@example.org", Role.USER));
         doNothing().when(authentication).logout();
     }
 
     // --- Main flow --------------------------------------------------------------------------
 
     @Test
-    @WithMockUser(username = "Sunfire", roles = "PLAYER")
+    @WithMockUser(username = "Sunfire", roles = "USER")
     void mainFlow_clickLogOut_endsTheSessionInTheUi() {
         navigate(StartView.class);
 

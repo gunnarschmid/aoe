@@ -110,7 +110,7 @@ The visitor opens the login page (`/login`): directly, with "Log in" on the star
 | BR-04 | The username is compared regardless of case. The session carries the spelling stored with the account. |
 | BR-05 | The login page reveals the state of an account only after the correct password: an unknown username and a wrong password get the same message (AF-1), also for disabled and unconfirmed accounts. |
 | BR-06 | Only enabled accounts can log in. Whether a disabled account awaits email confirmation (AF-2) or was disabled by the admin (AF-3) is decided by the account's email confirmation (UC-028 BR-06, UC-030 BR-06). |
-| BR-07 | The account's role becomes its account-wide access: USER (still stored as PLAYER until the role rename, see the data model) or ADMIN. Admin pages require ADMIN. Being game master or player is not a role: it is decided per game (data model, "Roles and Game Membership"). |
+| BR-07 | The account's role becomes its account-wide access: USER or ADMIN. Admin pages require ADMIN. Being game master or player is not a role: it is decided per game (data model, "Roles and Game Membership"). |
 | BR-08 | The session id changes at login (protection against session fixation). |
 
 ---

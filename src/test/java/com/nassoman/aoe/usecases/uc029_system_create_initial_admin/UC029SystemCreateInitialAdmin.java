@@ -171,21 +171,21 @@ class UC029SystemCreateInitialAdmin {
 
     @Test
     void af4_usernameUsedByPlayer_startupStopsAndPlayerUnchanged() {
-        AppUser player = users.save(account("gunnar", "player@example.org", Role.PLAYER));
+        AppUser player = users.save(account("gunnar", "player@example.org", Role.USER));
 
         assertThatThrownBy(() -> service.ensureInitialAdmin(settings("GUNNAR", "admin@example.org", PASSWORD), false))
                 .isInstanceOf(InitialAdminConfigurationException.class)
                 .hasMessageContaining("AOE_ADMIN_USERNAME is already used by another account");
         assertThat(users.findAll()).singleElement().satisfies(u -> {
             assertThat(u.getId()).isEqualTo(player.getId());
-            assertThat(u.getRole()).isEqualTo(Role.PLAYER);
+            assertThat(u.getRole()).isEqualTo(Role.USER);
             assertThat(u.getUsername()).isEqualTo("gunnar");
         });
     }
 
     @Test
     void af4_emailUsedByPlayer_startupStops() {
-        users.save(account("player", "gunnar@example.org", Role.PLAYER));
+        users.save(account("player", "gunnar@example.org", Role.USER));
 
         assertThatThrownBy(() -> service.ensureInitialAdmin(settings("Gunnar", " Gunnar@EXAMPLE.org", PASSWORD), false))
                 .isInstanceOf(InitialAdminConfigurationException.class)

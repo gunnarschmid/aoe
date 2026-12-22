@@ -117,9 +117,9 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
         fillIn("Gunnar", "Gunnar@Example.org", PASSWORD, PASSWORD);
         test($(Button.class).withText("Create account").single()).click();
 
-        // Steps 4–5: disabled PLAYER account with a password hash
+        // Steps 4–5: disabled USER account with a password hash
         AppUser account = users.findByUsernameKey("gunnar").orElseThrow();
-        assertThat(account.getRole()).isEqualTo(Role.PLAYER);
+        assertThat(account.getRole()).isEqualTo(Role.USER);
         assertThat(account.isEnabled()).isFalse();
         assertThat(account.getEmail()).isEqualTo("gunnar@example.org");
         assertThat(passwordEncoder.matches(PASSWORD, account.getPasswordHash())).isTrue();
@@ -193,7 +193,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
     }
 
     @Test
-    @WithMockUser(username = "Gunnar", roles = "PLAYER")
+    @WithMockUser(username = "Gunnar", roles = "USER")
     void af2_alreadyLoggedIn_redirectedAway() {
         navigate("register", StartView.class);
         assertThat(paragraphContaining("You are logged in as Gunnar.")).isTrue();
@@ -252,7 +252,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
 
     @Test
     void af4_usernameTaken_regardlessOfCase() {
-        users.save(account("Gunnar", "first@example.org", Role.PLAYER, false));
+        users.save(account("Gunnar", "first@example.org", Role.USER, false));
 
         navigate(RegisterView.class);
         fillIn("GUNNAR", "second@example.org", PASSWORD, PASSWORD);
@@ -267,7 +267,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
 
     @Test
     void af5_emailInUse_looksLikeSuccessAndOwnerIsWarned() {
-        AppUser owner = users.save(account("owner", "gunnar@example.org", Role.PLAYER, true));
+        AppUser owner = users.save(account("owner", "gunnar@example.org", Role.USER, true));
 
         navigate(RegisterView.class);
         fillIn("Someone", " Gunnar@EXAMPLE.org ", PASSWORD, PASSWORD);
@@ -518,7 +518,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
     @Test
     void br05_newAccountsAreAlwaysPlayers() {
         registration.register(form("admin2", "a@example.org", PASSWORD));
-        assertThat(users.findByUsernameKey("admin2").orElseThrow().getRole()).isEqualTo(Role.PLAYER);
+        assertThat(users.findByUsernameKey("admin2").orElseThrow().getRole()).isEqualTo(Role.USER);
     }
 
     @Test
@@ -594,7 +594,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
 
     @Test
     void br08_registeredEmailCannotBeTold() {
-        users.save(account("owner", "taken@example.org", Role.PLAYER, true));
+        users.save(account("owner", "taken@example.org", Role.USER, true));
 
         navigate(RegisterView.class);
         fillIn("Fresh", "fresh@example.org", PASSWORD, PASSWORD);
@@ -671,7 +671,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
 
     @Test
     void br12_signupWarningAtMostOncePerDayPerAddress() {
-        AppUser owner = users.save(account("owner", "owner@example.org", Role.PLAYER, true));
+        AppUser owner = users.save(account("owner", "owner@example.org", Role.USER, true));
 
         // Repeated attempts within 24 hours: one warning, and every answer looks like success.
         for (int attempt = 1; attempt <= 3; attempt++) {
@@ -685,7 +685,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
         assertThat(warnedAt).isNotNull();
 
         // Another address is limited on its own.
-        users.save(account("other", "other@example.org", Role.PLAYER, true));
+        users.save(account("other", "other@example.org", Role.USER, true));
         registration.register(form("Someone4", "other@example.org", PASSWORD));
         assertThat(mailer.sent()).hasSize(2);
 

@@ -2,9 +2,9 @@
 
 > Entity definitions and relationships. Derived from the Ashes of Empire rulebook (`aoe-regeln.pdf`, revision of the 1989 8th edition). Section references like (§6.24) point into that rulebook.
 
-> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`. `V3__user_registration.sql` adds the tables for user registration (UC-028). `V4__signup_warning_rate_limit.sql` adds the column for the sign-up warning rate limit (UC-028 BR-12). `V5__password_reset.sql` adds the table for password reset links and the explicit email confirmation time (UC-030).
+> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`. `V3__user_registration.sql` adds the tables for user registration (UC-028). `V4__signup_warning_rate_limit.sql` adds the column for the sign-up warning rate limit (UC-028 BR-12). `V5__password_reset.sql` adds the table for password reset links and the explicit email confirmation time (UC-030). `V6__role_user.sql` renames the role PLAYER to USER.
 
-> **Not yet in the schema:** the role value USER (the schema still stores PLAYER for ordinary accounts) and `app_user.anonymized_at`. Both follow the decision that the admin is the only account-wide role and that game master and player are parts per game (see [Roles and Game Membership](#roles-and-game-membership)). They come with the migration of the use case that first needs them.
+> **Not yet in the schema:** `app_user.anonymized_at` (see [Roles and Game Membership](#roles-and-game-membership)). It comes with the migration of the use case that deletes accounts.
 
 ## Terminology
 

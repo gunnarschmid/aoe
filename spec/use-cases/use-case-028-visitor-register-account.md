@@ -1,6 +1,6 @@
 # UC-028: Visitor Registers a Player Account
 
-**Goal:** As a visitor, I want to create a player account myself so that I can log in and sign up for games.
+**Goal:** As a visitor, I want to create an account myself so that I can log in and sign up for games.
 
 **Status:** Implemented
 **Date:** 2026-12-22
@@ -35,7 +35,7 @@ The visitor clicks "Create account" on the login page (`/login`) or the sign-up 
 2. System shows the sign-up form with the fields username, email, password and repeat password.
 3. Visitor fills in the form and clicks "Create account".
 4. System validates the input (BR-01 … BR-04).
-5. System creates an AppUser with role PLAYER, `enabled = false`, the normalized email and the BCrypt hash of the password.
+5. System creates an AppUser with role USER, `enabled = false`, the normalized email and the BCrypt hash of the password.
 6. System creates a one-time confirmation link valid for 24 hours and sends it by email to the given address.
 7. System shows the page "Check your inbox", naming the email address and offering "Send again".
 8. Visitor clicks the link in the email.
@@ -138,7 +138,7 @@ The visitor clicks "Create account" on the login page (`/login`) or the sign-up 
 
 ## Postconditions
 
-- **On success:** An AppUser with role PLAYER, username, normalized email and password hash exists and is enabled. The confirmation link is used up and cannot be used again. The visitor is on the login page and can log in (UC-001).
+- **On success:** An AppUser with role USER, username, normalized email and password hash exists and is enabled. The confirmation link is used up and cannot be used again. The visitor is on the login page and can log in (UC-001).
 - **On failure:** If validation fails or registration is closed, no account is created. After a failed email (AF-6) or an expired link (AF-8), the account exists but stays disabled and cannot log in. With an email already in use (AF-5), no new account is created and the existing account is unchanged except for the warning email.
 
 ---
@@ -151,7 +151,7 @@ The visitor clicks "Create account" on the login page (`/login`) or the sign-up 
 | BR-02 | Email: leading and trailing spaces are removed before validation and storage; it must be a syntactically valid address. Unique regardless of case. Never shown to other players. |
 | BR-03 | Password: at least 10 characters; no other composition rules. Stored only as a BCrypt hash (Spring Security password encoder) and never logged or shown. |
 | BR-04 | Both password fields must be identical. |
-| BR-05 | New accounts always get role PLAYER. Granting ADMIN is not part of this use case. |
+| BR-05 | New accounts always get role USER. Granting ADMIN is not part of this use case. |
 | BR-06 | An account stays disabled (`enabled = false`) until its email is confirmed. A disabled account cannot log in (UC-001 AF-2); the login page then offers to send a new confirmation link. |
 | BR-07 | A confirmation link is valid for 24 hours and can be used once. Only the newest link of an account is valid. Links contain a random token of at least 128 bits; only a hash of the token is stored. |
 | BR-08 | Responses must not reveal whether an email address is registered (AF-5). |

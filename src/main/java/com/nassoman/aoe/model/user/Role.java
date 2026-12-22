@@ -1,6 +1,6 @@
 package com.nassoman.aoe.model.user;
 
 public enum Role {
-    PLAYER,
+    USER,
     ADMIN
 }

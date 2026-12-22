@@ -21,7 +21,7 @@ import java.util.Objects;
 @Table(name = "app_setting")
 public class AppSetting {
 
-    /** Whether visitors may create player accounts (UC-028). */
+    /** Whether visitors may create accounts (UC-028). */
     public static final String REGISTRATION_OPEN = "REGISTRATION_OPEN";
 
     @Id

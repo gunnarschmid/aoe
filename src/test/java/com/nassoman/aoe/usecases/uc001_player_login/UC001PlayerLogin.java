@@ -87,7 +87,7 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
         users.deleteAll();
         mailer.reset();
         setRegistrationOpen(false);
-        users.save(account("Sunfire", "sunfire@example.org", Role.PLAYER, true, true));
+        users.save(account("Sunfire", "sunfire@example.org", Role.USER, true, true));
     }
 
     // --- Main flow --------------------------------------------------------------------------
@@ -142,7 +142,7 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
 
     @Test
     void af2_emailNotConfirmed_offersNewConfirmationLink() throws Exception {
-        users.save(account("Newbie", "newbie@example.org", Role.PLAYER, false, false));
+        users.save(account("Newbie", "newbie@example.org", Role.USER, false, false));
         MockHttpSession session = new MockHttpSession();
         MvcResult result = logIn("Newbie", PASSWORD, session);
         assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/login?disabled");
@@ -158,7 +158,7 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
 
     @Test
     void af3_accountDisabledByAdmin_notActive() throws Exception {
-        users.save(account("Benched", "benched@example.org", Role.PLAYER, false, true));
+        users.save(account("Benched", "benched@example.org", Role.USER, false, true));
         MvcResult result = logIn("Benched", PASSWORD, new MockHttpSession());
         assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/login?disabled");
 
@@ -191,7 +191,7 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
     }
 
     @Test
-    @WithMockUser(username = "Sunfire", roles = "PLAYER")
+    @WithMockUser(username = "Sunfire", roles = "USER")
     void af6_alreadyLoggedIn_forwardedToStartPage() {
         navigate("login", StartView.class);
 
@@ -243,8 +243,8 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
 
     @Test
     void br05_accountStateRevealedOnlyAfterTheCorrectPassword() throws Exception {
-        users.save(account("Newbie", "newbie@example.org", Role.PLAYER, false, false));
-        users.save(account("Benched", "benched@example.org", Role.PLAYER, false, true));
+        users.save(account("Newbie", "newbie@example.org", Role.USER, false, false));
+        users.save(account("Benched", "benched@example.org", Role.USER, false, true));
 
         for (String username : new String[] {"Newbie", "Benched", "Nobody"}) {
             MockHttpSession session = new MockHttpSession();
@@ -258,7 +258,7 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
     @Test
     void br06_unconfirmedOrDisabledDecidedByEmailConfirmation() throws Exception {
         // Both disabled, both without any confirmation link: only the confirmation time differs.
-        users.save(account("Newbie", "newbie@example.org", Role.PLAYER, false, false));
+        users.save(account("Newbie", "newbie@example.org", Role.USER, false, false));
         users.save(account("Benched", "benched@example.org", Role.ADMIN, false, true));
 
         showDisabledLoginFor("Newbie");
@@ -279,11 +279,11 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
 
         // Spring Security also adds a factor authority (FACTOR_PASSWORD); only the roles matter here.
         assertThat(roles("Boss")).containsExactly("ROLE_ADMIN");
-        assertThat(roles("Sunfire")).containsExactly("ROLE_PLAYER");
+        assertThat(roles("Sunfire")).containsExactly("ROLE_USER");
     }
 
     @Test
-    @WithMockUser(username = "Sunfire", roles = "PLAYER")
+    @WithMockUser(username = "Sunfire", roles = "USER")
     void br07_playersCannotOpenAdminPages() {
         navigate(StartView.class);
 

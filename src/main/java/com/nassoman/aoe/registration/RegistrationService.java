@@ -109,7 +109,7 @@ public class RegistrationService {
                 user.setUsername(form.username());
                 user.setEmail(email);
                 user.setPasswordHash(passwordEncoder.encode(form.password()));
-                user.setRole(Role.PLAYER);
+                user.setRole(Role.USER);
                 user.setEnabled(false);
                 user.setCreatedAt(now());
                 users.saveAndFlush(user);

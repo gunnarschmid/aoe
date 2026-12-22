@@ -29,7 +29,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     boolean existsByRole(Role role);
 
     /**
-     * Deletes player accounts created before the cutoff whose email was never confirmed
+     * Deletes user accounts created before the cutoff whose email was never confirmed
      * (UC-028 BR-10). Their confirmation links go with them (ON DELETE CASCADE). Accounts
      * that were confirmed and later disabled are kept.
      */
@@ -37,7 +37,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     @Query("""
             delete from AppUser u
             where u.enabled = false
-              and u.role = com.nassoman.aoe.model.user.Role.PLAYER
+              and u.role = com.nassoman.aoe.model.user.Role.USER
               and u.createdAt < :cutoff
               and u.emailConfirmedAt is null
             """)
