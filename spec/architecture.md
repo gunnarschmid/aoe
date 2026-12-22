@@ -10,7 +10,7 @@
 - Spring Boot — auto-configuration, embedded Tomcat
 - Java
 - Maven (wrapper included)
-- Database: [e.g., PostgreSQL, H2]
+- Database: **MariaDB** in production; **H2** for development and tests. All game data is stored in the database (see section 5).
 - Routing: Vaadin Flow views use `@Route`. Hilla React views use file-based routing (`src/main/frontend/views/`), not `src/main/frontend/routes.tsx`.
 - Testing: JUnit 5, Vaadin Browserless Tests (`browserless-test-junit6`), Vitest for React views. Tests are organized per use case, not per view — see `/use-case-tests` for the convention.
 
@@ -44,3 +44,22 @@ com.example.specdriven/
 - Public routes and endpoints: `@AnonymousAllowed`
 - Admin Flow routes: `@RolesAllowed("ADMIN")`
 - Login: Vaadin `LoginForm` at `/login`
+
+---
+
+## 5. Persistence
+
+- **All game data is stored in a relational database**: users, games, turns, snapshots, orders, reports, messages and the galaxy reference data ([data model](datamodel/datamodel.md)). There is no game state that lives only in memory or in files.
+- **Databases per environment:**
+
+  | Environment | Spring profile | Database |
+  |---|---|---|
+  | Production | `prod` (set by the Docker image) | MariaDB |
+  | Development | default | H2, file-based (data survives restarts), MariaDB compatibility mode |
+  | Tests | default / test | H2, in-memory, fresh per test run |
+
+- **Access:** Spring Data JPA (Hibernate). Repositories per feature package as in section 2.
+- **Schema:** Flyway migrations in `src/main/resources/db/migration`, the same scripts for H2 and MariaDB (portable SQL only). Hibernate only validates the schema (`spring.jpa.hibernate.ddl-auto=validate`) and never creates or changes it.
+- **Reference data:** the galaxy seed data (`spec/datamodel/galaxy/*.csv`) is loaded by a Flyway migration.
+- **Connection settings** for MariaDB come from environment variables (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`), never from committed files.
+- **Transactions:** a turn evaluation runs in one transaction, so it is stored completely or not at all (UC-021 BR-02).
