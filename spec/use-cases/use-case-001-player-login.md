@@ -2,7 +2,7 @@
 
 **Goal:** As a player or game master, I want to log in with my credentials so that I can access the game application.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
@@ -119,9 +119,9 @@ The visitor opens the login page (`/login`): directly, with "Log in" on the star
 
 > Tests verify the flows and business rules above. There is no separate acceptance-criteria list — the flows and rules *are* the acceptance criteria. The use case's test class, folder, and naming conventions are defined by the `/use-case-tests` skill — do not name a test class here.
 
-- [ ] Main Flow covered (steps 1–6)
-- [ ] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6 covered
-- [ ] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08 covered
+- [x] Main Flow covered (steps 1–6)
+- [x] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6 covered
+- [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08 covered
 
 ---
 

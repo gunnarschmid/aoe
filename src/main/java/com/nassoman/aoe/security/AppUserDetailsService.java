@@ -6,7 +6,6 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.stereotype.Service;
 
 /**
  * Loads accounts from {@code app_user} for login.
@@ -14,8 +13,11 @@ import org.springframework.stereotype.Service;
  * The username is matched regardless of case (UC-028 BR-01). An account that is not
  * enabled, for example because its email is not yet confirmed, cannot log in
  * (UC-028 BR-06). The role becomes the authority {@code ROLE_PLAYER} or {@code ROLE_ADMIN}.
+ * <p>
+ * Not a Spring bean: only the login's authentication provider uses it
+ * ({@link SecurityConfiguration}), which checks the password before the account status
+ * (UC-001 BR-05).
  */
-@Service
 public class AppUserDetailsService implements UserDetailsService {
 
     private final AppUserRepository users;

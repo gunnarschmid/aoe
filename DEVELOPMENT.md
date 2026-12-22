@@ -88,3 +88,9 @@ See UC-028 (`spec/use-cases/use-case-028-visitor-register-account.md`).
 
 - **Password reset** (UC-030): "Forgot password?" on the login page. In development the reset link is written to the log like all emails; it is valid for 1 hour.
 - **Cleanup:** every day at 03:30 UTC the app deletes player accounts whose email was not confirmed within 7 days.
+
+## Sessions
+
+See UC-001 (`spec/use-cases/use-case-001-player-login.md`), BR-03.
+
+- A session stays alive while a browser tab is open and ends 30 minutes after the last tab was closed. Set `SESSION_TIMEOUT` (e.g. `2h`) to change the 30 minutes.

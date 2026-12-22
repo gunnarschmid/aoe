@@ -1,5 +1,6 @@
 package com.nassoman.aoe.security;
 
+import com.nassoman.aoe.home.StartView;
 import com.nassoman.aoe.passwordreset.ForgotPasswordView;
 import com.nassoman.aoe.registration.RegisterView;
 import com.nassoman.aoe.registration.RegistrationService;
@@ -17,6 +18,7 @@ import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.server.VaadinSession;
 import com.vaadin.flow.server.WrappedSession;
+import com.vaadin.flow.spring.security.AuthenticationContext;
 
 import java.util.Map;
 import java.util.List;
@@ -33,6 +35,7 @@ import java.util.List;
 @PageTitle("Login | Ashes of Empire")
 public class LoginView extends PublicPage implements BeforeEnterObserver {
 
+    private final AuthenticationContext authentication;
     private final ApplicationSettingsService settings;
     private final RegistrationService registration;
 
@@ -41,7 +44,9 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
     final Button sendConfirmation = new Button("Send a new confirmation link");
     final Paragraph status = new Paragraph();
 
-    public LoginView(ApplicationSettingsService settings, RegistrationService registration) {
+    public LoginView(AuthenticationContext authentication, ApplicationSettingsService settings,
+                     RegistrationService registration) {
+        this.authentication = authentication;
         this.settings = settings;
         this.registration = registration;
         login.setAction("login");
@@ -57,6 +62,11 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
 
     @Override
     public void beforeEnter(BeforeEnterEvent event) {
+        if (authentication.isAuthenticated()) {
+            // AF-6
+            event.forwardTo(StartView.class);
+            return;
+        }
         Map<String, List<String>> parameters = event.getLocation().getQueryParameters().getParameters();
         createAccount.setVisible(settings.isRegistrationOpen());
         if (parameters.containsKey("disabled")) {
