@@ -1,4 +1,4 @@
-package com.nassoman;
+package com.nassoman.aoe;
 
 import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.page.AppShellConfigurator;

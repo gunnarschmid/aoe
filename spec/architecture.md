@@ -19,13 +19,25 @@
 ## 2. Application Structure
 
 ```
-com.example.specdriven/
+com.nassoman.aoe/
   Application.java              — Spring Boot entry point
+  model/                        — data model: JPA entities and their enums (spec/datamodel/datamodel.md)
+    common/                     — AbstractEntity (generated id, equals/hashCode)
+    user/                       — AppUser, Role
+    galaxy/                     — reference data: PlanetTemplate, PlanetDistance, CargoType
+    waitinglist/                — WaitingListEntry, HomePlanetPreference
+    game/                       — Game, GameTurn, Empire, snapshots (planets, empires, fleets, cargo), PV
+    orders/                     — OrderSheet and its order rows
+    vote/                       — Vote, VoteBallot
+    communication/              — NewsItem (Galactic Media), SecretMessage
+    report/                     — combat, spy and GNP reports, Hall of Fame
   [feature-package]/
     [FeatureView].java          — Vaadin @Route view
     [FeatureService].java       — Business logic (Spring @Service)
     [FeatureRepository].java    — Data access (Spring Data)
 ```
+
+Everything that belongs to the data model (entities, their enums and embeddables) lives in `model`. Feature packages contain views, services and repositories, and use the model classes.
 
 ---
 
