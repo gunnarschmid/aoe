@@ -1,0 +1,269 @@
+package com.nassoman.aoe.games;
+
+import com.nassoman.aoe.games.StartGameResult.Field;
+import com.nassoman.aoe.model.game.GameStatus;
+import com.nassoman.aoe.neutral.NeutralStrategies;
+import com.nassoman.aoe.neutral.NeutralStrategy;
+import com.nassoman.aoe.ui.PublicPage;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.datetimepicker.DateTimePicker;
+import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.grid.GridMultiSelectionModel;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.textfield.TextArea;
+import com.vaadin.flow.data.renderer.ComponentRenderer;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.HasDynamicTitle;
+import com.vaadin.flow.router.NotFoundException;
+import com.vaadin.flow.router.Route;
+import com.vaadin.flow.router.RouterLink;
+import com.vaadin.flow.spring.security.AuthenticationContext;
+import jakarta.annotation.security.PermitAll;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * The game master fills the game from the waiting list and starts it (UC-011 Main Flow
+ * steps 1–3). The admin sees it read-only (BR-09).
+ */
+@Route(value = "games/:gameNumber(\\d+)/setup", autoLayout = false)
+@PermitAll
+public class GameSetupView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
+
+    /** Main Flow step 3: the suggested first deadline is a week ahead, in the evening. */
+    static final int DEFAULT_DAYS_AHEAD = 7;
+    static final LocalTime DEFAULT_DEADLINE_TIME = LocalTime.of(20, 0);
+
+    static final String LIST_CHANGED = "The waiting list has changed. Check the players again.";
+    static final String ALREADY_STARTED = "The game has already been started.";
+
+    final Grid<SetupCandidate> players = new Grid<>();
+    final Paragraph chosen = new Paragraph();
+    final DateTimePicker deadline = new DateTimePicker("First deadline");
+    final RadioButtonGroup<String> strategy = new RadioButtonGroup<>("Neutral planets");
+    final TextArea ruleQuestions = new TextArea("Rule questions");
+    final Button start = new Button("Start game");
+
+    private final GameSetupService service;
+    private final NeutralStrategies strategies;
+    private final AuthenticationContext authentication;
+    private int gameNumber;
+    private GameRole role;
+    private boolean enoughPlayers;
+    private ZoneId zone;
+    private String title = "Set up game | Ashes of Empire";
+
+    public GameSetupView(GameSetupService service, NeutralStrategies strategies, AuthenticationContext authentication) {
+        this.service = service;
+        this.strategies = strategies;
+        this.authentication = authentication;
+        useWideColumn();
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        Optional<Integer> number = event.getRouteParameters().getInteger("gameNumber");
+        Optional<GameRole> access = number.flatMap(n ->
+                service.role(n, authentication.getPrincipalName().orElse(null), authentication.hasRole("ADMIN")));
+        Optional<GameOverview> game = access.flatMap(r -> service.overview(number.get()));
+        if (game.isEmpty()) {
+            event.rerouteToError(NotFoundException.class); // BR-09
+            return;
+        }
+        if (game.get().status() != GameStatus.SETUP) {
+            event.forwardTo(GameAdminView.class, GameAdminView.game(number.get()));
+            return;
+        }
+        gameNumber = number.get();
+        role = access.get();
+        zone = BrowserTime.zone();
+        title = "Set up game " + gameNumber + " | Ashes of Empire";
+        build(game.get());
+    }
+
+    @Override
+    public String getPageTitle() {
+        return title;
+    }
+
+    private void build(GameOverview game) {
+        clearContent();
+        addContent(new H1("Set up game " + game.gameNumber() + ": " + game.name()));
+        if (!role.canChange()) {
+            Paragraph note = new Paragraph(GameAdminView.READ_ONLY_NOTE);
+            note.addClassName("game-read-only-note");
+            addContent(note);
+        }
+
+        // Main Flow steps 1–2
+        Function<Integer, String> planet = service.planetLabel();
+        players.addColumn(SetupCandidate::position).setHeader("No.").setAutoWidth(true).setFlexGrow(0);
+        players.addColumn(SetupCandidate::username).setHeader("Player").setAutoWidth(true).setFlexGrow(0);
+        players.addColumn(c -> c.preferences().isEmpty() ? "No wishes"
+                : c.preferences().stream().map(planet).collect(Collectors.joining(", "))).setHeader("Home planet wishes").setFlexGrow(1);
+        players.setAllRowsVisible(true);
+        players.setEmptyStateText("Nobody is waiting for a new game.");
+        players.addClassName("setup-players");
+        Paragraph playersIntro = new Paragraph(role.canChange()
+                ? "The first " + GameSetupService.EMPIRES + " players on the waiting list are proposed. Untick a player and tick another one to swap them."
+                : "The first " + GameSetupService.EMPIRES + " players on the waiting list are proposed.");
+        chosen.addClassName("setup-chosen");
+        loadPlayers();
+
+        // Main Flow step 3
+        LocalDate day = LocalDate.now(zone).plusDays(DEFAULT_DAYS_AHEAD);
+        deadline.setValue(LocalDateTime.of(day, DEFAULT_DEADLINE_TIME));
+        deadline.setMin(LocalDateTime.now(zone));
+        deadline.setHelperText("Your time zone: " + zone.getId() + ". Orders for turn 1 are due then.");
+        deadline.setRequiredIndicatorVisible(true);
+        deadline.setStep(Duration.ofMinutes(30));
+
+        List<String> options = new ArrayList<>(strategies.all().stream().map(NeutralStrategy::key).toList());
+        options.add(NeutralStrategies.RANDOM);
+        strategy.setItems(options);
+        strategy.setRenderer(new ComponentRenderer<>(this::strategyOption));
+        strategy.setValue(NeutralStrategies.DEFAULT);
+        strategy.addClassName("setup-strategies");
+
+        ruleQuestions.setHelperText("Optional. One question per line; the players answer yes or no with their first orders.");
+        ruleQuestions.setMaxLength(GameSetupService.EMPIRES * GameSetupService.MAX_QUESTION_LENGTH);
+        ruleQuestions.addClassName("setup-rule-questions");
+
+        Div form = new Div(deadline, strategy, ruleQuestions);
+        form.addClassName("setup-form");
+
+        RouterLink cancel = new RouterLink("Back to the game", GameAdminView.class, GameAdminView.game(gameNumber));
+        Div footer = new Div(cancel, new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
+        footer.addClassName("public-page-footer");
+
+        addContent(new H2("Players"), playersIntro, players, chosen, new H2("Rules"), form);
+        if (role.canChange()) {
+            start.addThemeVariants(ButtonVariant.PRIMARY);
+            start.addClickListener(e -> start());
+            Div actions = new Div(start);
+            actions.addClassName("public-page-actions");
+            addContent(actions);
+        } else {
+            deadline.setReadOnly(true);
+            strategy.setReadOnly(true);
+            ruleQuestions.setReadOnly(true);
+        }
+        addContent(footer);
+    }
+
+    private Div strategyOption(String key) {
+        Span name = new Span(NeutralStrategies.RANDOM.equals(key) ? "Random"
+                : strategies.find(key).map(NeutralStrategy::label).orElse(key));
+        name.addClassName("setup-strategy-name");
+        Span description = new Span(NeutralStrategies.RANDOM.equals(key)
+                ? "Every neutral planet draws one of the strategies above. Players do not see which."
+                : strategies.find(key).map(NeutralStrategy::description).orElse(""));
+        description.addClassName("setup-strategy-description");
+        Div option = new Div(name, description);
+        option.addClassName("setup-strategy");
+        return option;
+    }
+
+    private void loadPlayers() {
+        List<SetupCandidate> candidates = service.candidates(gameNumber);
+        enoughPlayers = candidates.size() >= GameSetupService.EMPIRES;
+        List<SetupCandidate> proposal = candidates.subList(0, Math.min(GameSetupService.EMPIRES, candidates.size()));
+        if (role.canChange()) {
+            players.setSelectionMode(Grid.SelectionMode.MULTI);
+            // Exactly eight seats: "select all" would never be right.
+            ((GridMultiSelectionModel<SetupCandidate>) players.getSelectionModel())
+                    .setSelectAllCheckboxVisibility(GridMultiSelectionModel.SelectAllCheckboxVisibility.HIDDEN);
+            players.setItems(candidates);
+            players.asMultiSelect().setValue(new LinkedHashSet<>(proposal));
+            players.addSelectionListener(e -> updateChosen());
+        } else {
+            players.setSelectionMode(Grid.SelectionMode.NONE);
+            players.setItems(proposal);
+        }
+        updateChosen();
+    }
+
+    /** AF-1 and the count of chosen players. */
+    private void updateChosen() {
+        int count = role.canChange() ? players.getSelectedItems().size() : Math.min(GameSetupService.EMPIRES,
+                players.getListDataView().getItemCount());
+        chosen.removeClassName("setup-chosen-error");
+        if (!enoughPlayers) {
+            int waiting = role.canChange() ? players.getListDataView().getItemCount() : count;
+            int missing = GameSetupService.EMPIRES - waiting;
+            chosen.setText(missing == 1 ? "1 more player is needed before the game can start."
+                    : missing + " more players are needed before the game can start.");
+            chosen.addClassName("setup-chosen-error");
+        } else if (count != GameSetupService.EMPIRES) {
+            chosen.setText(count + " of " + GameSetupService.EMPIRES + " players chosen. Choose exactly "
+                    + GameSetupService.EMPIRES + ".");
+            chosen.addClassName("setup-chosen-error");
+        } else {
+            chosen.setText(count + " of " + GameSetupService.EMPIRES + " players chosen.");
+        }
+        start.setEnabled(enoughPlayers && count == GameSetupService.EMPIRES);
+    }
+
+    private void start() {
+        deadline.setInvalid(false);
+        ruleQuestions.setInvalid(false);
+        List<Long> entryIds = players.getSelectedItems().stream().map(SetupCandidate::entryId).toList();
+        List<String> questions = Arrays.asList(ruleQuestions.getValue().split("\\R"));
+        StartGameResult result = service.start(gameNumber, authentication.getPrincipalName().orElse(null), entryIds,
+                deadline.getValue() == null ? null : deadline.getValue().atZone(zone).toInstant(),
+                strategy.getValue(), questions);
+        switch (result) {
+            case StartGameResult.Started started -> {
+                getUI().ifPresent(ui -> ui.navigate(GameAdminView.class, GameAdminView.game(started.gameNumber())));
+                Notification.show("Game " + started.gameNumber() + " started.", 5000, Notification.Position.BOTTOM_START)
+                        .addThemeVariants(NotificationVariant.SUCCESS);
+            }
+            case StartGameResult.Invalid invalid -> showErrors(invalid.errors());
+            case StartGameResult.ListChanged changed -> {
+                getUI().ifPresent(ui -> ui.refreshCurrentRoute(false)); // a new page with the current list
+                Notification.show(LIST_CHANGED, 8000, Notification.Position.MIDDLE)
+                        .addThemeVariants(NotificationVariant.WARNING);
+            }
+            case StartGameResult.AlreadyStarted started -> {
+                getUI().ifPresent(ui -> ui.navigate(GameAdminView.class, GameAdminView.game(gameNumber)));
+                Notification.show(ALREADY_STARTED, 5000, Notification.Position.BOTTOM_START);
+            }
+        }
+    }
+
+    private void showErrors(Map<Field, String> errors) {
+        if (errors.containsKey(Field.DEADLINE)) {
+            deadline.setErrorMessage(errors.get(Field.DEADLINE));
+            deadline.setInvalid(true);
+        }
+        if (errors.containsKey(Field.RULE_QUESTIONS)) {
+            ruleQuestions.setErrorMessage(errors.get(Field.RULE_QUESTIONS));
+            ruleQuestions.setInvalid(true);
+        }
+        if (errors.containsKey(Field.PLAYERS)) {
+            chosen.setText(errors.get(Field.PLAYERS));
+            chosen.addClassName("setup-chosen-error");
+        }
+    }
+}

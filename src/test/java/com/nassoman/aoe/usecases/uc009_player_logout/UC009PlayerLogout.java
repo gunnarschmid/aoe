@@ -182,7 +182,9 @@ class UC009PlayerLogout extends SpringBrowserlessTest {
     }
 
     private static List<Class<? extends Component>> pagesAnnotated(Class<? extends java.lang.annotation.Annotation> access) {
+        // Pages with a route parameter, such as a game number, are checked by their own use case.
         return RouteConfiguration.forApplicationScope().getAvailableRoutes().stream()
+                .filter(route -> !route.getTemplate().contains(":"))
                 .<Class<? extends Component>>map(route -> route.getNavigationTarget())
                 .filter(target -> target.isAnnotationPresent(access))
                 .distinct()

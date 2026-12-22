@@ -1,6 +1,8 @@
 package com.nassoman.aoe.home;
 
+import com.nassoman.aoe.games.GameSetupService;
 import com.nassoman.aoe.games.GamesView;
+import com.nassoman.aoe.games.MyGamesView;
 import com.nassoman.aoe.waitinglist.WaitingListView;
 import com.nassoman.aoe.registration.RegisterView;
 import com.nassoman.aoe.security.LoginView;
@@ -27,7 +29,7 @@ import com.vaadin.flow.spring.security.AuthenticationContext;
 @AnonymousAllowed
 public class StartView extends PublicPage {
 
-    public StartView(AuthenticationContext authentication, ApplicationSettingsService settings) {
+    public StartView(AuthenticationContext authentication, ApplicationSettingsService settings, GameSetupService games) {
         addContent(new H1("Welcome"));
         Div actions = new Div();
         actions.addClassName("public-page-actions");
@@ -44,6 +46,10 @@ public class StartView extends PublicPage {
                 Button join = new Button("Join a game", e -> getUI().ifPresent(ui -> ui.navigate(WaitingListView.class)));
                 join.addThemeVariants(ButtonVariant.PRIMARY);
                 actions.add(join);
+                // UC-011: only users the admin made game master see their games.
+                if (!games.gamesRunBy(authentication.getPrincipalName().orElse("")).isEmpty()) {
+                    actions.add(new Button("My games as game master", e -> getUI().ifPresent(ui -> ui.navigate(MyGamesView.class))));
+                }
             }
             actions.add(new Button("Log out", e -> authentication.logout()));
         } else {

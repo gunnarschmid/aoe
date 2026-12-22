@@ -35,7 +35,9 @@ public class GamesView extends PublicPage {
         useWideColumn();
 
         games.addColumn(GameSummary::gameNumber).setHeader("No.").setAutoWidth(true).setFlexGrow(0);
-        games.addColumn(GameSummary::name).setHeader("Name").setFlexGrow(1);
+        // BR-09 of UC-011: the admin opens every game read-only.
+        games.addComponentColumn(game -> new RouterLink(game.name(), GameAdminView.class, GameAdminView.game(game.gameNumber())))
+                .setHeader("Name").setFlexGrow(1);
         games.addColumn(game -> statusLabel(game.status())).setHeader("Status").setAutoWidth(true).setFlexGrow(0);
         games.addColumn(GameSummary::gameMaster).setHeader("Game master").setAutoWidth(true).setFlexGrow(0);
         games.setAllRowsVisible(true);

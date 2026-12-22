@@ -95,6 +95,67 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     font-size: var(--aura-font-size-s);
 }
 
+/* Game administration and set-up (UC-011) */
+.game-read-only-note {
+    padding: var(--vaadin-padding-s) var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+}
+
+.game-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: var(--vaadin-gap-xs) var(--vaadin-gap-l);
+    margin: 0;
+}
+
+.game-facts dt {
+    color: var(--vaadin-text-color-secondary);
+}
+
+.game-facts dd {
+    margin: 0;
+}
+
+.public-page-column h2 {
+    margin: var(--vaadin-gap-m) 0 0;
+    font-size: var(--aura-font-size-l);
+}
+
+.public-page-column p.setup-chosen {
+    margin: 0;
+    color: var(--vaadin-text-color);
+}
+
+.public-page-column p.setup-chosen-error {
+    color: var(--aura-red-text, var(--vaadin-text-color));
+}
+
+.setup-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-m);
+}
+
+.setup-form vaadin-date-time-picker {
+    max-width: 24rem;
+}
+
+.setup-form vaadin-text-area {
+    width: 100%;
+    min-height: 6rem;
+}
+
+.setup-strategy {
+    display: flex;
+    flex-direction: column;
+}
+
+.setup-strategy-description {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
 /* Create-game dialog (UC-031) */
 .create-game-form {
     display: flex;
