@@ -154,12 +154,8 @@ class UC009PlayerLogout extends SpringBrowserlessTest {
 
     @Test
     @WithMockUser(username = "Boss", roles = "ADMIN")
-    void br03_everyPageForLoggedInUsersOffersLogOut() {
-        List<Class<? extends Component>> pages = RouteConfiguration.forApplicationScope().getAvailableRoutes().stream()
-                .<Class<? extends Component>>map(route -> route.getNavigationTarget())
-                .filter(target -> target.isAnnotationPresent(RolesAllowed.class) || target.isAnnotationPresent(PermitAll.class))
-                .distinct()
-                .toList();
+    void br03_everyAdminPageOffersLogOut() {
+        List<Class<? extends Component>> pages = pagesAnnotated(RolesAllowed.class);
         assertThat(pages).contains(AdminSettingsView.class);
 
         for (Class<? extends Component> page : pages) {
@@ -169,6 +165,28 @@ class UC009PlayerLogout extends SpringBrowserlessTest {
         // The start page is public but offers "Log out" to logged-in users.
         navigate(StartView.class);
         assertThat($(Button.class).withText("Log out").exists()).isTrue();
+    }
+
+    @Test
+    @WithMockUser(username = "Sunfire", roles = "USER")
+    void br03_everyPageForUsersOffersLogOut() {
+        List<Class<? extends Component>> pages = pagesAnnotated(PermitAll.class);
+        assertThat(pages).isNotEmpty();
+
+        for (Class<? extends Component> page : pages) {
+            navigate(page);
+            assertThat($(Button.class).withText("Log out").exists()).as(page.getSimpleName()).isTrue();
+        }
+        navigate(StartView.class);
+        assertThat($(Button.class).withText("Log out").exists()).isTrue();
+    }
+
+    private static List<Class<? extends Component>> pagesAnnotated(Class<? extends java.lang.annotation.Annotation> access) {
+        return RouteConfiguration.forApplicationScope().getAvailableRoutes().stream()
+                .<Class<? extends Component>>map(route -> route.getNavigationTarget())
+                .filter(target -> target.isAnnotationPresent(access))
+                .distinct()
+                .toList();
     }
 
     @Test

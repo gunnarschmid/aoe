@@ -21,6 +21,80 @@
     max-width: 48rem;
 }
 
+/* Waiting lists (UC-010) */
+.waiting-list-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+    padding-top: var(--vaadin-gap-m);
+    border-top: 1px solid var(--vaadin-border-color-secondary);
+}
+
+.waiting-list-section h2 {
+    margin: 0;
+    font-size: var(--aura-font-size-l);
+}
+
+/* Keep "Join the list" on one line */
+vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.planet-ranking-dialog p {
+    margin: 0 0 var(--vaadin-gap-m);
+    max-width: 24rem;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.planet-ranking {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+    width: 24rem;
+    max-width: 100%;
+}
+
+.planet-ranking-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.planet-ranking-row {
+    display: flex;
+    align-items: center;
+    gap: var(--vaadin-gap-s);
+    min-height: 2.5rem;
+    padding: 0 var(--vaadin-padding-s);
+    border-radius: var(--vaadin-radius-m);
+    cursor: grab;
+}
+
+.planet-ranking-row.ranked {
+    background: var(--aura-accent-surface, var(--vaadin-background-container));
+}
+
+.planet-ranking-row vaadin-checkbox {
+    flex: 1;
+}
+
+.planet-ranking-rank {
+    width: 1.5rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.planet-ranking-arrows {
+    display: flex;
+}
+
+.planet-ranking-dialog p.planet-ranking-hint {
+    margin: 0;
+    font-size: var(--aura-font-size-s);
+}
+
 /* Create-game dialog (UC-031) */
 .create-game-form {
     display: flex;

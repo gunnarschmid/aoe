@@ -1,6 +1,7 @@
 package com.nassoman.aoe.home;
 
 import com.nassoman.aoe.games.GamesView;
+import com.nassoman.aoe.waitinglist.WaitingListView;
 import com.nassoman.aoe.registration.RegisterView;
 import com.nassoman.aoe.security.LoginView;
 import com.nassoman.aoe.settings.AdminSettingsView;
@@ -38,6 +39,11 @@ public class StartView extends PublicPage {
                 Button gamesButton = new Button("Games", e -> getUI().ifPresent(ui -> ui.navigate(GamesView.class)));
                 gamesButton.addThemeVariants(ButtonVariant.PRIMARY);
                 actions.add(gamesButton, settingsButton);
+            } else {
+                // UC-010: everyone but the admin can join a waiting list.
+                Button join = new Button("Join a game", e -> getUI().ifPresent(ui -> ui.navigate(WaitingListView.class)));
+                join.addThemeVariants(ButtonVariant.PRIMARY);
+                actions.add(join);
             }
             actions.add(new Button("Log out", e -> authentication.logout()));
         } else {
