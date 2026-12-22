@@ -86,4 +86,5 @@ See UC-028 (`spec/use-cases/use-case-028-visitor-register-account.md`).
   MAIL_STARTTLS=true                    # optional, default true
   ```
 
+- **Password reset** (UC-030): "Forgot password?" on the login page. In development the reset link is written to the log like all emails; it is valid for 1 hour.
 - **Cleanup:** every day at 03:30 UTC the app deletes player accounts whose email was not confirmed within 7 days.

@@ -84,6 +84,8 @@ class UC029SystemCreateInitialAdmin {
             assertThat(admin.isEnabled()).isTrue();
             assertThat(passwordEncoder.matches(PASSWORD, admin.getPasswordHash())).isTrue();
             assertThat(admin.getCreatedAt()).isNotNull();
+            // The configured address counts as confirmed (UC-028 BR-06, UC-030 BR-06).
+            assertThat(admin.getEmailConfirmedAt()).isEqualTo(admin.getCreatedAt());
         });
         assertThat(output).contains("Initial admin account 'Gunnar' created");
 

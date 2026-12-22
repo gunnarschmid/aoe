@@ -84,7 +84,7 @@ The visitor clicks "Create account" on the login page (`/login`) or the sign-up 
 **Condition:** An account with the same email exists (compared regardless of case).
 
 1. System does not create an account.
-2. System sends the owner of the existing account an email, unless it already sent one within the last 24 hours (BR-12): "Someone tried to create an Ashes of Empire account with your email address. If this was you, log in or reset your password. Otherwise you can ignore this email."
+2. System sends the owner of the existing account an email, unless it already sent one within the last 24 hours (BR-12): "Someone tried to create an Ashes of Empire account with your email address. If this was you, log in or reset your password. Otherwise you can ignore this email." The email links to the login page and to the password reset (UC-030).
 3. System shows the same "Check your inbox" page as in Main Flow step 7, so the visitor cannot tell whether the address is registered.
 4. Use case ends.
 

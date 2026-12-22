@@ -20,6 +20,4 @@ public interface EmailConfirmationRepository extends JpaRepository<EmailConfirma
     Optional<EmailConfirmation> findTopByUserOrderByCreatedAtDesc(AppUser user);
 
     long countByUserAndCreatedAtAfter(AppUser user, Instant after);
-
-    boolean existsByUserAndUsedAtIsNotNull(AppUser user);
 }

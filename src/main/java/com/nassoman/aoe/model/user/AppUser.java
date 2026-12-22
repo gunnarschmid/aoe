@@ -48,6 +48,13 @@ public class AppUser extends AbstractEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /**
+     * When the email address was confirmed (UC-028 BR-06, UC-030 BR-06); null while it is not.
+     * Tells an account that awaits confirmation apart from one an admin disabled.
+     */
+    @Column(name = "email_confirmed_at")
+    private Instant emailConfirmedAt;
+
     /** When the owner was last warned about a sign-up with this email (UC-028 BR-12); null if never. */
     @Column(name = "signup_warning_sent_at")
     private Instant signupWarningSentAt;
@@ -113,6 +120,19 @@ public class AppUser extends AbstractEntity {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getEmailConfirmedAt() {
+        return emailConfirmedAt;
+    }
+
+    public void setEmailConfirmedAt(Instant emailConfirmedAt) {
+        this.emailConfirmedAt = emailConfirmedAt;
+    }
+
+    /** Whether the account is disabled only because its email has not been confirmed yet. */
+    public boolean awaitsEmailConfirmation() {
+        return !enabled && emailConfirmedAt == null;
     }
 
     public Instant getSignupWarningSentAt() {

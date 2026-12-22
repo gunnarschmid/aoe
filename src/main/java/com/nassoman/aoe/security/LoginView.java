@@ -1,5 +1,6 @@
 package com.nassoman.aoe.security;
 
+import com.nassoman.aoe.passwordreset.ForgotPasswordView;
 import com.nassoman.aoe.registration.RegisterView;
 import com.nassoman.aoe.registration.RegistrationService;
 import com.nassoman.aoe.settings.ApplicationSettingsService;
@@ -24,8 +25,9 @@ import java.util.List;
  * Login page (UC-001). Spring Security processes the form POST to {@code /login} and comes
  * back with {@code ?error} or {@code ?disabled} ({@link LoginFailureHandler}).
  * <p>
- * Offers "Create account" while registration is open, and a new confirmation link to an
- * account that has not confirmed its email yet (UC-028 BR-06).
+ * Offers "Create account" while registration is open, a new confirmation link to an
+ * account that has not confirmed its email yet (UC-028 BR-06), and "Forgot password?"
+ * (UC-030).
  */
 @Route(value = "login", autoLayout = false)
 @PageTitle("Login | Ashes of Empire")
@@ -43,7 +45,9 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
         this.settings = settings;
         this.registration = registration;
         login.setAction("login");
-        login.setForgotPasswordButtonVisible(false); // no password reset yet
+        login.setI18n(i18n());
+        login.setForgotPasswordButtonVisible(true);
+        login.addForgotPasswordListener(e -> getUI().ifPresent(ui -> ui.navigate(ForgotPasswordView.class)));
         sendConfirmation.setVisible(false);
         sendConfirmation.addClickListener(e -> sendConfirmation());
         status.getElement().setAttribute("role", "status");
@@ -63,7 +67,7 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
     }
 
     private void showDisabled() {
-        LoginI18n i18n = LoginI18n.createDefault();
+        LoginI18n i18n = i18n();
         String username = disabledUsername();
         if (username != null && registration.awaitsConfirmation(username)) {
             i18n.getErrorMessage().setTitle("Email not confirmed");
@@ -75,6 +79,12 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
         }
         login.setI18n(i18n);
         login.setError(true);
+    }
+
+    private static LoginI18n i18n() {
+        LoginI18n i18n = LoginI18n.createDefault();
+        i18n.getForm().setForgotPassword("Forgot password?");
+        return i18n;
     }
 
     private void sendConfirmation() {

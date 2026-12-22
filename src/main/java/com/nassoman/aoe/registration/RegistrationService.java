@@ -1,6 +1,7 @@
 package com.nassoman.aoe.registration;
 
 import com.nassoman.aoe.account.AccountRules;
+import com.nassoman.aoe.account.LinkTokens;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.user.EmailConfirmation;
@@ -15,8 +16,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mail.MailException;
-import org.springframework.security.crypto.keygen.Base64StringKeyGenerator;
-import org.springframework.security.crypto.keygen.StringKeyGenerator;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,15 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.EnumMap;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 
@@ -59,15 +53,12 @@ public class RegistrationService {
 
     private static final Logger log = LoggerFactory.getLogger(RegistrationService.class);
 
-    /** 256 random bits per link, URL-safe (BR-07: at least 128 bits). */
-    private final StringKeyGenerator tokenGenerator =
-            new Base64StringKeyGenerator(Base64.getUrlEncoder().withoutPadding(), 32);
-
     private final AppUserRepository users;
     private final EmailConfirmationRepository links;
     private final ApplicationSettingsService settings;
     private final AccountRules rules;
     private final PasswordEncoder passwordEncoder;
+    private final LinkTokens tokens;
     private final Mailer mailer;
     private final TransactionTemplate transaction;
     private final String baseUrl;
@@ -75,7 +66,7 @@ public class RegistrationService {
 
     public RegistrationService(AppUserRepository users, EmailConfirmationRepository links,
                                ApplicationSettingsService settings, AccountRules rules,
-                               PasswordEncoder passwordEncoder, Mailer mailer,
+                               PasswordEncoder passwordEncoder, LinkTokens tokens, Mailer mailer,
                                PlatformTransactionManager transactionManager,
                                @Value("${aoe.base-url}") String baseUrl, Optional<Clock> clock) {
         this.users = users;
@@ -83,6 +74,7 @@ public class RegistrationService {
         this.settings = settings;
         this.rules = rules;
         this.passwordEncoder = passwordEncoder;
+        this.tokens = tokens;
         this.mailer = mailer;
         this.transaction = new TransactionTemplate(transactionManager);
         this.baseUrl = baseUrl;
@@ -182,7 +174,9 @@ public class RegistrationService {
             mailer.send(email, "Sign-up attempt with your email address",
                     "Someone tried to create an Ashes of Empire account with your email address. "
                             + "If this was you, log in or reset your password. "
-                            + "Otherwise you can ignore this email.\n\n" + baseUrl + "/login\n");
+                            + "Otherwise you can ignore this email.\n\n"
+                            + "Log in: " + baseUrl + "/login\n"
+                            + "Reset your password: " + baseUrl + "/forgot-password\n");
         } catch (MailException e) {
             log.warn("Sign-up warning email could not be sent", e);
         }
@@ -224,13 +218,13 @@ public class RegistrationService {
     @Transactional(readOnly = true)
     public boolean awaitsConfirmation(String username) {
         return users.findByUsernameKey(AppUser.usernameKey(username))
-                .filter(user -> !user.isEnabled() && !links.existsByUserAndUsedAtIsNotNull(user))
+                .filter(AppUser::awaitsEmailConfirmation)
                 .isPresent();
     }
 
     private ResendResult resendForUser(long userId) {
         Optional<NewLink> created = transaction.execute(status -> users.findById(userId)
-                .filter(user -> !user.isEnabled() && !links.existsByUserAndUsedAtIsNotNull(user))
+                .filter(AppUser::awaitsEmailConfirmation)
                 .flatMap(user -> rateLimited(user) ? Optional.of(NewLink.LIMITED) : Optional.of(newLink(user))));
         if (created.isEmpty()) {
             // Unknown or already confirmed account: nothing to send.
@@ -268,7 +262,8 @@ public class RegistrationService {
         }
         EmailConfirmation link = found.get();
         AppUser user = link.getUser();
-        if (user.isEnabled()) {
+        if (user.getEmailConfirmedAt() != null) {
+            // Confirmed with another link or by a password reset (UC-030 BR-06).
             return ConfirmationResult.ALREADY_CONFIRMED;
         }
         if (link.isSpent()) {
@@ -279,6 +274,7 @@ public class RegistrationService {
             return ConfirmationResult.EXPIRED;
         }
         user.setEnabled(true);
+        user.setEmailConfirmedAt(now);
         link.setUsedAt(now);
         return ConfirmationResult.CONFIRMED;
     }
@@ -310,8 +306,8 @@ public class RegistrationService {
     private NewLink newLink(AppUser user) {
         Instant now = now();
         links.findByUserAndUsedAtIsNullAndInvalidatedAtIsNull(user).forEach(old -> old.setInvalidatedAt(now));
-        String token = tokenGenerator.generateKey();
-        links.save(new EmailConfirmation(user, hash(token), now, now.plus(LINK_VALIDITY)));
+        String token = tokens.newToken();
+        links.save(new EmailConfirmation(user, tokens.hash(token), now, now.plus(LINK_VALIDITY)));
         return new NewLink(user, token);
     }
 
@@ -319,7 +315,7 @@ public class RegistrationService {
         if (StringUtils.isBlank(token)) {
             return Optional.empty();
         }
-        return links.findByTokenHash(hash(token));
+        return links.findByTokenHash(tokens.hash(token));
     }
 
     private boolean sendConfirmation(NewLink link) {
@@ -336,15 +332,6 @@ public class RegistrationService {
         } catch (MailException e) {
             log.warn("Confirmation email for account {} could not be sent", link.user().getId(), e);
             return false;
-        }
-    }
-
-    static String hash(String token) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
         }
     }
 

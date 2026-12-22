@@ -121,7 +121,10 @@ public class InitialAdminService {
         admin.setPasswordHash(passwordEncoder.encode(password));
         admin.setRole(Role.ADMIN);
         admin.setEnabled(true);
-        admin.setCreatedAt(Instant.now(clock));
+        Instant now = Instant.now(clock);
+        admin.setCreatedAt(now);
+        // The operator configured the address; there is no confirmation link to wait for.
+        admin.setEmailConfirmedAt(now);
         users.saveAndFlush(admin);
     }
 }

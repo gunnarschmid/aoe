@@ -39,7 +39,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
             where u.enabled = false
               and u.role = com.nassoman.aoe.model.user.Role.PLAYER
               and u.createdAt < :cutoff
-              and not exists (select c from EmailConfirmation c where c.user = u and c.usedAt is not null)
+              and u.emailConfirmedAt is null
             """)
     int deleteUnconfirmedCreatedBefore(@Param("cutoff") Instant cutoff);
 
