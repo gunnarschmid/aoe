@@ -15,7 +15,8 @@ The Ashes of Empire Evaluation System is a web application that manages game ses
 
 ## 3. Constraints
 
-- All data and business logic runs within the application itself. The only external system is an SMTP mail server, used for account emails: confirming a sign-up (UC-028) and resetting a password (UC-030).
+- All data and business logic runs within the application itself; there are no integrations with other applications or third-party services.
+- The application depends on two external servers: a **MariaDB database** for all data (see `architecture.md`, section 5) and an **SMTP mail server** for account emails, confirming a sign-up (UC-028) and resetting a password (UC-030).
 - Game rules will be provided in a separate document and may be integrated into the application at a later phase.
 - Authentication and authorization are required for everything except a small set of public pages: the start page, login, sign-up with email confirmation, and password reset. All game data requires login.
 - The application must support concurrent games.
