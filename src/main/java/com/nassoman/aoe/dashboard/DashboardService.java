@@ -13,6 +13,7 @@ import com.nassoman.aoe.repository.game.EmpireRepository;
 import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
 import com.nassoman.aoe.repository.game.GameTurnRepository;
 import com.nassoman.aoe.repository.orders.OrderSheetRepository;
+import com.nassoman.aoe.turns.TurnSchedule;
 import com.nassoman.aoe.repository.report.GnpEntryRepository;
 import com.nassoman.aoe.repository.user.AppUserRepository;
 import org.springframework.stereotype.Service;
@@ -45,12 +46,14 @@ public class DashboardService {
     private final EmpireTurnStateRepository empireStates;
     private final OrderSheetRepository orderSheets;
     private final GnpEntryRepository gnp;
+    private final TurnSchedule schedule;
     private final Clock clock;
 
     public DashboardService(AppUserRepository users, EmpireRepository empires, GameTurnRepository turns,
                             EmpireTurnStateRepository empireStates, OrderSheetRepository orderSheets,
-                            GnpEntryRepository gnp, Optional<Clock> clock) {
+                            GnpEntryRepository gnp, TurnSchedule schedule, Optional<Clock> clock) {
         this.clock = clock.orElseGet(Clock::systemUTC);
+        this.schedule = schedule;
         this.users = users;
         this.empires = empires;
         this.turns = turns;
@@ -91,6 +94,7 @@ public class DashboardService {
                 empire.getPlayerNumber(), game.getStatus(), empire.getStatus(),
                 current.map(GameTurn::getTurnNumber).orElse(game.getCurrentTurnNumber()), open,
                 open ? current.get().getDeadline() : null,
+                open ? schedule.earlyStart(game, current.get()).orElse(null) : null,
                 open ? orderSheets.findByEmpireAndTurn(empire, current.get()).map(OrderSheet::getStatus).orElse(null) : null,
                 position);
     }

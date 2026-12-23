@@ -10,5 +10,7 @@ public enum NewsCategory {
     ELIMINATION,
     VOTE,
     EDITORIAL,
+    /** UC-020: deadline and turn rhythm changes. */
+    SCHEDULE,
     PRESS
 }

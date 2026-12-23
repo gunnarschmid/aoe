@@ -10,6 +10,7 @@ import com.nassoman.aoe.model.game.TurnStatus;
 import com.nassoman.aoe.model.orders.OrderSheet;
 import com.nassoman.aoe.model.orders.OrderSheetStatus;
 import com.nassoman.aoe.model.orders.FlightOrder;
+import com.nassoman.aoe.turns.TurnSchedule;
 import com.nassoman.aoe.model.orders.ProductionOrder;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.vote.Vote;
@@ -54,15 +55,17 @@ public class OrderSheetService {
     private final AppUserRepository users;
     private final ProductionPlanets production;
     private final FlightPlanner flights;
+    private final TurnSchedule schedule;
     private final List<OrderCheck> checks;
     private final Clock clock;
 
     public OrderSheetService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                              EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, VoteRepository votes,
-                             AppUserRepository users, ProductionPlanets production, FlightPlanner flights, List<OrderCheck> checks,
+                             AppUserRepository users, ProductionPlanets production, FlightPlanner flights, TurnSchedule schedule, List<OrderCheck> checks,
                              Optional<Clock> clock) {
         this.production = production;
         this.flights = flights;
+        this.schedule = schedule;
         this.games = games;
         this.turns = turns;
         this.empires = empires;
@@ -308,7 +311,8 @@ public class OrderSheetService {
                 .map(t -> empireStates.findByEmpireAndTurn(seat.empire(), t)).flatMap(Optional::stream)
                 .map(EmpireTurnState::getRulerName).findFirst().orElse("Ruler " + seat.empire().getPlayerNumber());
         return new OrderSheetState(game.getGameNumber(), game.getName(), ruler, seat.empire().getPlayerNumber(),
-                seat.turn().getTurnNumber(), seat.turn().getDeadline(), sheet.map(OrderSheet::getStatus).orElse(null),
+                seat.turn().getTurnNumber(), seat.turn().getDeadline(),
+                schedule.earlyStart(game, seat.turn()).orElse(null), sheet.map(OrderSheet::getStatus).orElse(null),
                 sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
                 production.of(seat.empire(), seat.turn(), sheet), flights.of(seat.empire(), seat.turn(), sheet), ballots,
                 issues(seat));

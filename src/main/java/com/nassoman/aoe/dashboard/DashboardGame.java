@@ -12,11 +12,12 @@ import java.time.Instant;
  * deliberately not part of it (BR-04).
  *
  * @param deadline    deadline of the current turn while it is open, otherwise null
+ * @param earlyStart  planned early evaluation (UC-020 AF-2), otherwise null
  * @param orders      the player's order sheet of the open turn; null when there is none yet
  * @param gnpPosition position in the GNP table of the last turn the player took part in; null if none
  */
 public record DashboardGame(int gameNumber, String name, String rulerName, int playerNumber, GameStatus gameStatus,
-                            EmpireStatus empireStatus, int currentTurn, boolean turnOpen, Instant deadline,
+                            EmpireStatus empireStatus, int currentTurn, boolean turnOpen, Instant deadline, Instant earlyStart,
                             OrderSheetStatus orders, Integer gnpPosition) implements Serializable {
 
     /** The player still rules the empire in a running game (BR-02: otherwise read-only). */

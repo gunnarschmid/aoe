@@ -1,6 +1,7 @@
 package com.nassoman.aoe.games;
 
 import com.nassoman.aoe.model.game.GameStatus;
+import com.nassoman.aoe.turns.TurnManagementView;
 import com.nassoman.aoe.ui.BrowserTime;
 import com.nassoman.aoe.ui.PublicPage;
 import com.vaadin.flow.component.Component;
@@ -32,7 +33,7 @@ import java.util.Optional;
 @PermitAll
 public class GameAdminView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    static final String READ_ONLY_NOTE = "You see this game read-only. Only its game master can change it.";
+    public static final String READ_ONLY_NOTE = "You see this game read-only. Only its game master can change it.";
 
     private final GameSetupService service;
     private final AuthenticationContext authentication;
@@ -62,7 +63,7 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         return title;
     }
 
-    static RouteParameters game(int gameNumber) {
+    public static RouteParameters game(int gameNumber) {
         return new RouteParameters("gameNumber", String.valueOf(gameNumber));
     }
 
@@ -98,6 +99,14 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
             actions.addClassName("public-page-actions");
             addContent(actions); // the admin opens the set-up page read-only (BR-09)
         } else {
+            if (game.status() == GameStatus.ACTIVE) {
+                Button manage = new Button("Manage turn", e -> getUI().ifPresent(ui ->
+                        ui.navigate(TurnManagementView.class, TurnManagementView.game(game.gameNumber())))); // UC-020
+                manage.addThemeVariants(ButtonVariant.PRIMARY);
+                Div actions = new Div(manage);
+                actions.addClassName("public-page-actions");
+                addContent(actions);
+            }
             addContent(new H2("Empires"), empires(game));
         }
         addContent(footer(role));

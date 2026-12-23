@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want to set and adjust the turn deadline and track submissions so that the game progresses at a pace that suits the players.
 
-**Status:** Pending
+**Status:** Pending (partly implemented 2026-12-23: everything except starting the evaluation, see Tests)
 **Date:** 2026-12-22 (additions 2026-12-23: days between turns, early evaluation, automatic start)
 
 ---
@@ -48,7 +48,7 @@ GM opens the game's turn management page.
 **Branches from:** Main Flow step 2
 **Condition:** New deadline is later than the current one.
 
-1. System asks for a reason, publishes a Galactic Media item "Deadline postponed to …", and saves.
+1. System asks for a reason, publishes a Galactic Media item "Deadline postponed to …", and saves. A deadline moved forward needs no reason; it is announced too ("… moved forward to …"), since players may have planned for the old one.
 2. Returns to Main Flow step 4.
 
 ### AF-2: All orders in early (early evaluation)
@@ -88,16 +88,25 @@ GM opens the game's turn management page.
 | BR-03 | Postponement is meant for emergencies; every postponement is announced in the Galactic Media. |
 | BR-04 | Only the game's own GM can change its deadline and its settings. |
 | BR-05 | The evaluation starts by itself at whichever comes first: the deadline, or, with early evaluation on, the early start. Players and the GM see that time on the order sheet, the dashboard and the turn management page. |
-| BR-06 | The early start is one hour after the last submission or change, so players have time for last-minute changes. It applies only when every ACTIVE empire has SUBMITTED; empires of disabled players are ACTIVE (data model) and so keep the turn waiting for its deadline. VACANT, RESIGNED and ELIMINATED empires are not counted. |
+| BR-06 | The early start is one hour after the last submission or change, so players have time for last-minute changes. It is derived from the order sheets (the latest OrderSheet.submitted_at of the ACTIVE empires) rather than stored, so every submission, change and withdrawal moves or drops it by itself. It applies only when every ACTIVE empire has SUBMITTED; empires of disabled players are ACTIVE (data model) and so keep the turn waiting for its deadline. VACANT, RESIGNED and ELIMINATED empires are not counted. |
 | BR-07 | The deadline (or early start) is checked at least once a minute; an evaluation starts at most once per turn (the Turn goes from OPEN to EVALUATING exactly once). |
 
 ---
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–5)
-- [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-07 covered
+Test class: `UC020GmManageTurnDeadline`.
+
+- [x] Main Flow steps 1–4 covered
+- [ ] Main Flow step 5 (automatic start at the deadline, "Evaluate turn"): comes with UC-021
+- [x] AF-1 covered (reason dialog, Galactic Media item on the last evaluated turn)
+- [x] AF-2 steps 1–2 covered (early start, restart on change, withdrawal drops it, never after the deadline, shown to players and the GM)
+- [ ] AF-2 steps 3–4 (start at the early start, lock, "Evaluate now"): comes with UC-021
+- [x] AF-3 covered
+- [x] BR-01 (UC-006/UC-012 locking after the deadline), BR-02 (UC-011), BR-03, BR-04 (admin read-only, others not found), BR-05, BR-06 covered
+- [ ] BR-07 (scheduler, at most one start per turn): comes with UC-021
+
+Until UC-021 nothing starts the evaluation: the turn stays OPEN and the order sheets lock at the deadline. The page says so.
 
 ---
 
@@ -106,6 +115,6 @@ GM opens the game's turn management page.
 - Turn management page: deadline picker, "Days between turns" and "Evaluate early when all orders are in" with "Save", submission status per empire, "Evaluation starts at …" (deadline or early start), "Evaluate now" once all orders are in, "Evaluate turn" if an automatic start failed.
 - Order sheet and dashboard (players): next to the deadline, "All orders are in. The turn is evaluated at … unless orders change." while an early start is planned.
 
-| Page | Access |
-|------|--------|
-| Turn management | Game master of the game |
+| Page | Route | Access |
+|------|-------|--------|
+| Turn management | `/games/{gameNumber}/turn`, via "Manage turn" on the game page | Game master of the game; the admin read-only (UC-011 BR-09) |

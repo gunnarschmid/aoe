@@ -76,8 +76,9 @@ public class PlayerDashboard extends Div {
         }
         facts.add(fact("GNP position", game.gnpPosition() == null ? "–" : String.valueOf(game.gnpPosition()), "gnp"));
         if (game.playing()) { // BR-02: a seat the player left is read-only
-            facts.add(fact("Deadline", game.turnOpen() ? BrowserTime.format(game.deadline()) : "Being evaluated",
-                    "deadline"));
+            facts.add(fact("Deadline", !game.turnOpen() ? "Being evaluated" : game.earlyStart() != null
+                    ? "Evaluated early at " + BrowserTime.format(game.earlyStart()) // UC-020 AF-2
+                    : BrowserTime.format(game.deadline()), "deadline"));
         }
         card.add(head, ruler, facts);
         return card;

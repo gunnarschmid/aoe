@@ -551,7 +551,7 @@ CREATE TABLE news_item (
     CONSTRAINT fk_news_item_recipient FOREIGN KEY (recipient_empire_id) REFERENCES empire (id),
     CONSTRAINT ck_news_item_source CHECK (source IN ('SYSTEM', 'GAME_MASTER', 'PLAYER')),
     CONSTRAINT ck_news_item_category CHECK (category IN ('REVOLT', 'REVOLUTION', 'OWNERSHIP_CHANGE', 'SHORTAGE', 'NMR',
-        'PLAYER_CHANGE', 'ELIMINATION', 'VOTE', 'EDITORIAL', 'PRESS')),
+        'PLAYER_CHANGE', 'ELIMINATION', 'VOTE', 'EDITORIAL', 'SCHEDULE', 'PRESS')),
     CONSTRAINT ck_news_item_review CHECK (review_status IN ('PENDING', 'PUBLISHED', 'REJECTED'))
 );
 CREATE INDEX ix_news_item_turn ON news_item (turn_id, review_status);

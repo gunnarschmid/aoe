@@ -14,7 +14,7 @@ import java.util.List;
  * @param editable    false after the deadline or once the evaluation started (BR-01, AF-4)
  */
 public record OrderSheetState(int gameNumber, String gameName, String rulerName, int playerNumber, int turnNumber,
-                              Instant deadline, OrderSheetStatus status, Instant submittedAt, boolean editable,
+                              Instant deadline, Instant earlyStart, OrderSheetStatus status, Instant submittedAt, boolean editable,
                               List<ProductionPlanet> production, Flights flights, List<BallotItem> ballots, List<OrderIssue> issues)
         implements Serializable {
 

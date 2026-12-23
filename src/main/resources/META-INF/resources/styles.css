@@ -276,6 +276,13 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     margin: 0;
 }
 
+/* UC-020 AF-2: the planned early evaluation, on its own line */
+.order-status p.order-status-early {
+    flex-basis: 100%;
+    font-weight: 600;
+    color: var(--aura-accent-text-color);
+}
+
 .order-status-label {
     padding: 0.125rem 0.625rem;
     border-radius: 999px;
@@ -750,6 +757,22 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 }
 
 /* Game administration and set-up (UC-011) */
+/* Turn management (UC-020) */
+.turn-pending-note {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.turn-orders {
+    display: flex;
+    flex-direction: column;
+}
+
+.turn-orders-time {
+    font-size: var(--aura-font-size-xs);
+    color: var(--vaadin-text-color-secondary);
+}
+
 .game-read-only-note {
     padding: var(--vaadin-padding-s) var(--vaadin-padding-m);
     border-radius: var(--vaadin-radius-m);

@@ -55,6 +55,8 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     public static final String SAVE_FAILED = "Failed to save orders. Please try again.";
     public static final String HAS_ERRORS = "Your orders have errors. Correct them before submitting.";
     public static final String NOT_AVAILABLE = "Not available yet";
+    /** UC-020 AF-2 */
+    public static final String EARLY = "All orders are in. The turn is evaluated at %s unless orders change.";
 
     private final OrderSheetService service;
     private final AuthenticationContext authentication;
@@ -152,7 +154,13 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             text.setText("Submitted at " + BrowserTime.format(state.submittedAt()) + ". You can change them until "
                     + deadline + ".");
             Button withdraw = new Button("Withdraw submission", e -> act(() -> service.withdraw(gameNumber, username())));
-            banner.add(label, text, withdraw);
+            banner.add(label, text);
+            if (state.earlyStart() != null) { // UC-020 AF-2
+                Paragraph early = new Paragraph(EARLY.formatted(BrowserTime.format(state.earlyStart())));
+                early.addClassName("order-status-early");
+                banner.add(early);
+            }
+            banner.add(withdraw);
         } else {
             banner.addClassName("order-status-draft");
             label.setText("Draft");

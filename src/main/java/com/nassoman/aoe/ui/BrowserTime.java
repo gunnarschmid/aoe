@@ -29,6 +29,11 @@ public final class BrowserTime {
     }
 
     public static String format(Instant instant) {
-        return instant == null ? "–" : FORMAT.format(instant.atZone(zone()));
+        return format(instant, zone());
+    }
+
+    /** In a given time zone, e.g. for text that other users read later. */
+    public static String format(Instant instant, ZoneId zone) {
+        return instant == null ? "–" : FORMAT.format(instant.atZone(zone));
     }
 }
