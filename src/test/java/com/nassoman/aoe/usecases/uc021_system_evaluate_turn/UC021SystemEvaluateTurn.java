@@ -423,11 +423,17 @@ class UC021SystemEvaluateTurn extends SpringBrowserlessTest {
 
     @Test
     void af2_planetVictory() {
-        sql("UPDATE planet_turn_state SET owner_empire_id = ?, neutral_strategy = NULL WHERE turn_id = ? "
-                + "AND planet_number BETWEEN 17 AND 28", empire(3).getId(), turn(0).getId());
+        // PDU at least HD, or a planet whose PDU the neutrals had not yet raised could revolt
+        // in turn 1 and, by the dice, break away (Revolution): Charlie would keep only 13
+        sql("UPDATE planet_turn_state SET owner_empire_id = ?, neutral_strategy = NULL, pdu = GREATEST(pdu, home_defense) "
+                + "WHERE turn_id = ? AND planet_number BETWEEN 17 AND 28", empire(3).getId(), turn(0).getId());
         for (int planet = 17; planet <= 28; planet++) {
             noFleetsAt(planet); // the neutral ships would attack
         }
+        // the other neutral planets stay at home: a CLASSIC one sends ships to a random planet
+        // (UC-027 BR-11), which may be one of Charlie's
+        sql("UPDATE planet_turn_state SET neutral_strategy = 'DEFENSIVE' WHERE turn_id = ? AND owner_empire_id IS NULL",
+                turn(0).getId());
 
         passDeadline();
 
