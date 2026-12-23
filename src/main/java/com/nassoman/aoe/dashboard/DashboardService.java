@@ -91,7 +91,9 @@ public class DashboardService {
         return new DashboardGame(game.getGameNumber(), game.getName(),
                 last.map(EmpireTurnState::getRulerName).orElse("Ruler " + empire.getPlayerNumber()),
                 empire.getPlayerNumber(), game.getStatus(), empire.getStatus(),
-                current.map(GameTurn::getTurnNumber).orElse(game.getCurrentTurnNumber()), open,
+                // an ended game shows its last evaluated turn, not a turn the game master closed (UC-003)
+                game.getStatus() == GameStatus.ENDED ? game.getCurrentTurnNumber()
+                        : current.map(GameTurn::getTurnNumber).orElse(game.getCurrentTurnNumber()), open,
                 open ? current.get().getDeadline() : null,
                 open ? schedule.earlyStart(game, current.get()).orElse(null) : null,
                 open ? orderSheets.findByEmpireAndTurn(empire, current.get()).map(OrderSheet::getStatus).orElse(null) : null,

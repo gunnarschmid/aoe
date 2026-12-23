@@ -114,7 +114,11 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         fact(facts, "Status", GamesView.statusLabel(game.status()));
         fact(facts, "Game master", game.gameMaster());
         if (game.status() != GameStatus.SETUP) {
-            fact(facts, "Current turn", String.valueOf(game.currentTurn()));
+            if (game.status() == GameStatus.ENDED) {
+                fact(facts, "Turns played", String.valueOf(game.lastEvaluatedTurn()));
+            } else {
+                fact(facts, "Turn", turnLabel(game));
+            }
             if (game.result() != null) {
                 fact(facts, "Result", game.result());
             } else {
@@ -346,6 +350,15 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         grid.setItems(game.empires());
         grid.setAllRowsVisible(true);
         return grid;
+    }
+
+    /** E.g. "1 open for orders · last evaluated: 0": the turn players work on, and the turn of the latest report. */
+    static String turnLabel(GameOverview game) {
+        String last = "last evaluated: " + game.lastEvaluatedTurn();
+        if (game.openTurn() == null) {
+            return last;
+        }
+        return game.openTurn() + (game.evaluating() ? " being evaluated" : " open for orders") + " · " + last;
     }
 
     /** UC-007 Main Flow step 2: the order sheet of the current turn. */

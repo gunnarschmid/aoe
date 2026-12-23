@@ -637,6 +637,19 @@ class UC011GmSetUpGame extends SpringBrowserlessTest {
     }
 
     @Test
+    void gamePage_showsTheOpenTurnAndTheLastEvaluatedOne() {
+        start(firstEight(), NeutralStrategies.DEFAULT, List.of());
+
+        navigate("games/" + gameNumber + "/admin", GameAdminView.class);
+        assertThat(getCurrentView().getElement().getTextRecursively()).contains("Turn1 open for orders · last evaluated: 0")
+                .doesNotContain("Current turn");
+
+        jdbc.update("UPDATE game_turn SET status = 'EVALUATING' WHERE turn_number = 1");
+        navigate("games/" + gameNumber + "/admin", GameAdminView.class);
+        assertThat(getCurrentView().getElement().getTextRecursively()).contains("Turn1 being evaluated · last evaluated: 0");
+    }
+
+    @Test
     void br06_gameMasterSeesWhoPlays() {
         start(firstEight(), NeutralStrategies.DEFAULT, List.of());
 

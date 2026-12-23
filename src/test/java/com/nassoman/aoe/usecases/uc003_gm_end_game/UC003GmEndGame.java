@@ -82,6 +82,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
     static final String REASON = "Too many players left.";
 
     @Autowired GameEndService ending;
+    @Autowired com.nassoman.aoe.dashboard.DashboardService dashboard;
     @Autowired RecordingMailer mailer;
     @Autowired OrderSheetService orders;
     @Autowired TurnReportService reports;
@@ -154,6 +155,8 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         assertThat(sqlLong("SELECT winner_empire_id FROM game WHERE id = ?", game.getId())).isEqualTo(leader);
         assertThat(turn(2).getStatus()).isEqualTo(TurnStatus.CLOSED); // step 4
         assertThat(sql1("SELECT COUNT(*) FROM planet_turn_state WHERE turn_id = ?", turn(2).getId())).as("BR-04").isZero();
+        assertThat(dashboard.gamesOf("Alpha")).singleElement().satisfies(g -> assertThat(g.currentTurn())
+                .as("the last evaluated turn, not the closed one").isEqualTo(1));
 
         String news = gameEndNews();
         assertThat(news).startsWith("The game master has ended the game: " + REASON + " Final standings: 1. ")
@@ -165,7 +168,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
 
         assertThat(lastNotification()).isEqualTo("The game has ended."); // step 8
         assertThat($(Button.class).withText("End game").exists()).isFalse();
-        assertThat(text()).contains("Ended by the game master. Winner: ");
+        assertThat(text()).contains("Ended by the game master. Winner: ", "Turns played1").doesNotContain("open for orders");
     }
 
     @Test

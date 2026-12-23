@@ -164,8 +164,11 @@ public class GameSetupService {
             Instant deadline = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.OPEN)
                     .map(GameTurn::getDeadline).orElse(null);
             String strategy = strategies.label(game.getNeutralStrategy());
+            Optional<GameTurn> open = turns.findTopByGameOrderByTurnNumberDesc(game)
+                    .filter(t -> t.getStatus() == TurnStatus.OPEN || t.getStatus() == TurnStatus.EVALUATING);
             return new GameOverview(game.getGameNumber(), game.getName(), game.getStatus(), game.getCurrentTurnNumber(),
-                    game.getGameMaster().getUsername(), strategy, deadline, game.getTurnIntervalDays(),
+                    open.map(GameTurn::getTurnNumber).orElse(null),
+                    open.filter(t -> t.getStatus() == TurnStatus.EVALUATING).isPresent(), game.getGameMaster().getUsername(), strategy, deadline, game.getTurnIntervalDays(),
                     game.isEarlyEvaluation(), result(game, turn0), seats);
         });
     }
