@@ -58,6 +58,7 @@ import com.nassoman.aoe.report.TurnReport;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.nassoman.aoe.neutral.NeutralStrategies;
 import com.vaadin.flow.component.html.Paragraph;
+import com.nassoman.aoe.neutral.KnownPlanet;
 import com.nassoman.aoe.neutral.NeutralContext;
 import com.nassoman.aoe.neutral.NeutralFlight;
 import com.nassoman.aoe.neutral.NeutralPlanet;
@@ -284,19 +285,64 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
     @Test
     void br04_pduBeyondHdCost15AEach() {
         NeutralPlanet planet = planet(17, 100, 50, 50, 50, 0, 0, 5, 5, 0, 0);
-        Production plan = strategy("DEFENSIVE").production(context(planet, List.of(planet), 1));
+        Production plan = strategy("DEFENSIVE").production(context(planet, List.of(), 1));
         assertThat(plan.get(ProductionItem.PDU)).as("100 A buy 6 of the 10 wanted").isEqualTo(6);
         assertThat(ProductionPlan.of(stock(planet), plan).workforceLeft()).isEqualTo(10);
     }
 
     @Test
+    void br06_otherPlanetsShowOnlyTheirOwnerAndStartingValues_notTheirRealStrength() {
+        sql("UPDATE fleet SET fighters = 500 WHERE turn_id = ? AND owner_empire_id = ? AND destination_planet = 1",
+                turn(0).getId(), empireId(1));
+        sql("UPDATE planet_turn_state SET pdu = 90 WHERE turn_id = ? AND planet_number = 1", turn(0).getId());
+        NeutralContext[] seen = new NeutralContext[1];
+        SCRIPT.production = c -> {
+            seen[0] = c;
+            return Production.NONE;
+        };
+
+        evaluate();
+
+        KnownPlanet earth = known(seen[0], 1);
+        Map<String, Object> start = jdbc.queryForMap(
+                "SELECT initial_fighters, initial_pdu FROM planet_template WHERE planet_number = 1");
+        assertThat(earth).as("the planet table's start, not the 500 FI and 90 PDU there now")
+                .isEqualTo(new KnownPlanet(1, "Earth", 1, (int) start.get("initial_fighters"), (int) start.get("initial_pdu"), null));
+        assertThat(known(seen[0], 2).owner()).isEqualTo(2);
+        assertThat(known(seen[0], 18).neutral()).isTrue();
+        assertThat(seen[0].planet().number()).as("its own planet in full").isEqualTo(NEUTRAL);
+    }
+
+    @Test
+    void br06_theNeutralsRememberTheirLatestCombatThere() {
+        // turn 0: neutrals attacked Alpha's Barnard's Arrow (9); 18 of Alpha's 30 FI were left, at 4 PDU
+        combat(9, empireId(1), 4, new Object[] {null, "ATTACKS", 10, 10}, new Object[] {empireId(1), "DEFENDS", 30, 12});
+        // a fight between empires only, at Bravo's home: the neutrals did not see it
+        combat(2, empireId(2), 13, new Object[] {empireId(3), "ATTACKS", 5, 5}, new Object[] {empireId(2), "DEFENDS", 25, 1});
+        // the neutrals fought at Charlie's home while Bravo held it: no longer telling
+        combat(3, empireId(2), 2, new Object[] {null, "ATTACKS", 5, 5}, new Object[] {empireId(2), "DEFENDS", 9, 0});
+        NeutralContext[] seen = new NeutralContext[1];
+        SCRIPT.production = c -> {
+            seen[0] = c;
+            return Production.NONE;
+        };
+
+        evaluate();
+
+        assertThat(known(seen[0], 9)).isEqualTo(new KnownPlanet(9, "Barnard's Arrow", 1, 18, 4, 0));
+        assertThat(known(seen[0], 2).seenInTurn()).isNull();
+        assertThat(known(seen[0], 3)).satisfies(k -> assertThat(k.seenInTurn()).isNull());
+    }
+
+    @Test
     void br06_theSameSeedGivesTheSameDecisions() {
         NeutralPlanet planet = planet(17, 500, 80, 80, 80, 4, 2, 6, 6, 30, 10);
-        List<NeutralPlanet> all = List.of(planet, planet(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), planet(2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        List<KnownPlanet> others = List.of(neutral(1), neutral(2));
         for (String key : List.of("CLASSIC", "CHAOTIC")) {
             NeutralStrategy s = strategy(key);
-            assertThat(describe(s.production(context(planet, all, 42)))).isEqualTo(describe(s.production(context(planet, all, 42))));
-            assertThat(s.flights(context(planet, all, 42))).isEqualTo(s.flights(context(planet, all, 42)));
+            assertThat(describe(s.production(context(planet, others, 42))))
+                    .isEqualTo(describe(s.production(context(planet, others, 42))));
+            assertThat(s.flights(context(planet, others, 42))).isEqualTo(s.flights(context(planet, others, 42)));
         }
     }
 
@@ -305,7 +351,7 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
     @Test
     void classic_br10_fightersThenTransportersThenYardsAndFactoriesInTurn() {
         NeutralPlanet planet = planet(17, 200, 100, 100, 100, 5, 2, 5, 5, 0, 0);
-        Production plan = strategy("CLASSIC").production(context(planet, List.of(planet), 1));
+        Production plan = strategy("CLASSIC").production(context(planet, List.of(), 1));
         assertThat(describe(plan)).isEqualTo("FP 4, OP 3, RP 3, FY 3, FI 5, TR 2");
         assertThat(ProductionPlan.of(stock(planet), plan).overBudget()).as("built in full").isFalse();
     }
@@ -313,12 +359,11 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
     @Test
     void classic_br11_aRandomShareFliesToOneRandomPlanet() {
         NeutralPlanet planet = planet(17, 0, 0, 0, 0, 0, 0, 5, 5, 40, 10);
-        List<NeutralPlanet> all = List.of(planet, planet(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), planet(2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
         Random dice = new Random(5);
         int share = dice.nextInt(101);
         int target = List.of(1, 2).get(dice.nextInt(2));
 
-        assertThat(strategy("CLASSIC").flights(context(planet, all, 5)))
+        assertThat(strategy("CLASSIC").flights(context(planet, List.of(neutral(1), neutral(2)), 5)))
                 .containsExactly(new NeutralFlight(target, 40 * share / 100, 10 * share / 100));
     }
 
@@ -328,9 +373,9 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
     void defensive_br20_pduToThreeTimesHdThenFightersFactoriesAndYards_br21_noFlights() {
         NeutralPlanet planet = planet(17, 300, 50, 50, 50, 3, 5, 2, 4, 30, 10);
         NeutralStrategy defensive = strategy("DEFENSIVE");
-        Production plan = defensive.production(context(planet, List.of(planet), 1));
+        Production plan = defensive.production(context(planet, List.of(), 1));
         assertThat(describe(plan)).as("PDU up to 12, the first 4 free").isEqualTo("PDU 8, FP 3, OP 3, RP 9, FY 2, FI 3");
-        assertThat(defensive.flights(context(planet, List.of(planet, planet(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)), 1))).isEmpty();
+        assertThat(defensive.flights(context(planet, List.of(neutral(1)), 1))).isEmpty();
     }
 
     // --- AGGRESSIVE -------------------------------------------------------------------------
@@ -338,20 +383,20 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
     @Test
     void aggressive_br30_shipsThreeToOneThenTransporterYardsFactoriesAndYards() {
         NeutralPlanet planet = planet(17, 400, 100, 100, 100, 4, 1, 5, 5, 0, 0);
-        Production plan = strategy("AGGRESSIVE").production(context(planet, List.of(planet), 1));
+        Production plan = strategy("AGGRESSIVE").production(context(planet, List.of(), 1));
         assertThat(describe(plan)).isEqualTo("FP 10, OP 12, RP 20, FY 1, TY 1, FI 4, TR 1");
     }
 
     @Test
-    void aggressive_br31_br32_attacksTheBestChanceNearby_withAGarrison() {
+    void aggressive_br31_br32_attacksTheBestKnownChanceNearby_withAGarrison() {
         NeutralPlanet home = planet(1, 0, 0, 0, 0, 0, 0, 5, 5, 40, 10);
-        List<NeutralPlanet> all = List.of(home,
-                empirePlanet(2, 5, 100, 1000),   // distance D = 2: chance 3
-                empirePlanet(3, 5, 100, 500),    // D + 1: chance 6, the best
-                empirePlanet(4, 0, 100, 0));     // too far
+        List<KnownPlanet> others = List.of(
+                known(2, 5, 10),   // distance D = 2: chance 3
+                known(3, 5, 5),    // D + 1: chance 6, the best
+                known(4, 0, 0));   // too far
         Map<Integer, Integer> distances = Map.of(2, 2, 3, 3, 4, 5);
 
-        assertThat(strategy("AGGRESSIVE").flights(context(home, all, distances)))
+        assertThat(strategy("AGGRESSIVE").flights(context(home, others, distances)))
                 .as("10 FI (25 %) stay behind").containsExactly(new NeutralFlight(3, 30, 10));
     }
 
@@ -359,11 +404,11 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
     void aggressive_br32_br33_waitsWithoutAWinnableTarget() {
         NeutralPlanet home = planet(1, 0, 0, 0, 0, 0, 0, 5, 5, 40, 10);
         NeutralStrategy aggressive = strategy("AGGRESSIVE");
-        assertThat(aggressive.flights(context(home, List.of(home, empirePlanet(2, 0, 100, 2001)), Map.of(2, 1))))
-                .as("3000 < 1.5 × 2001").isEmpty();
-        assertThat(aggressive.flights(context(home, List.of(home, empirePlanet(2, 15, 100, 0)), Map.of(2, 1))))
-                .as("10 TR × 150 is not more than 15 PDU × 100 %").isEmpty();
-        assertThat(aggressive.flights(context(home, List.of(home, empirePlanet(2, 14, 100, 0)), Map.of(2, 1))))
+        assertThat(aggressive.flights(context(home, List.of(known(2, 0, 21)), Map.of(2, 1))))
+                .as("3000 < 1.5 × 21 FI × 100").isEmpty();
+        assertThat(aggressive.flights(context(home, List.of(known(2, 15, 0)), Map.of(2, 1))))
+                .as("10 TR × 150 is not more than 15 PDU × 100").isEmpty();
+        assertThat(aggressive.flights(context(home, List.of(known(2, 14, 0)), Map.of(2, 1))))
                 .containsExactly(new NeutralFlight(2, 30, 10));
     }
 
@@ -375,7 +420,7 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
         Random seeds = new Random(2026);
         for (int i = 0; i < 20; i++) {
             long seed = seeds.nextLong();
-            Production plan = strategy("CHAOTIC").production(context(planet, List.of(planet), seed));
+            Production plan = strategy("CHAOTIC").production(context(planet, List.of(), seed));
             ProductionPlan built = ProductionPlan.of(stock(planet), plan);
             assertThat(built.overBudget()).isFalse();
             assertThat(built.workforceLeft()).as("not even an ore plant (4 A) is left").isLessThan(4);
@@ -385,10 +430,9 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
     @Test
     void chaotic_br41_halfTheTimeNothing() {
         NeutralPlanet planet = planet(17, 0, 0, 0, 0, 0, 0, 5, 5, 40, 10);
-        List<NeutralPlanet> all = List.of(planet, planet(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
         Random seeds = new Random(2026); // turn seeds are random longs (UC-021 BR-04)
         long still = java.util.stream.LongStream.generate(seeds::nextLong).limit(200)
-                .filter(seed -> strategy("CHAOTIC").flights(context(planet, all, seed)).isEmpty()).count();
+                .filter(seed -> strategy("CHAOTIC").flights(context(planet, List.of(neutral(1)), seed)).isEmpty()).count();
         assertThat(still).isBetween(80L, 130L);
     }
 
@@ -400,21 +444,48 @@ class UC027SystemPlayNeutralPlanets extends SpringBrowserlessTest {
 
     private static NeutralPlanet planet(int number, int workforce, int fuel, int ore, int rare, int fighterYards,
                                         int transporterYards, int pdu, int homeDefense, int fighters, int transporters) {
-        return new NeutralPlanet(number, "P" + number, null, workforce, fuel, ore, rare, fighterYards, transporterYards,
-                pdu, homeDefense, 100, fighters, transporters, 0);
+        return new NeutralPlanet(number, "P" + number, workforce, fuel, ore, rare, fighterYards, transporterYards,
+                pdu, homeDefense, 100, fighters, transporters);
     }
 
-    private static NeutralPlanet empirePlanet(int number, int pdu, int morale, long defence) {
-        return new NeutralPlanet(number, "P" + number, 1, 0, 0, 0, 0, 0, 0, pdu, 5, morale, 0, 0, defence);
+    private static KnownPlanet neutral(int number) {
+        return new KnownPlanet(number, "P" + number, null, 0, 0, null);
     }
 
-    /** Every planet 1 away from every other. */
-    private static NeutralContext context(NeutralPlanet planet, List<NeutralPlanet> all, long seed) {
-        return new NeutralContext(planet, all, (a, b) -> 1, new Random(seed));
+    /** An empire's planet as the neutrals saw it in a combat in turn 1. */
+    private static KnownPlanet known(int number, int pdu, int fighters) {
+        return new KnownPlanet(number, "P" + number, 1, fighters, pdu, 1);
     }
 
-    private static NeutralContext context(NeutralPlanet planet, List<NeutralPlanet> all, Map<Integer, Integer> distances) {
-        return new NeutralContext(planet, all, (a, b) -> distances.getOrDefault(b, 1), new Random(1));
+    private static KnownPlanet known(NeutralContext context, int number) {
+        return context.planets().stream().filter(k -> k.number() == number).findFirst().orElseThrow();
+    }
+
+    /** Every planet 1 away from every other; the planet itself is listed too, as in the evaluation. */
+    private static NeutralContext context(NeutralPlanet planet, List<KnownPlanet> others, long seed) {
+        return new NeutralContext(planet, withSelf(planet, others), (a, b) -> 1, new Random(seed));
+    }
+
+    private static NeutralContext context(NeutralPlanet planet, List<KnownPlanet> others, Map<Integer, Integer> distances) {
+        return new NeutralContext(planet, withSelf(planet, others), (a, b) -> distances.getOrDefault(b, 1), new Random(1));
+    }
+
+    private static List<KnownPlanet> withSelf(NeutralPlanet planet, List<KnownPlanet> others) {
+        List<KnownPlanet> all = new java.util.ArrayList<>(others);
+        all.add(neutral(planet.number()));
+        return all;
+    }
+
+    /** A combat report of turn 0; each participant is {empire id or null, stance, fighters, fighters lost}. */
+    private void combat(int planet, Long owner, int pdu, Object[]... participants) {
+        sql("INSERT INTO combat_report (game_id, turn_id, planet_number, owner_empire_id, pdu) VALUES (?, ?, ?, ?, ?)",
+                game().getId(), turn(0).getId(), planet, owner, pdu);
+        long report = jdbc.queryForObject("SELECT id FROM combat_report WHERE turn_id = ? AND planet_number = ?", Long.class,
+                turn(0).getId(), planet);
+        for (Object[] p : participants) {
+            sql("INSERT INTO combat_participant (combat_report_id, empire_id, stance, fighters, transporters, fighters_lost) "
+                    + "VALUES (?, ?, ?, ?, 0, ?)", report, p[0], p[1], p[2], p[3]);
+        }
     }
 
     private static PlanetStock stock(NeutralPlanet p) {

@@ -42,7 +42,10 @@ import com.nassoman.aoe.model.vote.VoteStatus;
 import com.nassoman.aoe.model.vote.VoteType;
 import com.nassoman.aoe.neutral.NeutralContext;
 import com.nassoman.aoe.neutral.NeutralFlight;
+import com.nassoman.aoe.neutral.KnownPlanet;
 import com.nassoman.aoe.neutral.NeutralPlanet;
+import com.nassoman.aoe.model.galaxy.PlanetTemplate;
+import com.nassoman.aoe.repository.galaxy.PlanetTemplateRepository;
 import com.nassoman.aoe.neutral.NeutralStrategies;
 import com.nassoman.aoe.neutral.NeutralStrategy;
 import com.nassoman.aoe.orders.CargoLoading;
@@ -113,6 +116,7 @@ public class TurnEngine {
     private final OrderSheetRepository sheets;
     private final NewsItemRepository news;
     private final CombatReportRepository combats;
+    private final PlanetTemplateRepository templates;
     private final VoteRepository votes;
     private final RuleVariantRepository ruleVariants;
     private final GnpTable gnpTable;
@@ -130,7 +134,8 @@ public class TurnEngine {
                CombatReportRepository combats, VoteRepository votes, RuleVariantRepository ruleVariants,
                GnpTable gnpTable, GnpEntryRepository gnpEntries, HallOfFameEntryRepository hallOfFame,
                SpyReportRepository spies, SecretMessageRepository messages, PlanetDistanceRepository distances, NeutralStrategies strategies,
-               Optional<Clock> clock) {
+               PlanetTemplateRepository templates, Optional<Clock> clock) {
+        this.templates = templates;
         this.spies = spies;
         this.messages = messages;
         this.turns = turns;
@@ -218,6 +223,9 @@ public class TurnEngine {
         private final List<String> neutralNotes = new ArrayList<>();
         /** AF-1: planets whose unknown strategy has been reported this evaluation. */
         private final Set<Integer> unknownStrategies = new HashSet<>();
+        /** UC-027 BR-06: the neutrals' latest combat report per planet, loaded on first use. */
+        private Map<Integer, CombatReport> neutralMemory;
+        private final Map<Integer, PlanetTemplate> startingValues = new HashMap<>();
 
         Run(GameTurn turn) {
             this.turn = turn;
@@ -554,7 +562,7 @@ public class TurnEngine {
 
         /** UC-027 Main Flow steps 1–2, AF-1: after the players' launches, before every fleet moves. */
         private void neutralFlights() {
-            List<NeutralPlanet> views = neutralViews();
+            List<KnownPlanet> views = knownPlanets();
             for (PlanetTurnState planet : planets.values()) {
                 Fleet orbit = orbit(null, planet.getPlanetNumber(), false);
                 if (planet.getOwner() != null || orbit == null || orbit.getFighters() + orbit.getTransporters() == 0) {
@@ -588,7 +596,7 @@ public class TurnEngine {
 
         /** UC-027 Main Flow steps 3–4, AF-1; BR-04: the same costs as for players. */
         private void neutralProduction() {
-            List<NeutralPlanet> views = neutralViews();
+            List<KnownPlanet> views = knownPlanets();
             for (PlanetTurnState planet : planets.values()) {
                 if (planet.getOwner() != null) {
                     continue;
@@ -608,34 +616,55 @@ public class TurnEngine {
             }
         }
 
-        /** UC-027 BR-06: every planet as the strategies see it at this point of the evaluation. */
-        private List<NeutralPlanet> neutralViews() {
-            List<NeutralPlanet> views = new ArrayList<>();
-            for (PlanetTurnState p : planets.values()) {
-                Fleet own = orbit(p.getOwner(), p.getPlanetNumber(), false);
-                long defence = 0;
-                for (Fleet f : fleetList) {
-                    if (f.getTurnsRemaining() != 0 || f.getDestinationPlanet() != p.getPlanetNumber() || f.getFighters() <= 0
-                            || stance(f.getOwner(), p.getOwner()) != CombatStance.DEFENDS) {
-                        continue;
-                    }
-                    long strength = (long) f.getFighters() * fighterMorale(f.getOwner());
-                    if (same(f.getOwner(), p.getOwner()) && p.getMorale() > 100) {
-                        strength = strength * p.getMorale() / 100; // BR-31: × PM% if PM% > 100
-                    }
-                    defence += strength;
-                }
-                views.add(new NeutralPlanet(p.getPlanetNumber(), p.getName(),
-                        p.getOwner() == null ? null : p.getOwner().getPlayerNumber(), p.getWorkforce(), p.getFuel(), p.getOre(),
-                        p.getRare(), p.getFighterYards(), p.getTransporterYards(), p.getPdu(), p.getHomeDefense(), p.getMorale(),
-                        own == null ? 0 : own.getFighters(), own == null ? 0 : own.getTransporters(), defence));
+        /**
+         * UC-027 BR-06: the other planets as the neutral side may know them, at this point of the
+         * evaluation: number, name and public owner, and the strength from the neutrals' latest
+         * combat report there, or else the planet's starting values from the planet table.
+         */
+        private List<KnownPlanet> knownPlanets() {
+            if (neutralMemory == null) {
+                neutralMemory = new HashMap<>();
+                combats.findByGame(game).stream()
+                        .filter(r -> r.getTurn().getTurnNumber() < turn.getTurnNumber())
+                        .filter(r -> r.getOwner() == null || r.getParticipants().stream().anyMatch(p -> p.getEmpire() == null))
+                        .forEach(r -> neutralMemory.merge(r.getPlanetNumber(), r,
+                                (a, b) -> a.getTurn().getTurnNumber() >= b.getTurn().getTurnNumber() ? a : b));
+                templates.findAllByOrderByPlanetNumber().forEach(t -> startingValues.put(t.getPlanetNumber(), t));
             }
-            return views;
+            List<KnownPlanet> known = new ArrayList<>();
+            for (PlanetTurnState p : planets.values()) {
+                Empire holder = p.getOwner();
+                CombatReport seen = neutralMemory.get(p.getPlanetNumber());
+                Integer owner = holder == null ? null : holder.getPlayerNumber();
+                if (seen != null && same(seen.getOwner(), holder)) { // the holder defended it
+                    known.add(new KnownPlanet(p.getPlanetNumber(), p.getName(), owner,
+                            survivors(seen, f -> same(f.getEmpire(), holder) || f.getStance() == CombatStance.DEFENDS),
+                            seen.getPdu(), seen.getTurn().getTurnNumber()));
+                } else if (seen != null && seen.getNewOwner() != null && same(seen.getNewOwner(), holder)) { // the holder took it
+                    known.add(new KnownPlanet(p.getPlanetNumber(), p.getName(), owner,
+                            survivors(seen, f -> same(f.getEmpire(), holder)), 0, seen.getTurn().getTurnNumber()));
+                } else {
+                    PlanetTemplate start = startingValues.get(p.getPlanetNumber());
+                    known.add(new KnownPlanet(p.getPlanetNumber(), p.getName(), owner,
+                            start == null ? 0 : start.getInitialFighters(), start == null ? 0 : start.getInitialPdu(), null));
+                }
+            }
+            return known;
         }
 
-        private NeutralContext context(PlanetTurnState planet, List<NeutralPlanet> views) {
-            NeutralPlanet self = views.stream().filter(v -> v.number() == planet.getPlanetNumber()).findFirst().orElseThrow();
-            return new NeutralContext(self, views, this::distance, neutralRandom);
+        private static int survivors(CombatReport report, java.util.function.Predicate<CombatParticipant> side) {
+            return report.getParticipants().stream().filter(side)
+                    .mapToInt(f -> Math.max(0, f.getFighters() - f.getFightersLost())).sum();
+        }
+
+        /** The neutral planet itself, in full, like a player's own planet. */
+        private NeutralContext context(PlanetTurnState planet, List<KnownPlanet> known) {
+            Fleet own = orbit(null, planet.getPlanetNumber(), false);
+            NeutralPlanet self = new NeutralPlanet(planet.getPlanetNumber(), planet.getName(), planet.getWorkforce(),
+                    planet.getFuel(), planet.getOre(), planet.getRare(), planet.getFighterYards(), planet.getTransporterYards(),
+                    planet.getPdu(), planet.getHomeDefense(), planet.getMorale(), own == null ? 0 : own.getFighters(),
+                    own == null ? 0 : own.getTransporters());
+            return new NeutralContext(self, known, this::distance, neutralRandom);
         }
 
         /** AF-1: an unknown key falls back to the default, with a warning. */

@@ -56,14 +56,17 @@ class AggressiveStrategy implements NeutralStrategy {
         return budget.production();
     }
 
-    /** BR-31 … BR-33 */
+    /**
+     * BR-31 … BR-33 on what the neutrals know (BR-06): a target's defence is its known fighters
+     * at FM% 100 and its PDU at PM% 100.
+     */
     @Override
     public List<NeutralFlight> flights(NeutralContext context) {
         NeutralPlanet home = context.planet();
         int garrison = Math.min(home.fighters(), Math.max(1, (home.fighters() + 3) / 4));
         int fighters = home.fighters() - garrison;
         int transporters = home.transporters();
-        List<NeutralPlanet> owned = context.others().stream().filter(p -> !p.neutral()).toList();
+        List<KnownPlanet> owned = context.others().stream().filter(p -> !p.neutral()).toList();
         Optional<Integer> nearest = owned.stream().map(p -> context.distanceTo(p.number())).min(Integer::compare);
         if (nearest.isEmpty() || fighters + transporters == 0) {
             return List.of();
@@ -71,16 +74,20 @@ class AggressiveStrategy implements NeutralStrategy {
         long attack = fighters * 100L;
         return owned.stream()
                 .filter(p -> context.distanceTo(p.number()) <= nearest.get() + 1)
-                .filter(p -> attack >= MARGIN * p.defence())
-                .filter(p -> transporters * 100L * MARGIN > (long) p.pdu() * p.morale())
-                .max(Comparator.comparingDouble((NeutralPlanet p) -> chance(attack, p))
+                .filter(p -> attack >= MARGIN * defence(p))
+                .filter(p -> transporters * 100L * MARGIN > p.pdu() * 100L)
+                .max(Comparator.comparingDouble((KnownPlanet p) -> chance(attack, p))
                         .thenComparing(p -> -context.distanceTo(p.number()))
                         .thenComparing(p -> -p.number()))
                 .map(target -> List.of(new NeutralFlight(target.number(), fighters, transporters)))
                 .orElse(List.of()); // BR-33
     }
 
-    private static double chance(long attack, NeutralPlanet target) {
-        return target.defence() == 0 ? Double.MAX_VALUE : (double) attack / target.defence();
+    static long defence(KnownPlanet target) {
+        return target.fighters() * 100L;
+    }
+
+    private static double chance(long attack, KnownPlanet target) {
+        return defence(target) == 0 ? Double.MAX_VALUE : (double) attack / defence(target);
     }
 }

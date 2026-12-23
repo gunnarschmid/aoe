@@ -69,7 +69,7 @@ UC-021 reaches the movement phase (step 4) or the production phase (step 5).
 | BR-03 | Neutral fleets have a fixed FM% and TM% of 100. Neutral planets have no PP, send no cargo, and have no diplomacy. |
 | BR-04 | Production costs are the same as for players. PDU up to HD are free (§7.6); PDU beyond HD cost 15 A each. |
 | BR-05 | Each planet decides on its own; planets do not coordinate. |
-| BR-06 | Strategies may read the whole current game state. Every random choice uses the evaluation's seeded random source (UC-021 BR-04). |
+| BR-06 | Strategies know no more than a player of the neutral side could (2026-12-23). They see their own planet in full (stocks, plants, yards, PDU, HD, PM%, ships in orbit). Of every other planet they see only its number, name and owner, which are public through the home planets and the Galactic Media, plus the distances. They also see its strength as the neutrals last saw it: from the latest combat report at that planet that neutral ships or a neutral planet took part in, the fighters left after the fight on the side now holding the planet, and the PDU the report showed. Without such a report, or when the planet has changed hands since, it is the planet's starting FI and PDU from the planet table. Every random choice uses the evaluation's seeded random source (UC-021 BR-04). |
 | BR-07 | A strategy is a pluggable component with a unique key, a name, a description, a production plan and a flight plan. New strategies are added by registering a new component; the data model does not change. |
 
 ### CLASSIC (rulebook behaviour, default)
@@ -92,8 +92,8 @@ UC-021 reaches the movement phase (step 4) or the production phase (step 5).
 | ID | Rule |
 |----|------|
 | BR-30 | Production: FI and TR in the ratio 3 : 1 up to yard and stock limits; then TY until there is at least 1 TY per 3 FY; then factories in the ratio of the ship costs; then FY. No PDU beyond HD. |
-| BR-31 | Target choice: among empire-owned planets at distance D or D+1, the one where the planet's fleet has the best chance of winning. Attack strength is FI × 100; defence strength is the target's FI × FM% (× PM% if PM% > 100) plus allied FI. |
-| BR-32 | Launch: the planet sends its fleet only if its estimated attack strength is at least 1.5 × the target's defence strength, and its TR can beat the PDU (TR × 100 × 1.5 > PDU × PM%). A garrison of 25 % of its FI (at least 1) stays behind. |
+| BR-31 | Target choice: among empire-owned planets at distance D or D+1, the one where the planet's fleet has the best chance of winning. Attack strength is FI × 100; the defence is estimated from what the neutrals know (BR-06) as the known FI × 100 (FM% and PM% are unknown, so 100 % is assumed). |
+| BR-32 | Launch: the planet sends its fleet only if its attack strength is at least 1.5 × the estimated defence, and its TR can beat the known PDU (TR × 100 × 1.5 > PDU × 100). A garrison of 25 % of its FI (at least 1) stays behind. |
 | BR-33 | If no target qualifies, the fleet waits in orbit and keeps growing. |
 
 ### CHAOTIC
@@ -111,7 +111,7 @@ Test class: `UC027SystemPlayNeutralPlanets`. The evaluation is tested with a scr
 
 - [x] Main Flow covered (steps 1–5)
 - [x] AF-1 covered
-- [x] BR-01, BR-02, BR-04, BR-06, BR-07 covered; BR-03 and BR-05 hold by construction (neutral planets have no empire state, cargo or relations; a strategy only gets its own planet's context)
+- [x] BR-01, BR-02, BR-04, BR-06 (what the neutrals may know, their combat memory, reproducibility), BR-07 covered; BR-03 and BR-05 hold by construction (neutral planets have no empire state, cargo or relations; a strategy only gets its own planet in full)
 - [x] Each strategy covered: CLASSIC (BR-10, BR-11), DEFENSIVE (BR-20, BR-21; BR-22 is this deviation itself), AGGRESSIVE (BR-30 … BR-33), CHAOTIC (BR-40, BR-41)
 - [x] Same seed → same neutral decisions (reproducibility)
 
@@ -122,7 +122,7 @@ Decisions where the rules are silent (2026-12-23):
 - The neutral planets draw from their own stream, seeded from the turn's seed, so their choices don't change the dice of combat and revolts (BR-06).
 - CLASSIC (BR-10) spends the remaining A one item at a time in the order FY, FP, OP, RP, round after round.
 - DEFENSIVE (BR-20) builds PDU only beyond HD, since PDU up to HD come free (BR-04). Its factories come in groups of 1 FP, 1 OP and 3 RP, so the rest of the A goes on FY.
-- AGGRESSIVE: TY up to one per three FY (rounded up). Factories come in groups of 5 FP, 6 OP and 10 RP, the fuel, ore and rare elements that 3 FI and 1 TR need. D is the distance to the nearest empire planet. The garrison is a quarter of the FI, rounded up, at least 1; all TR fly. "Best chance" is attack ÷ defence, then the nearer planet, then the lower number. Defence counts the FI × FM% of the owner (× PM% above 100) and of every empire that would defend the planet in combat (PV 2).
+- AGGRESSIVE: TY up to one per three FY (rounded up). Factories come in groups of 5 FP, 6 OP and 10 RP, the fuel, ore and rare elements that 3 FI and 1 TR need. D is the distance to the nearest empire planet. The garrison is a quarter of the FI, rounded up, at least 1; all TR fly. "Best chance" is attack ÷ defence, then the nearer planet, then the lower number.
 - CHAOTIC (BR-40) draws only among the items it can still afford, which gives the same choices as drawing from all and skipping the others.
 - AF-1: an unknown strategy key plays CLASSIC. The GM sees each neutral launch and every warning in "Last evaluation" on the turn page (`GameTurn.neutral_notes`). Players only see the fleets when they arrive.
 
