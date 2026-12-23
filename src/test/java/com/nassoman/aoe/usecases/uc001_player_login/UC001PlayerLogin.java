@@ -47,6 +47,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -119,6 +120,23 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
 
         MvcResult result = logIn("Boss", PASSWORD, session);
         assertThat(result.getResponse().getRedirectedUrl()).contains("/admin/settings");
+    }
+
+    @Test
+    void mainFlow_iconsTheBrowserFetchesAreNotTheRequestedPage() throws Exception {
+        users.save(account("Boss", "boss@example.org", Role.ADMIN, true, true));
+        MockHttpSession session = new MockHttpSession();
+
+        // Safari fetches these by itself while the login page is open. They pass security
+        // (behind it MockMvc has no Vaadin servlet to answer with 404) and are not remembered.
+        for (String icon : new String[] {"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"}) {
+            assertThatThrownBy(() -> mvc().perform(get(icon).session(session)))
+                    .as(icon + " is not sent to the login page").hasMessageContaining("springServlet");
+        }
+        assertThat(session.getAttribute("SPRING_SECURITY_SAVED_REQUEST")).isNull();
+
+        MvcResult result = logIn("Boss", PASSWORD, session);
+        assertThat(result.getResponse().getRedirectedUrl()).isEqualTo("/");
     }
 
     // --- Alternative flows ------------------------------------------------------------------

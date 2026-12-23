@@ -25,8 +25,17 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class SecurityConfiguration {
 
+    /**
+     * Icons that browsers fetch on their own, such as Safari's touch icons. They are public,
+     * so a missing one is a plain 404: otherwise the request is sent to the login page and
+     * remembered as the page to show after login (UC-001 Main Flow step 6).
+     */
+    static final String[] BROWSER_ICONS = {"/apple-touch-icon*"};
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        // Before the Vaadin configurer, which ends the rules with "any other request".
+        http.authorizeHttpRequests(auth -> auth.requestMatchers(BROWSER_ICONS).permitAll());
         http.with(VaadinSecurityConfigurer.vaadin(), configurer -> configurer
                 // After a logout: the login page with its note (UC-009 Main Flow step 3).
                 .loginView(LoginView.class, "/login?" + LoginView.LOGGED_OUT)
