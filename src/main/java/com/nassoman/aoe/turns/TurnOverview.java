@@ -13,11 +13,16 @@ import java.util.List;
  * @param evaluationError the last evaluation failed with this message (UC-021 AF-1), otherwise null
  * @param allOrdersIn     every ACTIVE empire has submitted (UC-020 AF-2 step 4)
  * @param lastEvaluation  the result of the latest evaluated turn, null before the first one
+ * @param ties            tied rule questions waiting for the GM (UC-019 BR-05)
  */
 public record TurnOverview(int gameNumber, String gameName, int turnNumber, TurnStatus status, Instant deadline,
                            Instant earlyStart, int turnIntervalDays, boolean earlyEvaluation, List<EmpireOrders> empires,
                            boolean canChange, String evaluationError, boolean allOrdersIn,
-                           LastEvaluation lastEvaluation) implements Serializable {
+                           LastEvaluation lastEvaluation, List<Tie> ties) implements Serializable {
+
+    /** UC-019 BR-05: a tied rule question for the GM to decide. */
+    public record Tie(long voteId, String question) implements Serializable {
+    }
 
     public boolean evaluating() {
         return status == TurnStatus.EVALUATING;

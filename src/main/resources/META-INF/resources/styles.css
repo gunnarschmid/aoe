@@ -418,6 +418,47 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     max-width: 100%;
 }
 
+/* UC-019: extension and abort requests; the GM's tie-break */
+.order-vote-request {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vaadin-gap-xs) var(--vaadin-gap-m);
+    padding: var(--vaadin-padding-s) 0;
+}
+
+.order-vote-request > p {
+    flex: 1 1 20rem;
+    margin: 0;
+}
+
+.turn-ties {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+}
+
+.turn-ties > p {
+    margin: 0;
+}
+
+.turn-tie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vaadin-gap-s) var(--vaadin-gap-m);
+    padding: var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+}
+
+.turn-tie-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vaadin-gap-s);
+}
+
 /* Wishes of the chosen players on the set-up page (UC-011 BR-12) */
 .setup-wishes {
     display: flex;

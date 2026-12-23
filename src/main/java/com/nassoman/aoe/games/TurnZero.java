@@ -75,7 +75,7 @@ class TurnZero {
     static final int START_PV = 1;
 
     static final int MIN_GAME_LENGTH = 10;
-    static final int MAX_GAME_LENGTH = 30;
+    static final int MAX_GAME_LENGTH = com.nassoman.aoe.evaluation.Economy.MAX_GAME_LENGTH;
     static final String GAME_LENGTH_QUESTION = "How many turns should the game last?";
 
     private final GameTurnRepository turns;

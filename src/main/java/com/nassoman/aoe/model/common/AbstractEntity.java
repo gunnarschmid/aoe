@@ -31,7 +31,8 @@ public abstract class AbstractEntity {
         if (o == null || Hibernate.getClass(this) != Hibernate.getClass(o)) {
             return false;
         }
-        return id != null && Objects.equals(id, ((AbstractEntity) o).id);
+        // getId(), not the field: on a Hibernate proxy the field is not loaded
+        return id != null && Objects.equals(id, ((AbstractEntity) o).getId());
     }
 
     @Override

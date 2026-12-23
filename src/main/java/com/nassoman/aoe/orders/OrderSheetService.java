@@ -80,6 +80,19 @@ public class OrderSheetService {
     static final String MESSAGE_TOO_LONG = "Messages have at most " + PressOrders.MAX_MESSAGE + " characters.";
     static final String NO_RECIPIENT = "Pick an empire that is still in the game.";
     static final String ALREADY_DELIVERED = "This message was already delivered.";
+    static final String EXTENSION_NEXT = "Every empire votes on it with the next orders: 0 to "
+            + Economy.MAX_EXTENSION + " more turns.";
+    static final String EXTENSION_NOT_YET = "Extensions can be requested once the length of the game is decided, "
+            + "after the first turn.";
+    static final String EXTENSION_REQUESTED = "An extension has been requested this turn. Every empire votes on it "
+            + "with the next orders.";
+    static final String EXTENSION_OPEN = "The extension vote is open above.";
+    static final String ABORT_NEXT = "The remaining empires vote on it with the next orders. If most of them agree, "
+            + "the game ends and the empire with the best GNP wins.";
+    static final String ABORT_REQUESTED = "Ending the game has been proposed this turn. The remaining empires vote "
+            + "on it with the next orders.";
+    static final String ABORT_OPEN = "The vote on ending the game is open above.";
+    static final String ABORT_NOBODY_OUT = "Ending the game can only be proposed once an empire is out.";
     static final String ONE_STEP = "PV can only change by 1 per turn.";
     static final String NO_CARGO_SHIPS = "Load at least one cargo ship.";
     static final String NOT_AN_ORIGIN = "You cannot load cargo at planet %d: you need own FI and TR in orbit there.";
@@ -155,6 +168,66 @@ public class OrderSheetService {
         });
     }
 
+    /**
+     * UC-019 AF-1: asks for an EXTENSION vote. It is announced with the next report and voted on
+     * in the next turn (opened_in_turn is this turn). Only one at a time, and only once the game
+     * length is decided.
+     */
+    @Transactional
+    public OrderResult requestExtension(int gameNumber, String username) {
+        return change(gameNumber, username, seat -> {
+            VoteRequests.Request request = requests(seat).extension();
+            if (!request.possible()) {
+                return new OrderResult.Rejected(request.note());
+            }
+            votes.save(request(seat, VoteType.EXTENSION, VoteRequests.EXTENSION_QUESTION, 0, Economy.MAX_EXTENSION));
+            return new OrderResult.Saved(false);
+        });
+    }
+
+    /** UC-019 AF-2, BR-04: asks for an ABORT vote once at least one empire is out. */
+    @Transactional
+    public OrderResult proposeAbort(int gameNumber, String username) {
+        return change(gameNumber, username, seat -> {
+            VoteRequests.Request request = requests(seat).abort();
+            if (!request.possible()) {
+                return new OrderResult.Rejected(request.visible() ? request.note() : ABORT_NOBODY_OUT);
+            }
+            votes.save(request(seat, VoteType.ABORT, VoteRequests.ABORT_QUESTION, 0, 1));
+            return new OrderResult.Saved(false);
+        });
+    }
+
+    private static Vote request(Seat seat, VoteType type, String question, int min, int max) {
+        Vote vote = new Vote();
+        vote.setGame(seat.empire().getGame());
+        vote.setOpenedInTurn(seat.turn().getTurnNumber());
+        vote.setVoteType(type);
+        vote.setQuestion(question);
+        vote.setMinValue(min);
+        vote.setMaxValue(max);
+        vote.setStatus(VoteStatus.OPEN);
+        return vote;
+    }
+
+    private VoteRequests requests(Seat seat) {
+        Game game = seat.empire().getGame();
+        List<Vote> open = votes.findByGameAndStatus(game, VoteStatus.OPEN);
+        int now = seat.turn().getTurnNumber();
+        VoteRequests.Request extension = open.stream().filter(v -> v.getVoteType() == VoteType.EXTENSION).findFirst()
+                .map(v -> new VoteRequests.Request(true, false, v.getOpenedInTurn() >= now ? EXTENSION_REQUESTED : EXTENSION_OPEN))
+                .orElseGet(() -> game.getPlannedTurnCount() == null
+                        ? new VoteRequests.Request(true, false, EXTENSION_NOT_YET)
+                        : new VoteRequests.Request(true, true, EXTENSION_NEXT));
+        boolean someoneOut = empires.findByGameOrderByPlayerNumber(game).stream()
+                .anyMatch(e -> e.getStatus() != EmpireStatus.ACTIVE);
+        VoteRequests.Request abort = !someoneOut ? new VoteRequests.Request(false, false, ABORT_NOBODY_OUT)
+                : open.stream().filter(v -> v.getVoteType() == VoteType.ABORT).findFirst()
+                .map(v -> new VoteRequests.Request(true, false, v.getOpenedInTurn() >= now ? ABORT_REQUESTED : ABORT_OPEN))
+                .orElseGet(() -> new VoteRequests.Request(true, true, ABORT_NEXT));
+        return new VoteRequests(extension, abort);
+    }
+
     /** AF-3: back to DRAFT; a draft at evaluation counts as NMR (BR-06). */
     @Transactional
     public OrderResult withdraw(int gameNumber, String username) {
@@ -178,7 +251,7 @@ public class OrderSheetService {
         return change(gameNumber, username, seat -> {
             Optional<Vote> vote = votes.findById(voteId)
                     .filter(v -> v.getGame().getId().equals(seat.empire().getGame().getId()))
-                    .filter(v -> v.getStatus() == VoteStatus.OPEN);
+                    .filter(v -> v.getStatus() == VoteStatus.OPEN && votable(v, seat.turn()));
             if (vote.isEmpty()) {
                 return new OrderResult.Rejected("This vote is closed.");
             }
@@ -662,6 +735,7 @@ public class OrderSheetService {
         Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
         CargoPlan loading = cargo.of(seat.empire(), seat.turn(), sheet);
         List<BallotItem> ballots = votes.findByGameAndStatus(game, VoteStatus.OPEN).stream()
+                .filter(v -> votable(v, seat.turn()))
                 .sorted(Comparator.comparing((Vote v) -> v.getVoteType() != VoteType.GAME_LENGTH).thenComparing(Vote::getId))
                 .map(v -> new BallotItem(v.getId(), v.getVoteType(), v.getQuestion(), v.getMinValue(), v.getMaxValue(),
                         sheet.stream().flatMap(s -> s.getVoteBallots().stream())
@@ -677,6 +751,11 @@ public class OrderSheetService {
                 sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
                 production.of(seat.empire(), seat.turn(), sheet, loading), flights.of(seat.empire(), seat.turn(), sheet, loading),
                 loading, diplomacy.of(seat.empire(), seat.turn(), sheet), special.of(seat.empire(), seat.turn(), sheet),
-                press.of(seat.empire(), seat.turn()), ballots, issues(seat));
+                press.of(seat.empire(), seat.turn()), ballots, requests(seat), issues(seat));
+    }
+
+    /** A vote asked in a turn is voted on in the next one (AF-1, AF-2). */
+    private static boolean votable(Vote vote, GameTurn turn) {
+        return vote.getOpenedInTurn() < turn.getTurnNumber();
     }
 }

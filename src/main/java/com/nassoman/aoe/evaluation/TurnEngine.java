@@ -201,6 +201,8 @@ public class TurnEngine {
         /** UC-017 AF-3: renames of planets an empire does not own yet, used if it conquers them. */
         private final Map<Integer, List<RenameOrder>> preemptiveRenames = new HashMap<>();
         private final Map<Long, OrderSheet> orders = new LinkedHashMap<>();
+        /** UC-019 BR-04: the remaining empires voted to end the game. */
+        private boolean abortVoted;
         private final Map<Long, Integer> distance = new HashMap<>();
 
         Run(GameTurn turn) {
@@ -769,15 +771,26 @@ public class TurnEngine {
             }
         }
 
-        /** UC-019 steps 5–6 for the votes asked with the previous turn. */
+        /**
+         * UC-019 steps 5–6 for the votes asked with the previous turn; requests made in this turn
+         * (AF-1, AF-2) are announced, and everyone votes on them with the next orders.
+         */
         private void closeVotes() {
             for (Vote vote : votes.findByGameAndStatus(game, VoteStatus.OPEN)) {
                 if (vote.getOpenedInTurn() >= turn.getTurnNumber()) {
+                    announce(vote);
                     continue;
                 }
-                List<Integer> values = orders.values().stream().flatMap(s -> s.getVoteBallots().stream())
+                // AF-3: only ballots count; empires eliminated in this evaluation no longer vote
+                List<Integer> values = orders.values().stream()
+                        .filter(s -> s.getEmpire().getStatus() == EmpireStatus.ACTIVE)
+                        .flatMap(s -> s.getVoteBallots().stream())
                         .filter(b -> b.getVote().getId().equals(vote.getId())).map(VoteBallot::getBallotValue).toList();
-                if (vote.getVoteType() == VoteType.GAME_LENGTH) {
+                if (vote.getVoteType() == VoteType.EXTENSION) {
+                    closeExtension(vote, values);
+                } else if (vote.getVoteType() == VoteType.ABORT) {
+                    closeAbort(vote, values);
+                } else if (vote.getVoteType() == VoteType.GAME_LENGTH) {
                     // UC-019 BR-01: integer average; without ballots the middle of the range
                     int length = values.isEmpty() ? (vote.getMinValue() + vote.getMaxValue()) / 2
                             : values.stream().mapToInt(Integer::intValue).sum() / values.size();
@@ -785,9 +798,15 @@ public class TurnEngine {
                     close(vote, length);
                     publish(NewsCategory.VOTE, "The length of the game has been decided. It stays secret until the game ends.");
                 } else if (vote.getVoteType() == VoteType.RULE_QUESTION) {
-                    // UC-019 BR-05: a simple majority; on a tie the official rule stays
+                    // UC-019 BR-05: a simple majority; the GM breaks a tie (TurnManagementService.breakTie)
                     long yes = values.stream().filter(v -> v == 1).count();
                     long no = values.size() - yes;
+                    if (!values.isEmpty() && yes == no) {
+                        vote.setStatus(VoteStatus.CLOSED); // no result until the GM decides
+                        publish(NewsCategory.VOTE, "Rule question \"" + vote.getQuestion() + "\": tied " + yes + " to " + no
+                                + ". The game master decides; until then the official rule applies.");
+                        continue;
+                    }
                     int result = yes > no ? 1 : 0;
                     close(vote, result);
                     RuleVariant variant = new RuleVariant();
@@ -797,11 +816,55 @@ public class TurnEngine {
                     variant.setDecidedInTurn(turn.getTurnNumber());
                     ruleVariants.save(variant);
                     String outcome = values.isEmpty() ? "no votes were cast, so the official rule stays"
-                            : yes == no ? "tied " + yes + " to " + no + ", so the official rule stays"
                             : (result == 1 ? "accepted, " + yes + " to " + no : "rejected, " + no + " to " + yes);
                     publish(NewsCategory.VOTE, "Rule question \"" + vote.getQuestion() + "\": " + outcome + ".");
                 }
             }
+        }
+
+        private void announce(Vote vote) {
+            if (vote.getVoteType() == VoteType.EXTENSION) {
+                publish(NewsCategory.VOTE, "An extension of the game has been requested. Every empire votes on it with "
+                        + "the next orders: 0 to " + Economy.MAX_EXTENSION + " more turns.");
+            } else if (vote.getVoteType() == VoteType.ABORT) {
+                publish(NewsCategory.VOTE, "Ending the game has been proposed. The remaining empires vote on it with the "
+                        + "next orders; if most of them agree, the game ends and the empire with the best GNP wins.");
+            }
+        }
+
+        /**
+         * BR-02, BR-03: rejected if most ballots say 0; otherwise the integer average of the
+         * other ballots is added, up to turn 30. Only the decision is published (step 6).
+         */
+        private void closeExtension(Vote vote, List<Integer> values) {
+            long zeros = values.stream().filter(v -> v == 0).count();
+            List<Integer> more = values.stream().filter(v -> v > 0).toList();
+            int planned = game.getPlannedTurnCount() == null ? Economy.MAX_GAME_LENGTH : game.getPlannedTurnCount();
+            if (more.isEmpty() || zeros * 2 > values.size()) {
+                close(vote, 0);
+                publish(NewsCategory.VOTE, "The request to extend the game has been rejected.");
+                return;
+            }
+            int extended = Math.min(Economy.MAX_GAME_LENGTH, planned + more.stream().mapToInt(Integer::intValue).sum() / more.size());
+            close(vote, extended - planned);
+            if (extended == planned) {
+                publish(NewsCategory.VOTE, "The game cannot be extended: no game lasts longer than "
+                        + Economy.MAX_GAME_LENGTH + " turns.");
+                return;
+            }
+            game.setPlannedTurnCount(extended);
+            publish(NewsCategory.VOTE, "The game has been extended.");
+        }
+
+        /** BR-04: more than half of the remaining empires must vote yes; not voting counts as no. */
+        private void closeAbort(Vote vote, List<Integer> values) {
+            long remaining = empireById.values().stream().filter(e -> e.getStatus() == EmpireStatus.ACTIVE).count();
+            long yes = values.stream().filter(v -> v == 1).count();
+            abortVoted = yes * 2 > remaining;
+            close(vote, abortVoted ? 1 : 0);
+            publish(NewsCategory.VOTE, abortVoted
+                    ? "The remaining empires voted to end the game, " + yes + " of " + remaining + "."
+                    : "The proposal to end the game has been rejected: " + yes + " of " + remaining + " remaining empires agreed.");
         }
 
         private void close(Vote vote, int result) {
@@ -815,7 +878,7 @@ public class TurnEngine {
             if (planetVictor(standing).isPresent()) {
                 return Optional.of(EndReason.PLANET_VICTORY);
             }
-            if (standing.size() <= 1) {
+            if (standing.size() <= 1 || abortVoted) {
                 return Optional.of(EndReason.MAJORITY_ABORT);
             }
             Integer planned = game.getPlannedTurnCount();
@@ -859,7 +922,7 @@ public class TurnEngine {
             StringBuilder text = new StringBuilder("The game is over: ").append(switch (reason) {
                 case PLANET_VICTORY -> ruler(winner) + " rules more than half of the galaxy";
                 case TURN_LIMIT -> "the last turn has been played";
-                case MAJORITY_ABORT -> "only one empire is left";
+                case MAJORITY_ABORT -> abortVoted ? "the remaining empires voted to end it" : "only one empire is left";
                 case GM_ABORT -> "the game master ended the game";
             }).append(". Final standings:");
             for (int rank = 1; rank <= ranking.size(); rank++) {

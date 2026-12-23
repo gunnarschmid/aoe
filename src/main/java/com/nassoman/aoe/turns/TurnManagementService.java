@@ -18,6 +18,12 @@ import com.nassoman.aoe.model.game.TurnStatus;
 import com.nassoman.aoe.model.orders.OrderSheet;
 import com.nassoman.aoe.model.orders.OrderSheetStatus;
 import com.nassoman.aoe.repository.communication.NewsItemRepository;
+import com.nassoman.aoe.repository.game.RuleVariantRepository;
+import com.nassoman.aoe.model.game.RuleVariant;
+import com.nassoman.aoe.model.vote.Vote;
+import com.nassoman.aoe.model.vote.VoteStatus;
+import com.nassoman.aoe.model.vote.VoteType;
+import com.nassoman.aoe.repository.vote.VoteRepository;
 import com.nassoman.aoe.repository.game.EmpireRepository;
 import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
@@ -53,6 +59,7 @@ public class TurnManagementService {
     static final String NO_DEADLINE = "Enter the deadline.";
     static final String REASON_TOO_LONG = "At most " + MAX_REASON_LENGTH + " characters.";
     static final String BAD_INTERVAL = "Enter 1 to 28 days.";
+    static final String TIE_DECIDED = "This rule question is already decided.";
 
     private static final Logger log = LoggerFactory.getLogger(TurnManagementService.class);
 
@@ -66,12 +73,17 @@ public class TurnManagementService {
     private final TurnSchedule schedule;
     private final CombatReportRepository combats;
     private final TurnEvaluationService evaluation;
+    private final VoteRepository votes;
+    private final RuleVariantRepository ruleVariants;
     private final Clock clock;
 
     TurnManagementService(GameSetupService games, GameRepository gameRepository, GameTurnRepository turns,
                           EmpireRepository empires, EmpireTurnStateRepository empireStates, OrderSheetRepository sheets,
                           NewsItemRepository news, TurnSchedule schedule, CombatReportRepository combats,
-                          TurnEvaluationService evaluation, Optional<Clock> clock) {
+                          TurnEvaluationService evaluation, VoteRepository votes, RuleVariantRepository ruleVariants,
+                          Optional<Clock> clock) {
+        this.votes = votes;
+        this.ruleVariants = ruleVariants;
         this.games = games;
         this.gameRepository = gameRepository;
         this.turns = turns;
@@ -113,8 +125,50 @@ public class TurnManagementService {
             return new TurnOverview(game.getGameNumber(), game.getName(), turn.getTurnNumber(), turn.getStatus(),
                     turn.getDeadline(), schedule.earlyStart(game, turn).orElse(null), game.getTurnIntervalDays(),
                     game.isEarlyEvaluation(), rows, role.get().canChange(), turn.getEvaluationError(),
-                    schedule.allOrdersIn(game, turn), report.filter(t -> t.getTurnNumber() > 0).map(this::lastEvaluation).orElse(null));
+                    schedule.allOrdersIn(game, turn), report.filter(t -> t.getTurnNumber() > 0).map(this::lastEvaluation).orElse(null),
+                    ties(game));
         });
+    }
+
+    /** UC-019 BR-05: rule questions that closed tied and wait for the GM. */
+    private List<TurnOverview.Tie> ties(Game game) {
+        return votes.findByGameOrderByOpenedInTurn(game).stream().filter(TurnManagementService::tied)
+                .map(v -> new TurnOverview.Tie(v.getId(), v.getQuestion())).toList();
+    }
+
+    private static boolean tied(Vote vote) {
+        return vote.getVoteType() == VoteType.RULE_QUESTION && vote.getStatus() == VoteStatus.CLOSED && vote.getResult() == null;
+    }
+
+    /**
+     * UC-019 BR-05: the GM decides a tied rule question. The result is stored as a RuleVariant
+     * and announced in the Galactic Media of the report the players are reading.
+     */
+    @Transactional
+    public TurnChange breakTie(int gameNumber, String username, long voteId, boolean accept) {
+        if (!mayChange(gameNumber, username)) {
+            return new TurnChange.NotFound();
+        }
+        Optional<OpenTurn> open = changeableTurn(gameNumber);
+        if (open.isEmpty()) {
+            return new TurnChange.TurnClosed();
+        }
+        Game game = open.get().game();
+        Optional<Vote> vote = votes.findById(voteId).filter(v -> v.getGame().getId().equals(game.getId()))
+                .filter(TurnManagementService::tied);
+        if (vote.isEmpty()) {
+            return new TurnChange.Invalid(TIE_DECIDED);
+        }
+        vote.get().setResult(accept ? 1 : 0);
+        RuleVariant variant = new RuleVariant();
+        variant.setGame(game);
+        variant.setVariantKey("RULE_QUESTION_" + voteId);
+        variant.setVariantValue(accept ? "YES" : "NO");
+        variant.setDecidedInTurn(game.getCurrentTurnNumber());
+        ruleVariants.save(variant);
+        announce(game, NewsCategory.VOTE, "Rule question \"" + vote.get().getQuestion() + "\": the game master broke the tie. "
+                + (accept ? "The rule is accepted." : "The official rule stays."));
+        return new TurnChange.Saved();
     }
 
     private TurnOverview.LastEvaluation lastEvaluation(GameTurn turn) {
@@ -253,12 +307,16 @@ public class TurnManagementService {
      * they are reading now.
      */
     private void announce(Game game, String text) {
+        announce(game, NewsCategory.SCHEDULE, text);
+    }
+
+    private void announce(Game game, NewsCategory category, String text) {
         GameTurn report = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.EVALUATED).orElseThrow();
         NewsItem item = new NewsItem();
         item.setGame(game);
         item.setTurn(report);
         item.setSource(NewsSource.GAME_MASTER);
-        item.setCategory(NewsCategory.SCHEDULE);
+        item.setCategory(category);
         item.setReviewStatus(ReviewStatus.PUBLISHED);
         item.setBody(text);
         news.save(item);

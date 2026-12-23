@@ -12,6 +12,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.ListItem;
 import com.vaadin.flow.component.html.Paragraph;
@@ -71,6 +72,9 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private DiplomacySection diplomacy;
     private SpecialSection special;
     private PressSection press;
+    private final Div voteSection = new Div();
+    /** What the Votes tab was built from; it is rebuilt only when the votes or requests change. */
+    private Object shownVotes;
     private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
     private int gameNumber;
     private String title = "Orders | Ashes of Empire";
@@ -176,7 +180,9 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             }
         });
         sectionTabs.put(OrderSection.PRESS, tabs.add("Press & messages", press));
-        sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", votes(state)));
+        voteSection.addClassName("turn-report-section");
+        voteSection.addClassName("order-votes");
+        sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", voteSection));
         addContent(tabs);
 
         Div links = new Div(new RouterLink("Turn report", TurnReportView.class, TurnReportView.latest(gameNumber)),
@@ -228,6 +234,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         diplomacy.update(state.diplomacy());
         special.update(state.special());
         press.update(state.press());
+        votes(state);
         summary.removeAll();
         for (OrderSection section : OrderSection.values()) {
             summary.add(summarySection(section, state));
@@ -361,9 +368,15 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     }
 
     /** UC-019: one card per open vote; every change is saved at once. */
-    private Component votes(OrderSheetState state) {
-        Div section = new Div();
-        section.addClassName("turn-report-section");
+    /** UC-019 Main Flow steps 1–4, AF-1 and AF-2. */
+    private void votes(OrderSheetState state) {
+        Object shown = List.of(state.editable(), state.ballots().stream().map(BallotItem::voteId).toList(), state.requests());
+        if (shown.equals(shownVotes)) {
+            return; // the fields already show the ballots; rebuilding would drop the focus
+        }
+        shownVotes = shown;
+        Div section = voteSection;
+        section.removeAll();
         if (state.editable()) {
             section.add(muted(AUTOSAVE));
         }
@@ -375,6 +388,9 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             card.addClassName("order-vote");
             if (ballot.yesNo()) {
                 RadioButtonGroup<Integer> choice = new RadioButtonGroup<>(ballot.question());
+                if (ballot.type() == VoteType.ABORT) {
+                    choice.setHelperText("The game ends if most of the remaining empires vote yes. Not voting counts as no.");
+                }
                 choice.setItems(1, 0);
                 choice.setItemLabelGenerator(v -> v == 1 ? "Yes" : "No");
                 choice.setValue(ballot.value());
@@ -386,14 +402,16 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
                 });
                 card.add(choice);
             } else {
-                IntegerField number = new IntegerField(ballot.type() == VoteType.GAME_LENGTH
-                        ? "How many turns should the game last?" : ballot.question());
+                IntegerField number = new IntegerField(ballot.question());
                 number.setMin(ballot.min());
                 number.setMax(ballot.max());
                 number.setStepButtonsVisible(true);
-                number.setHelperText(ballot.type() == VoteType.GAME_LENGTH
-                        ? ballot.min() + " to " + ballot.max() + " turns. The result stays secret."
-                        : ballot.min() + " to " + ballot.max() + ".");
+                number.setHelperText(switch (ballot.type()) {
+                    case GAME_LENGTH -> ballot.min() + " to " + ballot.max() + " turns. The result stays secret.";
+                    case EXTENSION -> "0 (no extension) to " + ballot.max() + " more turns. If most empires vote 0, "
+                            + "the game is not extended. Only the decision is published, not the number of turns.";
+                    default -> ballot.min() + " to " + ballot.max() + ".";
+                });
                 number.setErrorMessage("Enter a value from " + ballot.min() + " to " + ballot.max() + ".");
                 number.setValue(ballot.value());
                 number.setReadOnly(!state.editable());
@@ -406,7 +424,30 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             }
             section.add(card);
         }
-        return section;
+        if (state.editable()) {
+            section.add(requestCard("Request extension", "Request", "Request an extension?", state.requests().extension(),
+                    () -> act(() -> service.requestExtension(gameNumber, username()))));
+            section.add(requestCard("Propose ending the game", "Propose", "Propose ending the game?", state.requests().abort(),
+                    () -> act(() -> service.proposeAbort(gameNumber, username()))));
+        }
+    }
+
+    /** AF-1, AF-2: the request is announced with the next report and cannot be taken back. */
+    private Component requestCard(String label, String confirm, String title, VoteRequests.Request request,
+                                  Runnable action) {
+        Div card = new Div();
+        card.addClassName("order-vote-request");
+        card.setVisible(request.visible());
+        Button button = new Button(label, e -> {
+            ConfirmDialog dialog = new ConfirmDialog(title, request.note() + " The request cannot be taken back.",
+                    confirm, confirmed -> action.run());
+            dialog.setCancelable(true);
+            dialog.open();
+        });
+        button.setEnabled(request.possible());
+        Paragraph note = muted(request.note());
+        card.add(button, note);
+        return card;
     }
 
     /** Runs a change and reports its outcome; AF-6 when it cannot be stored. */

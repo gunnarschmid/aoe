@@ -19,6 +19,10 @@ public final class Economy {
     public static final int MAX_SHIP_MORALE = 150;
     /** UC-017 BR-04: the cost of one spy report. */
     public static final int SPY_COST = 7;
+    /** UC-019 BR-03: no game lasts longer, extensions included. */
+    public static final int MAX_GAME_LENGTH = 30;
+    /** UC-019 BR-02: an extension vote asks for 0 to 10 more turns. */
+    public static final int MAX_EXTENSION = 10;
 
     /** Storage per plant (§4.45). */
     public static final int STORAGE_PER_PLANT = 10;

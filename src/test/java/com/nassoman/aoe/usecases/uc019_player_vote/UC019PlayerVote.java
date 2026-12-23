@@ -1,5 +1,16 @@
 package com.nassoman.aoe.usecases.uc019_player_vote;
 
+import com.nassoman.aoe.evaluation.TurnEvaluationService;
+import com.nassoman.aoe.turns.TurnManagementService;
+import com.nassoman.aoe.turns.TurnOverview;
+import com.nassoman.aoe.turns.TurnChange;
+import com.nassoman.aoe.orders.VoteRequests;
+import com.nassoman.aoe.orders.OrderSheetState;
+import com.nassoman.aoe.model.game.GameStatus;
+import com.nassoman.aoe.model.game.EndReason;
+import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import com.nassoman.aoe.games.CreateGameResult;
 import com.nassoman.aoe.games.GameCreationService;
 import com.nassoman.aoe.games.GameSetupService;
@@ -61,8 +72,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.reset;
 
 /**
- * UC-019: Player Votes (spec/use-cases/use-case-019-player-vote.md), the part built with the
- * order sheet (UC-006): the Votes section, Main Flow steps 1–4 and AF-3.
+ * UC-019: Player Votes (spec/use-cases/use-case-019-player-vote.md): the Votes section of the
+ * order sheet (Main Flow steps 1–4, AF-3), extension and abort requests (AF-1, AF-2) and their
+ * votes at evaluation (BR-02 … BR-04), and the GM's tie-break (BR-05). Closing GAME_LENGTH and
+ * RULE_QUESTION votes is covered in UC021SystemEvaluateTurn.
  * <p>
  * Every player wishes for a different home planet, so Alpha is player 1. The game has the
  * game-length vote and one rule question.
@@ -94,6 +107,8 @@ class UC019PlayerVote extends SpringBrowserlessTest {
     @Autowired AppUserRepository users;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TurnEvaluationService evaluation;
+    @Autowired TurnManagementService turnManagement;
     @MockitoSpyBean OrderSheetRepository sheets;
 
     int gameNumber;
@@ -116,9 +131,16 @@ class UC019PlayerVote extends SpringBrowserlessTest {
     @AfterEach
     void cleanUp() {
         reset(sheets);
-        for (String table : List.of("vote_ballot", "order_sheet", "gnp_entry", "news_item", "vote", "fleet",
-                "political_relation", "empire_turn_state", "planet_turn_state", "game_turn", "empire", "game",
-                "home_planet_preference", "waiting_list_entry", "password_reset", "email_confirmation", "app_user")) {
+        for (String table : List.of("hall_of_fame_entry", "rule_variant", "secret_message", "spy_report",
+                "combat_participant", "combat_report", "political_points_order", "rename_order", "home_planet_order",
+                "relation_order", "cargo_order", "flight_order", "production_order", "vote_ballot", "order_sheet",
+                "gnp_entry", "news_item", "vote", "cargo_shipment", "fleet", "political_relation", "empire_turn_state",
+                "planet_turn_state")) {
+            jdbc.update("DELETE FROM " + table);
+        }
+        jdbc.update("UPDATE game SET winner_empire_id = NULL");
+        for (String table : List.of("game_turn", "empire", "game", "home_planet_preference", "waiting_list_entry",
+                "password_reset", "email_confirmation", "app_user")) {
             jdbc.update("DELETE FROM " + table);
         }
     }
@@ -216,6 +238,230 @@ class UC019PlayerVote extends SpringBrowserlessTest {
     }
 
     // --- Helpers ----------------------------------------------------------------------------
+
+    // --- AF-1, BR-02, BR-03: extensions -------------------------------------------------------
+
+    @Test
+    void af1_extensionNeedsTheGameLengthFirst() {
+        VoteRequests.Request request = state("Alpha").requests().extension();
+        assertThat(request.possible()).isFalse();
+        assertThat(request.note()).isEqualTo("Extensions can be requested once the length of the game is decided, "
+                + "after the first turn.");
+        assertThat(service.requestExtension(gameNumber, "Alpha")).isInstanceOf(OrderResult.Rejected.class);
+    }
+
+    @Test
+    void af1_requestIsAnnouncedAndVotedOnNextTurn() {
+        evaluate(); // turn 1: the game length is decided
+        openOrders();
+        votesTab();
+        test($(Button.class).withText("Request extension").single()).click();
+        test($(ConfirmDialog.class).single()).confirm();
+
+        assertThat(sql1("SELECT COUNT(*) FROM vote WHERE vote_type = 'EXTENSION' AND opened_in_turn = 2")).isEqualTo(1);
+        assertThat(state("Alpha").ballots()).as("voted on next turn").extracting(BallotItem::type)
+                .doesNotContain(VoteType.EXTENSION);
+        assertThat($(Button.class).withText("Request extension").single().isEnabled()).isFalse();
+        assertThat(state("Bravo").requests().extension().note())
+                .isEqualTo("An extension has been requested this turn. Every empire votes on it with the next orders.");
+        assertThat(service.requestExtension(gameNumber, "Bravo")).as("one at a time").isInstanceOf(OrderResult.Rejected.class);
+
+        evaluate();
+
+        assertThat(news(2)).contains("An extension of the game has been requested. Every empire votes on it with the "
+                + "next orders: 0 to 10 more turns.");
+        assertThat(state("Alpha").ballots()).filteredOn(b -> b.type() == VoteType.EXTENSION).singleElement()
+                .satisfies(b -> {
+                    assertThat(b.min()).isZero();
+                    assertThat(b.max()).isEqualTo(10);
+                    assertThat(b.question()).isEqualTo(VoteRequests.EXTENSION_QUESTION);
+                });
+    }
+
+    @Test
+    void br02_averageOfTheValuesAboveZeroIsAdded_onlyTheDecisionIsPublished() {
+        long vote = extensionVote(12);
+        ballot("Alpha", vote, 4);
+        ballot("Bravo", vote, 3);
+        ballot("Charlie", vote, 0);
+
+        evaluate();
+
+        assertThat(plannedTurns()).isEqualTo(12 + 3);
+        assertThat(sql1("SELECT result FROM vote WHERE id = ?", vote)).isEqualTo(3);
+        assertThat(news(3)).contains("The game has been extended.").noneMatch(n -> n.contains("15") || n.contains("3 "));
+    }
+
+    @Test
+    void br02_aMajorityForZeroRejectsTheRequest() {
+        long vote = extensionVote(12);
+        ballot("Alpha", vote, 0);
+        ballot("Bravo", vote, 0);
+        ballot("Charlie", vote, 9);
+
+        evaluate();
+
+        assertThat(plannedTurns()).isEqualTo(12);
+        assertThat(news(3)).contains("The request to extend the game has been rejected.");
+    }
+
+    @Test
+    void br03_neverPastTurn30() {
+        long vote = extensionVote(28);
+        ballot("Alpha", vote, 10);
+
+        evaluate();
+
+        assertThat(plannedTurns()).isEqualTo(30);
+        assertThat(sql1("SELECT result FROM vote WHERE id = ?", vote)).isEqualTo(2);
+    }
+
+    // --- AF-2, BR-04: ending the game ---------------------------------------------------------
+
+    @Test
+    void af2_proposingTheEndNeedsAnEmpireOut() {
+        assertThat(state("Alpha").requests().abort().visible()).isFalse();
+        assertThat(service.proposeAbort(gameNumber, "Alpha"))
+                .isEqualTo(new OrderResult.Rejected("Ending the game can only be proposed once an empire is out."));
+
+        resign(8);
+        assertThat(state("Alpha").requests().abort().possible()).isTrue();
+        assertThat(service.proposeAbort(gameNumber, "Alpha")).isInstanceOf(OrderResult.Saved.class);
+        assertThat(service.proposeAbort(gameNumber, "Bravo")).isInstanceOf(OrderResult.Rejected.class);
+
+        evaluate();
+
+        assertThat(news(1)).anyMatch(n -> n.startsWith("Ending the game has been proposed."));
+        assertThat(state("Alpha").ballots()).filteredOn(b -> b.type() == VoteType.ABORT).singleElement()
+                .satisfies(b -> assertThat(b.yesNo()).isTrue());
+    }
+
+    @Test
+    void br04_aMajorityOfTheRemainingEmpiresEndsTheGame() {
+        long vote = abortVote();
+        for (String player : List.of("Alpha", "Bravo", "Charlie", "Delta")) {
+            ballot(player, vote, 1); // 4 of the 7 remaining empires
+        }
+        ballot("Echo", vote, 0);
+
+        assertThat(evaluate()).containsExactly(new TurnEvaluationService.Result.Evaluated(2, true));
+
+        Game game = game();
+        assertThat(game.getStatus()).isEqualTo(GameStatus.ENDED);
+        assertThat(game.getEndReason()).isEqualTo(EndReason.MAJORITY_ABORT);
+        assertThat(game.getWinner()).as("the GNP leader").isNotNull();
+        assertThat(news(2)).contains("The remaining empires voted to end the game, 4 of 7.")
+                .anyMatch(n -> n.startsWith("The game is over: the remaining empires voted to end it."));
+    }
+
+    @Test
+    void br04_notVotingCountsAsNo() {
+        long vote = abortVote();
+        for (String player : List.of("Alpha", "Bravo", "Charlie")) {
+            ballot(player, vote, 1); // 3 of 7: most ballots, but not most empires
+        }
+
+        assertThat(evaluate()).containsExactly(new TurnEvaluationService.Result.Evaluated(2, false));
+        assertThat(game().getStatus()).isEqualTo(GameStatus.ACTIVE);
+        assertThat(news(2)).contains("The proposal to end the game has been rejected: 3 of 7 remaining empires agreed.");
+    }
+
+    // --- BR-05: the GM breaks a tie -----------------------------------------------------------
+
+    @Test
+    void br05_aTieWaitsForTheGameMaster() {
+        long question = ruleQuestion();
+        ballot("Alpha", question, 1);
+        ballot("Bravo", question, 0);
+
+        evaluate();
+
+        assertThat(sqlText("SELECT CONCAT(status, ':', COALESCE(CAST(result AS VARCHAR), '-')) FROM vote WHERE id = ?",
+                question)).isEqualTo("CLOSED:-");
+        assertThat(sql1("SELECT COUNT(*) FROM rule_variant")).as("the official rule applies").isZero();
+        assertThat(news(1)).contains("Rule question \"" + RULE_QUESTION + "\": tied 1 to 1. The game master decides; "
+                + "until then the official rule applies.");
+        assertThat(turnManagement.overview(gameNumber, "Hydra", false).orElseThrow().ties())
+                .containsExactly(new TurnOverview.Tie(question, RULE_QUESTION));
+
+        assertThat(turnManagement.breakTie(gameNumber, "Alpha", question, true)).as("players cannot")
+                .isInstanceOf(TurnChange.NotFound.class);
+        assertThat(turnManagement.breakTie(gameNumber, "Hydra", question, true)).isInstanceOf(TurnChange.Saved.class);
+
+        assertThat(sqlText("SELECT variant_value FROM rule_variant WHERE variant_key = ?", "RULE_QUESTION_" + question))
+                .isEqualTo("YES");
+        assertThat(sql1("SELECT result FROM vote WHERE id = ?", question)).isEqualTo(1);
+        assertThat(news(1)).contains("Rule question \"" + RULE_QUESTION + "\": the game master broke the tie. "
+                + "The rule is accepted.");
+        assertThat(turnManagement.overview(gameNumber, "Hydra", false).orElseThrow().ties()).isEmpty();
+        assertThat(turnManagement.breakTie(gameNumber, "Hydra", question, false)).isInstanceOf(TurnChange.Invalid.class);
+    }
+
+    // --- Helpers for the evaluation -----------------------------------------------------------
+
+    private OrderSheetState state(String player) {
+        return service.state(gameNumber, player).orElseThrow();
+    }
+
+    private void votesTab() {
+        test($(Button.class).withText("Edit").last()).click();
+    }
+
+    /** A ballot counts only with submitted orders: a draft is NMR (UC-006 BR-06). */
+    private void ballot(String player, long voteId, int value) {
+        assertThat(service.saveBallot(gameNumber, player, voteId, value)).isInstanceOf(OrderResult.Saved.class);
+        service.submit(gameNumber, player);
+    }
+
+    /** Turn 1 evaluated with the given game length, an extension requested and announced in turn 2: turn 3 is open. */
+    private long extensionVote(int plannedTurns) {
+        evaluate();
+        jdbc.update("UPDATE game SET planned_turn_count = ? WHERE id = ?", plannedTurns, game().getId());
+        service.requestExtension(gameNumber, "Alpha");
+        evaluate();
+        return jdbc.queryForObject("SELECT id FROM vote WHERE vote_type = 'EXTENSION'", Long.class);
+    }
+
+    /** Player 8 resigned, the end proposed in turn 1 and announced: turn 2 is open. */
+    private long abortVote() {
+        resign(8);
+        service.proposeAbort(gameNumber, "Alpha");
+        evaluate();
+        return jdbc.queryForObject("SELECT id FROM vote WHERE vote_type = 'ABORT'", Long.class);
+    }
+
+    private long ruleQuestion() {
+        return jdbc.queryForObject("SELECT id FROM vote WHERE vote_type = 'RULE_QUESTION'", Long.class);
+    }
+
+    private void resign(int player) {
+        jdbc.update("UPDATE empire SET status = 'RESIGNED' WHERE game_id = ? AND player_number = ?", game().getId(), player);
+    }
+
+    private List<TurnEvaluationService.Result> evaluate() {
+        jdbc.update("UPDATE game_turn SET deadline = ? WHERE game_id = ? AND status = 'OPEN'",
+                LocalDateTime.now(ZoneOffset.UTC).minusMinutes(1), game().getId());
+        return evaluation.startDue();
+    }
+
+    private int plannedTurns() {
+        return game().getPlannedTurnCount();
+    }
+
+    private List<String> news(int turnNumber) {
+        return jdbc.queryForList("SELECT n.body FROM news_item n JOIN game_turn t ON t.id = n.turn_id "
+                + "WHERE t.game_id = ? AND t.turn_number = ? ORDER BY n.id", String.class, game().getId(), turnNumber);
+    }
+
+    private int sql1(String query, Object... args) {
+        return jdbc.queryForObject(query, Integer.class, args);
+    }
+
+    private String sqlText(String query, Object... args) {
+        return jdbc.queryForObject(query, String.class, args);
+    }
+
+    // --- Helpers ------------------------------------------------------------------------------
 
     private List<String> paragraphTexts() {
         return $(Paragraph.class).all().stream()

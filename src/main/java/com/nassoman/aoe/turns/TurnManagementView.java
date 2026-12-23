@@ -47,6 +47,7 @@ import java.util.Optional;
 @PermitAll
 public class TurnManagementView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
+    static final String TIE_SAVED = "Decided. The Galactic Media announces it.";
     static final String SAVED_DEADLINE = "Deadline saved. Players see it at once.";
     static final String SAVED_SETTINGS = "Settings saved.";
     static final String TURN_CLOSED = "The turn is no longer open.";
@@ -111,6 +112,9 @@ public class TurnManagementView extends PublicPage implements BeforeEnterObserve
         fact(facts, "Orders submitted", turn.submitted() + " of " + turn.active());
         addContent(facts);
         status(turn).ifPresent(this::addContent);
+        if (!turn.ties().isEmpty()) {
+            addContent(new H2("Tied rule questions"), ties(turn));
+        }
 
         addContent(new H2("Empires"), empires(turn));
         addContent(new H2("Deadline"), deadlineForm(turn));
@@ -338,10 +342,35 @@ public class TurnManagementView extends PublicPage implements BeforeEnterObserve
         return form;
     }
 
+    /** UC-019 BR-05: the GM breaks the tie; until then the official rule applies. */
+    private Div ties(TurnOverview turn) {
+        Div list = new Div();
+        list.addClassName("turn-ties");
+        list.add(new Paragraph("The players' votes were tied. Until you decide, the official rule applies."));
+        for (TurnOverview.Tie tie : turn.ties()) {
+            Div row = new Div(new Span(tie.question()));
+            row.addClassName("turn-tie");
+            if (changeable(turn)) {
+                Button accept = new Button("Accept rule", e -> handle(
+                        service.breakTie(gameNumber, username(), tie.voteId(), true), TIE_SAVED));
+                Button reject = new Button("Keep official rule", e -> handle(
+                        service.breakTie(gameNumber, username(), tie.voteId(), false), TIE_SAVED));
+                accept.setAriaLabel("Accept rule: " + tie.question());
+                reject.setAriaLabel("Keep official rule: " + tie.question());
+                Div buttons = new Div(accept, reject);
+                buttons.addClassName("turn-tie-buttons");
+                row.add(buttons);
+            }
+            list.add(row);
+        }
+        return list;
+    }
+
     private void handle(TurnChange result, String saved) {
         switch (result) {
             case TurnChange.Saved ok -> notify(saved, NotificationVariant.SUCCESS);
             case TurnChange.TurnClosed closed -> notify(TURN_CLOSED, NotificationVariant.WARNING);
+            case TurnChange.Invalid invalid -> notify(invalid.message(), NotificationVariant.ERROR);
             default -> { }
         }
         getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));

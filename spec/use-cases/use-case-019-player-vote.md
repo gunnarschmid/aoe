@@ -6,10 +6,10 @@
 
 **Goal:** As a player, I want to vote on game-level decisions so that the group decides how long and under which rules we play.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
-> Built so far with UC-006: the Votes section of the order sheet (Main Flow steps 1–4 and AF-3 for GAME_LENGTH and RULE_QUESTION votes; ballots are VoteBallot rows, the sheet's game_length_vote column is not used). Built with UC-021: closing GAME_LENGTH and RULE_QUESTION votes at evaluation (steps 5–6, BR-01, BR-05 without the GM's tie-break: a tie keeps the official rule). Open: EXTENSION and ABORT votes (AF-1, AF-2, BR-02 … BR-04, BR-06) and the GM's tie-break.
+> Built with UC-006 (the Votes section), UC-021 (closing GAME_LENGTH and RULE_QUESTION votes) and UC-019 itself (extension and abort requests and votes, the GM's tie-break). Ballots are VoteBallot rows; the sheet's game_length_vote column is not used.
 
 ---
 
@@ -94,9 +94,20 @@ Player opens the "Votes" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–6) — steps 1–4 in `UC019PlayerVote`, steps 5–6 for GAME_LENGTH and RULE_QUESTION in `UC021SystemEvaluateTurn`
-- [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-06 covered
+Test class: `UC019PlayerVote`; closing GAME_LENGTH and RULE_QUESTION votes is also covered in `UC021SystemEvaluateTurn`.
+
+- [x] Main Flow covered (steps 1–6): steps 1–4 and 5–6 for EXTENSION, ABORT and tied RULE_QUESTION votes in `UC019PlayerVote`, steps 5–6 for GAME_LENGTH and RULE_QUESTION in `UC021SystemEvaluateTurn`
+- [x] AF-1, AF-2, AF-3 covered
+- [x] BR-01 … BR-05 covered; BR-06 holds by design (see below)
+
+Decisions where the rules are silent (2026-12-23):
+
+- A request is a Vote with opened_in_turn = the turn it was made in. The evaluation of that turn announces it in the Galactic Media (the system does this for the GM until UC-025), players vote in the next turn, and it closes at that turn's evaluation. Only one EXTENSION and one ABORT vote can be pending at a time, and a request cannot be taken back. The requester is not named.
+- Extensions can be requested once the game length is decided (from turn 2). "Simple majority votes 0" means more than half of the ballots cast; a tie extends the game. A vote that cannot add turns because the game already lasts 30 turns says so in the Galactic Media.
+- ABORT needs yes votes from more than half of the empires still ACTIVE at the evaluation; not voting counts as no. The game then ends with MAJORITY_ABORT and the best GNP (lowest average rank) wins, as in UC-023 AF-3.
+- As for all orders, only ballots on submitted sheets count: a draft is NMR (UC-006 BR-06).
+- A tied RULE_QUESTION (at least one ballot) closes without a result and the official rule applies until the GM decides on the turn page ("Accept rule" / "Keep official rule"). The decision is stored as a RuleVariant and announced in the Galactic Media of the latest report. With no ballots at all the official rule stays without a GM decision.
+- BR-06: the only rule changes for a running game are RULE_QUESTION votes, which the players decide; a "no" majority is the veto. The GM cannot change rules any other way.
 
 ---
 
@@ -106,4 +117,5 @@ Player opens the "Votes" section of the order sheet.
 
 | Page | Access |
 |------|--------|
-| Order sheet – Votes | Authenticated player (own empire, open turn) |
+| Order sheet – Votes (`/games/{gameNumber}/orders`, tab "Votes") | Authenticated player (own empire, open turn) |
+| Turn management – Tied rule questions (`/games/{gameNumber}/turn`) | The game's GM (the admin reads only) |
