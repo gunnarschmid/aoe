@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want the system to evaluate all orders of a turn by the rules so that every player gets a correct new turn report.
 
-**Status:** Pending
+**Status:** Pending (partly implemented 2026-12-23, see Tests: the phases whose orders and rules exist, combat and the game end)
 **Date:** 2026-12-22 (additions 2026-12-23: automatic start, next deadline from the days between turns)
 
 ---
@@ -92,19 +92,41 @@ The deadline or the early start is reached (checked at least once a minute, UC-0
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–13)
-- [ ] AF-1, AF-2 covered
-- [ ] BR-01 … BR-09 covered
-- [ ] GIP high-water: a planet whose GIP drops from 85 to 70 and climbs back to 85 gains no A; climbing to 125 gains +1 A (above 120); a later jump from 100 to 205 (mark 125) gains +2 A (above 160 and 200) and +0.016 PR (above 200).
-- [ ] Rulebook worked examples: 30 FP × PR 0.816 = 24 FUEL; 16 FP × PR 1.166 = 18 FUEL; 10 FP × PR 0.7 = 7 FUEL; storage of 16 FP = 160.
+Test class: `UC021SystemEvaluateTurn`; combat in `UC022SystemResolveCombat`.
+
+- [x] Main Flow step 1 covered (sheets PROCESSED, NMR counted and published; VACANT empires count as NMR without news)
+- [ ] Main Flow step 2 (relation orders, home planet changes, renames): comes with UC-016 and UC-017; relations, names and home planets carry over
+- [ ] Main Flow step 3 and 10 (cargo): comes with UC-015; shipments carry over unchanged
+- [x] Main Flow step 4 covered for player flights; neutral flight plans come with UC-027
+- [x] Main Flow step 5 covered for player production (cut as in UC-013, "… runs short on …" news); neutral production plans come with UC-027
+- [x] Main Flow steps 6, 7 covered (revolts, revolutions, output, PM%, growth, HD, neutral PDU up to HD)
+- [x] Main Flow step 8 covered for PP from PV; PP spending comes with UC-017
+- [x] Main Flow step 9 covered (UC-022)
+- [x] Main Flow step 11 covered (UC-023: GNP, elimination, planet victory, turn limit, last empire standing); also UC-019 steps 5–6 for GAME_LENGTH and RULE_QUESTION
+- [x] Main Flow steps 12–13 covered for snapshots, Galactic Media, the next turn and the emails; secret messages and spy reports come with UC-017 and UC-018
+- [x] AF-1 covered (rollback, turn OPEN with sheets locked, error on the page and by email to the GM, no automatic restart, retry with "Evaluate turn")
+- [x] AF-2 covered
+- [x] BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08, BR-09 covered; BR-01 by the fixed order in `TurnEngine`
+- [x] GIP high-water example covered
+- [x] Rulebook worked examples covered
+
+Decisions where the rules are silent (2026-12-23):
+
+- The engine reads the snapshot of the previous turn and writes a complete snapshot (planets, empires, relations, fleets, cargo) for the evaluated turn.
+- The new deadline is the end of the evaluation, to the minute, plus the days between turns.
+- Ships that flee go to their home planet; if the fight was at their home planet, to their nearest other planet; neutral ships go to the nearest other neutral planet. Without such a planet they are lost.
+- Transporters that conquered a planet stay in orbit there.
+- An eliminated empire's remaining FI are disbanded, and it gets no snapshot in later turns.
+- Without any GAME_LENGTH ballot the game gets the middle of the range, 20 turns. A RULE_QUESTION without votes or with a tie keeps the official rule (the GM's tie-break, UC-019 BR-05, is still open).
+- Mails go to players of ACTIVE and ELIMINATED empires with an enabled account; deadlines in mails are in UTC.
 
 ---
 
 ## UI Surface
 
 - "Evaluate now" / "Evaluate turn" confirmation dialog listing the NMR empires (only for a start by hand).
-- Progress and result page for the GM, with a summary: combats, ownership changes, revolts, shortages.
+- Progress and result page for the GM, with a summary: combats, ownership changes, revolts, shortages. Built as the "Last evaluation" section of the turn management page (counts and the system's Galactic Media items); an evaluation runs while the GM waits. A failed evaluation shows its error with "Evaluate turn".
 
 | Page | Access |
 |------|--------|
-| Turn management – Evaluate | Game master of the game |
+| Turn management – Evaluate (`/games/{gameNumber}/turn`) | Game master of the game |

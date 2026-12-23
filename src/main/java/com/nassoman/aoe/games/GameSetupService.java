@@ -3,6 +3,7 @@ package com.nassoman.aoe.games;
 import com.nassoman.aoe.games.StartGameResult.Field;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.model.game.Game;
+import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.game.TurnStatus;
@@ -117,6 +118,27 @@ public class GameSetupService {
                         .toList()).orElse(List.of());
     }
 
+    /** UC-023 AF-4: how an ended game ended, e.g. "Turn limit reached. Winner: Ruler 3 (Charlie)". */
+    private String result(Game game, Optional<GameTurn> turn0) {
+        if (game.getStatus() != GameStatus.ENDED || game.getEndReason() == null) {
+            return null;
+        }
+        String reason = switch (game.getEndReason()) {
+            case TURN_LIMIT -> "Turn limit reached";
+            case PLANET_VICTORY -> "Planet victory";
+            case MAJORITY_ABORT -> "Only one empire left";
+            case GM_ABORT -> "Ended by the game master";
+        };
+        Empire winner = game.getWinner();
+        if (winner == null) {
+            return reason + ".";
+        }
+        String ruler = turns.findByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.EVALUATED).stream()
+                .flatMap(t -> empireStates.findByEmpireAndTurn(winner, t).stream()).findFirst()
+                .map(EmpireTurnState::getRulerName).orElse("Ruler " + winner.getPlayerNumber());
+        return reason + ". Winner: " + ruler + (winner.getUser() == null ? "" : " (" + winner.getUser().getUsername() + ")");
+    }
+
     @Transactional(readOnly = true)
     public Optional<GameOverview> overview(int gameNumber) {
         return games.findByGameNumber(gameNumber).map(game -> {
@@ -134,7 +156,7 @@ public class GameSetupService {
                     : strategies.find(game.getNeutralStrategy()).map(s -> s.label()).orElse(game.getNeutralStrategy());
             return new GameOverview(game.getGameNumber(), game.getName(), game.getStatus(), game.getCurrentTurnNumber(),
                     game.getGameMaster().getUsername(), strategy, deadline, game.getTurnIntervalDays(),
-                    game.isEarlyEvaluation(), seats);
+                    game.isEarlyEvaluation(), result(game, turn0), seats);
         });
     }
 

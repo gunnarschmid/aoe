@@ -45,6 +45,29 @@ public class GameTurn extends AbstractEntity {
     @Column(name = "random_seed", nullable = false)
     private long randomSeed;
 
+    /** UC-021 AF-1 */
+    @Column(name = "evaluation_failed_at", nullable = true)
+    private Instant evaluationFailedAt;
+
+    @Column(name = "evaluation_error", nullable = true, length = 500)
+    private String evaluationError;
+
+    public Instant getEvaluationFailedAt() {
+        return evaluationFailedAt;
+    }
+
+    public void setEvaluationFailedAt(Instant evaluationFailedAt) {
+        this.evaluationFailedAt = evaluationFailedAt;
+    }
+
+    public String getEvaluationError() {
+        return evaluationError;
+    }
+
+    public void setEvaluationError(String evaluationError) {
+        this.evaluationError = evaluationError;
+    }
+
     public GameTurn() {
         // id is assigned by the database on persist
     }

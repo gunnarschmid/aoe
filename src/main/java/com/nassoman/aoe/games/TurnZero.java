@@ -1,5 +1,6 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.evaluation.Economy;
 import com.nassoman.aoe.model.communication.NewsCategory;
 import com.nassoman.aoe.model.communication.NewsItem;
 import com.nassoman.aoe.model.communication.NewsSource;
@@ -244,15 +245,12 @@ class TurnZero {
         return "Empire " + playerNumber;
     }
 
-    /** HD = int((A − 1) / 40) + 1 (§4.44) */
     static int homeDefense(int workforce) {
-        return (workforce - 1) / 40 + 1;
+        return Economy.homeDefense(workforce);
     }
 
-    /** GIP = FP + OP + RP + int(A × PR / 20) + int(SP / 10) (§4.41) */
     static int gip(int plants, int workforce, BigDecimal productionRate, int stockPiles) {
-        int labour = productionRate.multiply(BigDecimal.valueOf(workforce)).divideToIntegralValue(BigDecimal.valueOf(20)).intValue();
-        return plants + labour + stockPiles / 10;
+        return Economy.gip(plants, workforce, productionRate, stockPiles);
     }
 
     private static GameTurn turn(Game game, int number, TurnStatus status, Instant deadline, Instant now, Random random) {

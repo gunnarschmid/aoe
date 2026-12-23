@@ -12,5 +12,7 @@ public enum NewsCategory {
     EDITORIAL,
     /** UC-020: deadline and turn rhythm changes. */
     SCHEDULE,
+    /** UC-023 AF-4: the final standings. */
+    GAME_END,
     PRESS
 }

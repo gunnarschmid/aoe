@@ -87,8 +87,7 @@ public class DashboardService {
         Integer position = last.flatMap(s -> gnp.findByTurnAndEmpire(s.getTurn(), empire))
                 .map(GnpEntry::getGnpPosition).orElse(null);
         // Orders can be given (UC-006 BR-01); after the deadline the turn waits for its evaluation.
-        boolean open = game.getStatus() == GameStatus.ACTIVE && current.filter(t -> t.getStatus() == TurnStatus.OPEN)
-                .filter(t -> t.getDeadline() == null || Instant.now(clock).isBefore(t.getDeadline())).isPresent();
+        boolean open = game.getStatus() == GameStatus.ACTIVE && current.filter(t -> schedule.ordersOpen(game, t)).isPresent();
         return new DashboardGame(game.getGameNumber(), game.getName(),
                 last.map(EmpireTurnState::getRulerName).orElse("Ruler " + empire.getPlayerNumber()),
                 empire.getPlayerNumber(), game.getStatus(), empire.getStatus(),

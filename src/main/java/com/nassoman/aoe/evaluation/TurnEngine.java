@@ -1,0 +1,820 @@
+package com.nassoman.aoe.evaluation;
+
+import com.nassoman.aoe.model.communication.NewsCategory;
+import com.nassoman.aoe.model.communication.NewsItem;
+import com.nassoman.aoe.model.communication.NewsSource;
+import com.nassoman.aoe.model.communication.ReviewStatus;
+import com.nassoman.aoe.model.galaxy.PlanetDistance;
+import com.nassoman.aoe.model.game.CargoShipment;
+import com.nassoman.aoe.model.game.Empire;
+import com.nassoman.aoe.model.game.EmpireStatus;
+import com.nassoman.aoe.model.game.EmpireTurnState;
+import com.nassoman.aoe.model.game.EndReason;
+import com.nassoman.aoe.model.game.Fleet;
+import com.nassoman.aoe.model.game.Game;
+import com.nassoman.aoe.model.game.GameStatus;
+import com.nassoman.aoe.model.game.GameTurn;
+import com.nassoman.aoe.model.game.PlanetTurnState;
+import com.nassoman.aoe.model.game.PoliticalRelation;
+import com.nassoman.aoe.model.game.RuleVariant;
+import com.nassoman.aoe.model.game.TurnStatus;
+import com.nassoman.aoe.model.orders.FlightOrder;
+import com.nassoman.aoe.model.orders.OrderSheet;
+import com.nassoman.aoe.model.orders.OrderSheetStatus;
+import com.nassoman.aoe.model.orders.ProductionOrder;
+import com.nassoman.aoe.model.report.CombatParticipant;
+import com.nassoman.aoe.model.report.CombatReport;
+import com.nassoman.aoe.model.report.CombatStance;
+import com.nassoman.aoe.model.report.GnpEntry;
+import com.nassoman.aoe.model.report.HallOfFameEntry;
+import com.nassoman.aoe.model.vote.Vote;
+import com.nassoman.aoe.model.vote.VoteBallot;
+import com.nassoman.aoe.model.vote.VoteStatus;
+import com.nassoman.aoe.model.vote.VoteType;
+import com.nassoman.aoe.neutral.NeutralStrategies;
+import com.nassoman.aoe.orders.PlanetStock;
+import com.nassoman.aoe.orders.Production;
+import com.nassoman.aoe.orders.ProductionItem;
+import com.nassoman.aoe.orders.ProductionPlan;
+import com.nassoman.aoe.report.GnpTable;
+import com.nassoman.aoe.repository.communication.NewsItemRepository;
+import com.nassoman.aoe.repository.galaxy.PlanetDistanceRepository;
+import com.nassoman.aoe.repository.game.CargoShipmentRepository;
+import com.nassoman.aoe.repository.game.EmpireRepository;
+import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
+import com.nassoman.aoe.repository.game.FleetRepository;
+import com.nassoman.aoe.repository.game.GameTurnRepository;
+import com.nassoman.aoe.repository.game.PlanetTurnStateRepository;
+import com.nassoman.aoe.repository.game.PoliticalRelationRepository;
+import com.nassoman.aoe.repository.game.RuleVariantRepository;
+import com.nassoman.aoe.repository.orders.OrderSheetRepository;
+import com.nassoman.aoe.repository.report.CombatReportRepository;
+import com.nassoman.aoe.repository.report.GnpEntryRepository;
+import com.nassoman.aoe.repository.report.HallOfFameEntryRepository;
+import com.nassoman.aoe.repository.vote.VoteRepository;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Random;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+/**
+ * The evaluation of one turn (UC-021), in the fixed phase order of the rulebook (BR-01).
+ * Works on a copy of the last snapshot and writes the snapshot of the evaluated turn; runs
+ * inside the caller's transaction, so an error leaves nothing behind (BR-02).
+ * <p>
+ * Not yet part of the evaluation, because their orders or rules come with their own use
+ * cases: diplomacy, home planet changes and renames (UC-016, UC-017), cargo (UC-015), PP
+ * spending (UC-017), neutral strategies' production and flights (UC-027). Their state is
+ * carried over unchanged.
+ */
+@Component
+public class TurnEngine {
+
+    /** UC-023 Main Flow step 5 */
+    public static final int VICTORY_PLANETS = 13;
+
+    private final GameTurnRepository turns;
+    private final EmpireRepository empires;
+    private final EmpireTurnStateRepository empireStates;
+    private final PlanetTurnStateRepository planetStates;
+    private final PoliticalRelationRepository relations;
+    private final FleetRepository fleets;
+    private final CargoShipmentRepository cargo;
+    private final OrderSheetRepository sheets;
+    private final NewsItemRepository news;
+    private final CombatReportRepository combats;
+    private final VoteRepository votes;
+    private final RuleVariantRepository ruleVariants;
+    private final GnpTable gnpTable;
+    private final GnpEntryRepository gnpEntries;
+    private final HallOfFameEntryRepository hallOfFame;
+    private final PlanetDistanceRepository distances;
+    private final NeutralStrategies strategies;
+    private final Clock clock;
+
+    TurnEngine(GameTurnRepository turns, EmpireRepository empires, EmpireTurnStateRepository empireStates,
+               PlanetTurnStateRepository planetStates, PoliticalRelationRepository relations, FleetRepository fleets,
+               CargoShipmentRepository cargo, OrderSheetRepository sheets, NewsItemRepository news,
+               CombatReportRepository combats, VoteRepository votes, RuleVariantRepository ruleVariants,
+               GnpTable gnpTable, GnpEntryRepository gnpEntries, HallOfFameEntryRepository hallOfFame,
+               PlanetDistanceRepository distances, NeutralStrategies strategies, Optional<Clock> clock) {
+        this.turns = turns;
+        this.empires = empires;
+        this.empireStates = empireStates;
+        this.planetStates = planetStates;
+        this.relations = relations;
+        this.fleets = fleets;
+        this.cargo = cargo;
+        this.sheets = sheets;
+        this.news = news;
+        this.combats = combats;
+        this.votes = votes;
+        this.ruleVariants = ruleVariants;
+        this.gnpTable = gnpTable;
+        this.gnpEntries = gnpEntries;
+        this.hallOfFame = hallOfFame;
+        this.distances = distances;
+        this.strategies = strategies;
+        this.clock = clock.orElseGet(Clock::systemUTC);
+    }
+
+    /**
+     * What came out of an evaluation.
+     *
+     * @param nextDeadline null if the game ended
+     */
+    public record Outcome(int gameNumber, int turnNumber, boolean ended, Instant nextDeadline) {
+    }
+
+    /** Steps 1–13 for a turn already moved to EVALUATING. */
+    public Outcome evaluate(long turnId) {
+        GameTurn turn = turns.findById(turnId).orElseThrow();
+        if (turn.getStatus() != TurnStatus.EVALUATING) {
+            throw new IllegalStateException("Turn " + turnId + " is not being evaluated");
+        }
+        Run run = new Run(turn);
+        run.lockSheets();      // step 1
+        run.copySnapshot();    // steps 2 and 3: diplomacy, admin and cargo carry over for now
+        run.move();            // step 4
+        run.produce();         // step 5
+        run.revolts();         // step 6
+        run.grow();            // step 7
+        run.politicalPoints(); // step 8
+        run.combat();          // step 9
+        run.save();            // step 10 (cargo unloading) comes with UC-015
+        return run.finish();   // steps 11–13
+    }
+
+    /** The state of one evaluation. */
+    private final class Run {
+
+        private final Game game;
+        private final GameTurn turn;
+        private final GameTurn previous;
+        private final Random random;
+        private final Instant now = Instant.now(clock);
+        private final Map<Integer, PlanetTurnState> planets = new TreeMap<>();
+        private final Map<Long, EmpireTurnState> states = new LinkedHashMap<>();
+        private final Map<Long, Empire> empireById = new HashMap<>();
+        private final Map<String, Integer> declared = new HashMap<>();
+        private final List<PoliticalRelation> newRelations = new ArrayList<>();
+        private final List<Fleet> fleetList = new ArrayList<>();
+        private final Map<Long, OrderSheet> orders = new LinkedHashMap<>();
+        private final Map<Long, Integer> distance = new HashMap<>();
+
+        Run(GameTurn turn) {
+            this.turn = turn;
+            this.game = turn.getGame();
+            this.previous = turns.findByGameAndTurnNumber(game, turn.getTurnNumber() - 1).orElseThrow();
+            this.random = new Random(turn.getRandomSeed()); // BR-04
+            for (PlanetDistance d : distances.findAll()) {
+                distance.put(key(d.getFromPlanet(), d.getToPlanet()), d.getDistance());
+            }
+        }
+
+        /** Step 1, UC-024 Main Flow step 1. */
+        void lockSheets() {
+            Map<Long, OrderSheet> submitted = sheets.findByTurn(turn).stream()
+                    .filter(s -> s.getStatus() == OrderSheetStatus.SUBMITTED)
+                    .collect(Collectors.toMap(s -> s.getEmpire().getId(), s -> s));
+            for (Empire empire : empires.findByGameOrderByPlayerNumber(game)) {
+                empireById.put(empire.getId(), empire);
+                OrderSheet sheet = submitted.get(empire.getId());
+                if (empire.getStatus() == EmpireStatus.ACTIVE && sheet != null) {
+                    sheet.setStatus(OrderSheetStatus.PROCESSED);
+                    orders.put(empire.getId(), sheet);
+                    empire.setConsecutiveNmr(0);
+                } else if (empire.getStatus() == EmpireStatus.ACTIVE || empire.getStatus() == EmpireStatus.VACANT) {
+                    empire.setConsecutiveNmr(empire.getConsecutiveNmr() + 1); // UC-024 BR-05, AF-3
+                }
+            }
+        }
+
+        void copySnapshot() {
+            for (EmpireTurnState old : empireStates.findByTurn(previous)) {
+                if (old.getEmpire().getStatus() == EmpireStatus.ELIMINATED) {
+                    continue;
+                }
+                EmpireTurnState state = new EmpireTurnState();
+                state.setEmpire(old.getEmpire());
+                state.setTurn(turn);
+                state.setRulerName(old.getRulerName());
+                state.setEmpireName(old.getEmpireName());
+                state.setHomePlanetNumber(old.getHomePlanetNumber());
+                state.setPoliticalPoints(old.getPoliticalPoints());
+                state.setFighterMorale(old.getFighterMorale());
+                state.setTransporterMorale(old.getTransporterMorale());
+                states.put(old.getEmpire().getId(), state);
+            }
+            // UC-024 Main Flow step 1: NMR news, by the rulers' names
+            for (Empire empire : empireById.values().stream().sorted(Comparator.comparingInt(Empire::getPlayerNumber)).toList()) {
+                if (empire.getStatus() == EmpireStatus.ACTIVE && !orders.containsKey(empire.getId())
+                        && states.containsKey(empire.getId())) {
+                    publish(NewsCategory.NMR, "No moves received from " + ruler(empire) + ".");
+                }
+            }
+            for (PlanetTurnState old : planetStates.findByTurnOrderByPlanetNumber(previous)) {
+                planets.put(old.getPlanetNumber(), copy(old));
+            }
+            for (PoliticalRelation old : relations.findByTurn(previous)) {
+                if (states.containsKey(old.getFromEmpire().getId()) && states.containsKey(old.getToEmpire().getId())) {
+                    PoliticalRelation relation = new PoliticalRelation();
+                    relation.setGame(game);
+                    relation.setTurn(turn);
+                    relation.setFromEmpire(old.getFromEmpire());
+                    relation.setToEmpire(old.getToEmpire());
+                    relation.setDeclaredValue(old.getDeclaredValue());
+                    newRelations.add(relation);
+                    declared.put(old.getFromEmpire().getId() + ">" + old.getToEmpire().getId(), old.getDeclaredValue());
+                }
+            }
+            for (Fleet old : fleets.findByTurn(previous)) {
+                fleetList.add(fleet(old.getOwner(), old.getOriginPlanet(), old.getDestinationPlanet(),
+                        old.getTurnsRemaining(), old.isRetreat(), old.getFighters(), old.getTransporters()));
+            }
+            for (CargoShipment old : cargo.findByTurn(previous)) {
+                CargoShipment shipment = new CargoShipment();
+                shipment.setGame(game);
+                shipment.setTurn(turn);
+                shipment.setCargoType(old.getCargoType());
+                shipment.setShipCount(old.getShipCount());
+                shipment.setOriginPlanet(old.getOriginPlanet());
+                shipment.setDestinationPlanet(old.getDestinationPlanet());
+                shipment.setTurnsRemaining(old.getTurnsRemaining());
+                cargo.save(shipment);
+            }
+        }
+
+        /** Step 4: launch the ordered flights, then every fleet moves one stage. */
+        void move() {
+            for (OrderSheet sheet : orders.values()) {
+                Empire empire = sheet.getEmpire();
+                for (FlightOrder order : sheet.getFlightOrders()) {
+                    Fleet orbit = orbit(empire, order.getOriginPlanet(), false);
+                    if (orbit == null || order.getOriginPlanet() == order.getDestinationPlanet()) {
+                        continue; // BR-08
+                    }
+                    int fighters = Math.min(Math.max(0, order.getFighters()), orbit.getFighters());
+                    int transporters = Math.min(Math.max(0, order.getTransporters()), orbit.getTransporters());
+                    if (fighters + transporters == 0) {
+                        continue;
+                    }
+                    orbit.setFighters(orbit.getFighters() - fighters);
+                    orbit.setTransporters(orbit.getTransporters() - transporters);
+                    fleetList.add(fleet(empire, order.getOriginPlanet(), order.getDestinationPlanet(),
+                            distance(order.getOriginPlanet(), order.getDestinationPlanet()) + 1, false, fighters, transporters));
+                }
+            }
+            for (Fleet fleet : fleetList) {
+                if (fleet.getTurnsRemaining() > 0) {
+                    fleet.setTurnsRemaining(fleet.getTurnsRemaining() - 1);
+                    if (fleet.getTurnsRemaining() == 0) {
+                        fleet.setRetreat(false);
+                    }
+                }
+            }
+            normalizeFleets();
+        }
+
+        /** Step 5, UC-013 BR-01 … BR-05: built in the fixed order and cut to what is possible. */
+        void produce() {
+            for (OrderSheet sheet : orders.values()) {
+                Empire empire = sheet.getEmpire();
+                for (ProductionOrder order : sheet.getProductionOrders()) {
+                    PlanetTurnState planet = planets.get(order.getPlanetNumber());
+                    if (planet == null || !same(planet.getOwner(), empire)) {
+                        continue; // BR-08
+                    }
+                    ProductionPlan plan = ProductionPlan.of(new PlanetStock(planet.getWorkforce(), planet.getFuel(),
+                                    planet.getOre(), planet.getRare(), planet.getFighterYards(), planet.getTransporterYards(),
+                                    planet.getPdu(), planet.getHomeDefense()),
+                            Production.of(order));
+                    Production built = plan.built();
+                    planet.setPdu(planet.getPdu() + built.get(ProductionItem.PDU));
+                    planet.setFuelPlants(planet.getFuelPlants() + built.get(ProductionItem.FP));
+                    planet.setOrePlants(planet.getOrePlants() + built.get(ProductionItem.OP));
+                    planet.setRarePlants(planet.getRarePlants() + built.get(ProductionItem.RP));
+                    planet.setFighterYards(planet.getFighterYards() + built.get(ProductionItem.FY));
+                    planet.setTransporterYards(planet.getTransporterYards() + built.get(ProductionItem.TY));
+                    planet.setFuel(plan.fuelLeft());
+                    planet.setOre(plan.oreLeft());
+                    planet.setRare(plan.rareLeft());
+                    int fighters = built.get(ProductionItem.FI);
+                    int transporters = built.get(ProductionItem.TR);
+                    if (fighters + transporters > 0) { // UC-022 BR-02: they defend their planet at once
+                        Fleet orbit = orbit(empire, planet.getPlanetNumber(), true);
+                        orbit.setFighters(orbit.getFighters() + fighters);
+                        orbit.setTransporters(orbit.getTransporters() + transporters);
+                    }
+                    if (plan.overBudget()) {
+                        publish(NewsCategory.SHORTAGE, ruler(empire) + " runs short on " + planet.getName() + ".");
+                    }
+                }
+            }
+        }
+
+        /** Step 6, BR-05: HD from before the growth. */
+        void revolts() {
+            for (PlanetTurnState planet : planets.values()) {
+                Empire owner = planet.getOwner();
+                if (owner == null) {
+                    continue;
+                }
+                EmpireTurnState state = states.get(owner.getId());
+                boolean bankrupt = state != null && state.getPoliticalPoints() < 0;
+                if (planet.getPdu() < planet.getHomeDefense() || bankrupt) {
+                    int lost = revolt(planet);
+                    if (planet.getPdu() == 0) {
+                        becomeNeutral(planet);
+                        publish(NewsCategory.REVOLUTION, "Revolution on " + planet.getName() + "! The planet breaks away from "
+                                + ruler(owner) + ".");
+                    } else {
+                        publish(NewsCategory.REVOLT, "Revolt on " + planet.getName() + ": " + lost + " PDU destroyed.");
+                    }
+                }
+            }
+        }
+
+        /** Step 7, BR-06, BR-07, BR-09; UC-027 Main Flow step 5. */
+        void grow() {
+            for (PlanetTurnState planet : planets.values()) {
+                BigDecimal pr = planet.getProductionRate();
+                planet.setFuel(Economy.stockAfterOutput(planet.getFuel(), planet.getFuelPlants(), pr));
+                planet.setOre(Economy.stockAfterOutput(planet.getOre(), planet.getOrePlants(), pr));
+                planet.setRare(Economy.stockAfterOutput(planet.getRare(), planet.getRarePlants(), pr));
+                planet.setMorale(Math.min(Economy.MAX_PLANET_MORALE, planet.getMorale() + Economy.MORALE_GROWTH));
+                int gip = Economy.gip(planet.getFuelPlants() + planet.getOrePlants() + planet.getRarePlants(),
+                        planet.getWorkforce(), pr, planet.getFuel() + planet.getOre() + planet.getRare());
+                planet.setWorkforce(planet.getWorkforce() + Economy.workforceGrowth(gip, planet.getGipHighWater()));
+                planet.setProductionRate(pr.add(Economy.productionRateGrowth(gip, planet.getGipHighWater())));
+                planet.setGipHighWater(Math.max(planet.getGipHighWater(), gip));
+                planet.setGip(gip);
+                planet.setHomeDefense(Economy.homeDefense(planet.getWorkforce()));
+                if (planet.getOwner() == null) {
+                    planet.setPdu(Math.max(planet.getPdu(), planet.getHomeDefense()));
+                }
+            }
+        }
+
+        /** Step 8: +1 PP per effective PV 2, −1 per PV 0 (§6.34); PP spending comes with UC-017. */
+        void politicalPoints() {
+            for (EmpireTurnState state : states.values()) {
+                int change = 0;
+                for (EmpireTurnState other : states.values()) {
+                    if (other == state) {
+                        continue;
+                    }
+                    int pv = pv(state.getEmpire(), other.getEmpire());
+                    change += pv == 2 ? 1 : pv == 0 ? -1 : 0;
+                }
+                state.setPoliticalPoints(state.getPoliticalPoints() + change);
+            }
+        }
+
+        /** Step 9: UC-022 on every planet with foreign ships in orbit. */
+        void combat() {
+            for (PlanetTurnState planet : planets.values()) {
+                List<Fleet> present = fleetList.stream()
+                        .filter(f -> f.getTurnsRemaining() == 0 && f.getDestinationPlanet() == planet.getPlanetNumber())
+                        .filter(f -> f.getFighters() + f.getTransporters() > 0)
+                        .sorted(Comparator.comparingInt(f -> f.getOwner() == null ? 0 : f.getOwner().getPlayerNumber()))
+                        .toList();
+                if (present.stream().allMatch(f -> same(f.getOwner(), planet.getOwner()))) {
+                    continue;
+                }
+                fight(planet, present);
+            }
+            normalizeFleets();
+        }
+
+        private void fight(PlanetTurnState planet, List<Fleet> present) {
+            Empire owner = planet.getOwner();
+            List<Battle.Party> parties = present.stream().map(f -> new Battle.Party(stance(f.getOwner(), owner),
+                    f.getFighters(), f.getTransporters(), fighterMorale(f.getOwner()), transporterMorale(f.getOwner()),
+                    same(f.getOwner(), owner))).toList();
+
+            CombatReport report = new CombatReport();
+            report.setGame(game);
+            report.setTurn(turn);
+            report.setPlanetNumber(planet.getPlanetNumber());
+            report.setOwner(owner);
+            report.setPdu(planet.getPdu());
+
+            if (parties.stream().noneMatch(p -> p.stance() == CombatStance.ATTACKS)) {
+                // Main Flow step 2: a scouting report only
+                for (int k = 0; k < parties.size(); k++) {
+                    report.addCombatParticipant(participant(report, present.get(k), parties.get(k), null));
+                }
+                combats.save(report);
+                return;
+            }
+
+            Battle.Result result = Battle.resolve(parties, planet.getPdu(), planet.getMorale(), random);
+            report.setAttackStrength(result.attackStrength());
+            report.setAttackingFighters(result.attackingFighters());
+            report.setDefenseStrength(result.defenseStrength());
+            report.setDefendingFighters(result.defendingFighters());
+            report.setSuperiority(result.superiority());
+            report.setLandingAttackStrength(result.landingAttackStrength());
+            report.setLandingDefenseStrength(result.landingDefenseStrength());
+
+            for (int k = 0; k < parties.size(); k++) {
+                Fleet fleet = present.get(k);
+                Battle.Loss loss = result.losses().get(k);
+                report.addCombatParticipant(participant(report, fleet, parties.get(k), loss));
+                fleet.setFighters(fleet.getFighters() - loss.fightersLost());
+                fleet.setTransporters(fleet.getTransporters() - loss.transportersLost());
+                if (loss.fled() > 0) {
+                    fleet.setFighters(fleet.getFighters() - loss.fled());
+                    flee(fleet.getOwner(), planet.getPlanetNumber(), loss.fled());
+                }
+                EmpireTurnState state = fleet.getOwner() == null ? null : states.get(fleet.getOwner().getId());
+                if (state != null) { // BR-05; neutral fleets keep 100
+                    state.setFighterMorale(Economy.shipMorale(state.getFighterMorale() + loss.fighterMoraleChange()));
+                    state.setTransporterMorale(Economy.shipMorale(state.getTransporterMorale() + loss.transporterMoraleChange()));
+                }
+            }
+
+            int pduLost = result.pduDestroyed();
+            planet.setPdu(planet.getPdu() - pduLost);
+            if (result.landed()) {
+                // Step 9
+                Empire conqueror = present.get(result.conqueror()).getOwner();
+                planet.setOwner(conqueror);
+                planet.setMorale(Economy.CONQUERED_MORALE);
+                planet.setNeutralStrategy(conqueror == null ? strategies.forPlanet(game.getNeutralStrategy(), random) : null);
+                report.setNewOwner(conqueror);
+                publish(NewsCategory.OWNERSHIP_CHANGE, planet.getName() + " falls to "
+                        + (conqueror == null ? "the neutrals" : ruler(conqueror)) + ".");
+            } else if (result.landingAttackStrength() != null) {
+                // Step 10, BR-09: repelled; PM% −1 per PDU destroyed, then the population revolts
+                planet.setMorale(Math.max(0, planet.getMorale() - pduLost));
+                pduLost += revolt(planet);
+                if (planet.getPdu() == 0 && owner != null) {
+                    becomeNeutral(planet);
+                    publish(NewsCategory.REVOLUTION, "Revolution on " + planet.getName() + "! The planet breaks away from "
+                            + ruler(owner) + ".");
+                }
+            }
+            report.setPduLost(pduLost);
+            combats.save(report);
+        }
+
+        /** Step 7 of UC-022: to the home planet, or the nearest other own planet; neutral ships to the nearest neutral planet. */
+        private void flee(Empire owner, int from, int fighters) {
+            Integer refuge = null;
+            if (owner != null) {
+                EmpireTurnState state = states.get(owner.getId());
+                if (state != null && state.getHomePlanetNumber() != from) {
+                    refuge = state.getHomePlanetNumber();
+                }
+            }
+            if (refuge == null) {
+                refuge = planets.values().stream()
+                        .filter(p -> p.getPlanetNumber() != from && same(p.getOwner(), owner))
+                        .min(Comparator.<PlanetTurnState>comparingInt(p -> distance(from, p.getPlanetNumber()))
+                                .thenComparingInt(PlanetTurnState::getPlanetNumber))
+                        .map(PlanetTurnState::getPlanetNumber).orElse(null);
+            }
+            if (refuge != null) { // without a refuge the ships are lost
+                fleetList.add(fleet(owner, from, refuge, distance(from, refuge) + 1, true, fighters, 0));
+            }
+        }
+
+        void save() {
+            planetStates.saveAll(planets.values());
+            empireStates.saveAll(states.values());
+            relations.saveAll(newRelations);
+            normalizeFleets();
+            fleets.saveAll(fleetList);
+        }
+
+        /** Steps 11–13, UC-023, UC-019 steps 5–6. */
+        Outcome finish() {
+            List<GnpEntry> table = gnpTable.compute(game, turn);
+            eliminate(table);
+            closeVotes();
+            Optional<EndReason> end = endReason(table);
+            turn.setStatus(TurnStatus.EVALUATED);
+            turn.setEvaluatedAt(now);
+            game.setCurrentTurnNumber(turn.getTurnNumber());
+            if (end.isPresent()) {
+                endGame(end.get(), table);
+                return new Outcome(game.getGameNumber(), turn.getTurnNumber(), true, null);
+            }
+            GameTurn next = new GameTurn();
+            next.setGame(game);
+            next.setTurnNumber(turn.getTurnNumber() + 1);
+            next.setStatus(TurnStatus.OPEN);
+            next.setOpenedAt(now);
+            // UC-020 BR-02: the end of this evaluation plus the game's days between turns
+            next.setDeadline(now.truncatedTo(ChronoUnit.MINUTES).plus(Duration.ofDays(game.getTurnIntervalDays())));
+            next.setRandomSeed(random.nextLong());
+            turns.save(next);
+            return new Outcome(game.getGameNumber(), turn.getTurnNumber(), false, next.getDeadline());
+        }
+
+        /** UC-023 Main Flow step 4, BR-03: no planets and no TR left. Their remaining FI are disbanded. */
+        private void eliminate(List<GnpEntry> table) {
+            for (GnpEntry entry : table) {
+                if (entry.getPlanets() == 0 && entry.getTransporters() == 0) {
+                    Empire empire = entry.getEmpire();
+                    empire.setStatus(EmpireStatus.ELIMINATED);
+                    fleets.deleteAll(fleets.findByTurnAndOwner(turn, empire));
+                    publish(NewsCategory.ELIMINATION, ruler(empire) + " has been eliminated.");
+                }
+            }
+        }
+
+        /** UC-019 steps 5–6 for the votes asked with the previous turn. */
+        private void closeVotes() {
+            for (Vote vote : votes.findByGameAndStatus(game, VoteStatus.OPEN)) {
+                if (vote.getOpenedInTurn() >= turn.getTurnNumber()) {
+                    continue;
+                }
+                List<Integer> values = orders.values().stream().flatMap(s -> s.getVoteBallots().stream())
+                        .filter(b -> b.getVote().getId().equals(vote.getId())).map(VoteBallot::getBallotValue).toList();
+                if (vote.getVoteType() == VoteType.GAME_LENGTH) {
+                    // UC-019 BR-01: integer average; without ballots the middle of the range
+                    int length = values.isEmpty() ? (vote.getMinValue() + vote.getMaxValue()) / 2
+                            : values.stream().mapToInt(Integer::intValue).sum() / values.size();
+                    game.setPlannedTurnCount(length);
+                    close(vote, length);
+                    publish(NewsCategory.VOTE, "The length of the game has been decided. It stays secret until the game ends.");
+                } else if (vote.getVoteType() == VoteType.RULE_QUESTION) {
+                    // UC-019 BR-05: a simple majority; on a tie the official rule stays
+                    long yes = values.stream().filter(v -> v == 1).count();
+                    long no = values.size() - yes;
+                    int result = yes > no ? 1 : 0;
+                    close(vote, result);
+                    RuleVariant variant = new RuleVariant();
+                    variant.setGame(game);
+                    variant.setVariantKey("RULE_QUESTION_" + vote.getId());
+                    variant.setVariantValue(result == 1 ? "YES" : "NO");
+                    variant.setDecidedInTurn(turn.getTurnNumber());
+                    ruleVariants.save(variant);
+                    String outcome = values.isEmpty() ? "no votes were cast, so the official rule stays"
+                            : yes == no ? "tied " + yes + " to " + no + ", so the official rule stays"
+                            : (result == 1 ? "accepted, " + yes + " to " + no : "rejected, " + no + " to " + yes);
+                    publish(NewsCategory.VOTE, "Rule question \"" + vote.getQuestion() + "\": " + outcome + ".");
+                }
+            }
+        }
+
+        private void close(Vote vote, int result) {
+            vote.setResult(result);
+            vote.setStatus(VoteStatus.CLOSED);
+        }
+
+        /** UC-023 Main Flow steps 5–7 and AF-3. */
+        private Optional<EndReason> endReason(List<GnpEntry> table) {
+            List<GnpEntry> standing = table.stream().filter(e -> e.getEmpire().getStatus() != EmpireStatus.ELIMINATED).toList();
+            if (planetVictor(standing).isPresent()) {
+                return Optional.of(EndReason.PLANET_VICTORY);
+            }
+            if (standing.size() <= 1) {
+                return Optional.of(EndReason.MAJORITY_ABORT);
+            }
+            Integer planned = game.getPlannedTurnCount();
+            if (planned != null && turn.getTurnNumber() >= planned) {
+                return Optional.of(EndReason.TURN_LIMIT);
+            }
+            return Optional.empty();
+        }
+
+        /** More than 13 planets, or at least 13 now and at the end of the previous turn. */
+        private Optional<Empire> planetVictor(List<GnpEntry> standing) {
+            return standing.stream()
+                    .filter(e -> e.getPlanets() > VICTORY_PLANETS || (e.getPlanets() >= VICTORY_PLANETS
+                            && gnpEntries.findByTurnAndEmpire(previous, e.getEmpire())
+                            .map(p -> p.getPlanets() >= VICTORY_PLANETS).orElse(false)))
+                    .max(Comparator.comparingInt(GnpEntry::getPlanets))
+                    .map(GnpEntry::getEmpire);
+        }
+
+        /** UC-023 AF-4. */
+        private void endGame(EndReason reason, List<GnpEntry> table) {
+            List<GnpEntry> standing = table.stream().filter(e -> e.getEmpire().getStatus() != EmpireStatus.ELIMINATED)
+                    .sorted(Comparator.comparing(GnpEntry::getGnp).thenComparingInt(e -> e.getEmpire().getPlayerNumber()))
+                    .toList();
+            // BR-02, BR-04: a planet victory ranks above the GNP; only empires still in the game win
+            Empire winner = reason == EndReason.PLANET_VICTORY ? planetVictor(standing).orElseThrow()
+                    : standing.isEmpty() ? null : standing.getFirst().getEmpire();
+            game.setStatus(GameStatus.ENDED);
+            game.setEndedAt(now);
+            game.setEndReason(reason);
+            game.setWinner(winner);
+
+            List<Empire> ranking = new ArrayList<>();
+            if (winner != null) {
+                ranking.add(winner);
+            }
+            standing.stream().map(GnpEntry::getEmpire).filter(e -> !same(e, winner)).forEach(ranking::add);
+            empireById.values().stream().filter(e -> !ranking.contains(e))
+                    .sorted(Comparator.comparingInt(Empire::getPlayerNumber)).forEach(ranking::add);
+
+            StringBuilder text = new StringBuilder("The game is over: ").append(switch (reason) {
+                case PLANET_VICTORY -> ruler(winner) + " rules more than half of the galaxy";
+                case TURN_LIMIT -> "the last turn has been played";
+                case MAJORITY_ABORT -> "only one empire is left";
+                case GM_ABORT -> "the game master ended the game";
+            }).append(". Final standings:");
+            for (int rank = 1; rank <= ranking.size(); rank++) {
+                Empire empire = ranking.get(rank - 1);
+                Optional<GnpEntry> last = gnpEntries.findTopByEmpireOrderByTurnTurnNumberDesc(empire);
+                text.append(rank == 1 ? " " : ", ").append(rank).append(". ").append(ruler(empire));
+                last.ifPresent(e -> text.append(" (GNP ").append(e.getGnp().stripTrailingZeros().toPlainString()).append(")"));
+                if (empire.getUser() != null && last.isPresent()) {
+                    HallOfFameEntry entry = new HallOfFameEntry();
+                    entry.setUser(empire.getUser());
+                    entry.setGame(game);
+                    entry.setFinalRank(rank);
+                    entry.setFinalGnp(last.get().getGnp());
+                    entry.setVictoryType(same(empire, winner) ? reason : null);
+                    hallOfFame.save(entry);
+                }
+            }
+            text.append(". The game lasted ").append(turn.getTurnNumber()).append(turn.getTurnNumber() == 1 ? " turn." : " turns.");
+            publish(NewsCategory.GAME_END, text.toString());
+        }
+
+        // --- helpers ------------------------------------------------------------------------
+
+        /** UC-022 Main Flow step 1: by the effective PV to the planet's owner. */
+        private CombatStance stance(Empire fleetOwner, Empire planetOwner) {
+            if (same(fleetOwner, planetOwner)) {
+                return CombatStance.DEFENDS;
+            }
+            return switch (pv(fleetOwner, planetOwner)) {
+                case 0 -> CombatStance.ATTACKS;
+                case 2 -> CombatStance.DEFENDS;
+                default -> CombatStance.NEUTRAL;
+            };
+        }
+
+        /** Effective PV: the lower of both declared values; 1 to oneself, 0 to and from neutral. */
+        private int pv(Empire a, Empire b) {
+            if (same(a, b)) {
+                return 1;
+            }
+            if (a == null || b == null) {
+                return 0;
+            }
+            return Math.min(declared.getOrDefault(a.getId() + ">" + b.getId(), 1),
+                    declared.getOrDefault(b.getId() + ">" + a.getId(), 1));
+        }
+
+        private int fighterMorale(Empire owner) {
+            EmpireTurnState state = owner == null ? null : states.get(owner.getId());
+            return state == null ? 100 : state.getFighterMorale();
+        }
+
+        private int transporterMorale(Empire owner) {
+            EmpireTurnState state = owner == null ? null : states.get(owner.getId());
+            return state == null ? 100 : state.getTransporterMorale();
+        }
+
+        /** A random 0 … HD PDU are destroyed, PM% −1 each (§7.5). */
+        private int revolt(PlanetTurnState planet) {
+            int lost = Math.min(planet.getPdu(), random.nextInt(planet.getHomeDefense() + 1));
+            planet.setPdu(planet.getPdu() - lost);
+            planet.setMorale(Math.max(0, planet.getMorale() - lost));
+            return lost;
+        }
+
+        private void becomeNeutral(PlanetTurnState planet) {
+            planet.setOwner(null);
+            planet.setMorale(Economy.CONQUERED_MORALE);
+            planet.setNeutralStrategy(strategies.forPlanet(game.getNeutralStrategy(), random)); // UC-026 BR-04
+        }
+
+        private CombatParticipant participant(CombatReport report, Fleet fleet, Battle.Party party, Battle.Loss loss) {
+            CombatParticipant participant = new CombatParticipant();
+            participant.setCombatReport(report);
+            participant.setEmpire(fleet.getOwner());
+            participant.setStance(party.stance());
+            participant.setFighters(party.fighters());
+            participant.setTransporters(party.transporters());
+            if (loss != null) {
+                participant.setFightersLost(loss.fightersLost());
+                participant.setTransportersLost(loss.transportersLost());
+                participant.setFledToHomePlanet(loss.fled());
+            }
+            return participant;
+        }
+
+        private Fleet orbit(Empire owner, int planet, boolean create) {
+            Optional<Fleet> found = fleetList.stream()
+                    .filter(f -> f.getTurnsRemaining() == 0 && f.getDestinationPlanet() == planet && same(f.getOwner(), owner))
+                    .findFirst();
+            if (found.isPresent() || !create) {
+                return found.orElse(null);
+            }
+            Fleet fleet = fleet(owner, planet, planet, 0, false, 0, 0);
+            fleetList.add(fleet);
+            return fleet;
+        }
+
+        /** One row per owner, destination and stage (data model); empty fleets are dropped. */
+        private void normalizeFleets() {
+            Map<String, Fleet> merged = new LinkedHashMap<>();
+            for (Fleet fleet : fleetList) {
+                if (fleet.getFighters() + fleet.getTransporters() <= 0) {
+                    continue;
+                }
+                String key = (fleet.getOwner() == null ? "N" : fleet.getOwner().getId()) + "/" + fleet.getDestinationPlanet()
+                        + "/" + fleet.getTurnsRemaining() + "/" + fleet.isRetreat();
+                Fleet into = merged.putIfAbsent(key, fleet);
+                if (into != null) {
+                    into.setFighters(into.getFighters() + fleet.getFighters());
+                    into.setTransporters(into.getTransporters() + fleet.getTransporters());
+                }
+            }
+            fleetList.clear();
+            fleetList.addAll(merged.values());
+        }
+
+        private Fleet fleet(Empire owner, int origin, int destination, int turnsRemaining, boolean retreat,
+                            int fighters, int transporters) {
+            Fleet fleet = new Fleet();
+            fleet.setGame(game);
+            fleet.setTurn(turn);
+            fleet.setOwner(owner);
+            fleet.setOriginPlanet(origin);
+            fleet.setDestinationPlanet(destination);
+            fleet.setTurnsRemaining(turnsRemaining);
+            fleet.setRetreat(retreat);
+            fleet.setFighters(fighters);
+            fleet.setTransporters(transporters);
+            return fleet;
+        }
+
+        private PlanetTurnState copy(PlanetTurnState old) {
+            PlanetTurnState state = new PlanetTurnState();
+            state.setGame(game);
+            state.setTurn(turn);
+            state.setPlanetNumber(old.getPlanetNumber());
+            state.setOwner(old.getOwner());
+            state.setName(old.getName());
+            state.setWorkforce(old.getWorkforce());
+            state.setProductionRate(old.getProductionRate());
+            state.setMorale(old.getMorale());
+            state.setPdu(old.getPdu());
+            state.setFuelPlants(old.getFuelPlants());
+            state.setOrePlants(old.getOrePlants());
+            state.setRarePlants(old.getRarePlants());
+            state.setFighterYards(old.getFighterYards());
+            state.setTransporterYards(old.getTransporterYards());
+            state.setFuel(old.getFuel());
+            state.setOre(old.getOre());
+            state.setRare(old.getRare());
+            state.setGipHighWater(old.getGipHighWater());
+            state.setNeutralStrategy(old.getNeutralStrategy());
+            state.setGip(old.getGip());
+            state.setHomeDefense(old.getHomeDefense());
+            return state;
+        }
+
+        private int distance(int from, int to) {
+            return distance.getOrDefault(key(from, to), 0);
+        }
+
+        private String ruler(Empire empire) {
+            EmpireTurnState state = states.get(empire.getId());
+            return state != null ? state.getRulerName() : "Ruler " + empire.getPlayerNumber();
+        }
+
+        private void publish(NewsCategory category, String body) {
+            NewsItem item = new NewsItem();
+            item.setGame(game);
+            item.setTurn(turn);
+            item.setSource(NewsSource.SYSTEM);
+            item.setCategory(category);
+            item.setReviewStatus(ReviewStatus.PUBLISHED);
+            item.setBody(body);
+            news.save(item);
+        }
+    }
+
+    private static long key(int from, int to) {
+        return from * 100L + to;
+    }
+
+    private static boolean same(Empire a, Empire b) {
+        return a == null ? b == null : b != null && Objects.equals(a.getId(), b.getId());
+    }
+}

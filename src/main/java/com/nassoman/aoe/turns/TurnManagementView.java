@@ -1,5 +1,6 @@
 package com.nassoman.aoe.turns;
 
+import com.nassoman.aoe.evaluation.TurnEvaluationService;
 import com.nassoman.aoe.games.GameAdminView;
 import com.nassoman.aoe.turns.TurnOverview.EmpireOrders;
 import com.nassoman.aoe.ui.BrowserTime;
@@ -14,6 +15,8 @@ import com.vaadin.flow.component.html.DescriptionList;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.H2;
+import com.vaadin.flow.component.html.ListItem;
+import com.vaadin.flow.component.html.UnorderedList;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
@@ -33,6 +36,7 @@ import jakarta.annotation.security.PermitAll;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -46,8 +50,10 @@ public class TurnManagementView extends PublicPage implements BeforeEnterObserve
     static final String SAVED_DEADLINE = "Deadline saved. Players see it at once.";
     static final String SAVED_SETTINGS = "Settings saved.";
     static final String TURN_CLOSED = "The turn is no longer open.";
-    static final String NOT_STARTED_YET = "Starting the evaluation is not available yet. The turn stays open, "
-            + "and the orders are locked once the deadline has passed.";
+    static final String EVALUATING = "The turn is being evaluated.";
+    static final String FAILED = "The evaluation failed and was rolled back: %s The order sheets stay locked, "
+            + "and it is not started again by itself.";
+    static final String ALL_IN = "All orders are in. You can evaluate the turn now.";
 
     private final TurnManagementService service;
     private final AuthenticationContext authentication;
@@ -104,18 +110,113 @@ public class TurnManagementView extends PublicPage implements BeforeEnterObserve
                 + (turn.earlyStart() != null ? " (early: all orders are in)" : " (at the deadline)"));
         fact(facts, "Orders submitted", turn.submitted() + " of " + turn.active());
         addContent(facts);
-        Paragraph pending = new Paragraph(NOT_STARTED_YET);
-        pending.addClassName("turn-pending-note");
-        addContent(pending);
+        status(turn).ifPresent(this::addContent);
 
         addContent(new H2("Empires"), empires(turn));
         addContent(new H2("Deadline"), deadlineForm(turn));
         addContent(new H2("Game settings"), settingsForm(turn));
+        if (turn.lastEvaluation() != null) {
+            addContent(lastEvaluation(turn.lastEvaluation()));
+        }
 
         Div footer = new Div(new RouterLink("Back to the game", GameAdminView.class, GameAdminView.game(gameNumber)),
                 new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
         footer.addClassName("public-page-footer");
         addContent(footer);
+    }
+
+    /** UC-021: being evaluated, failed (AF-1), or all orders in (UC-020 AF-2 step 4). */
+    private Optional<Div> status(TurnOverview turn) {
+        Div box = new Div();
+        box.addClassName("turn-evaluation");
+        if (turn.evaluating()) {
+            box.add(new Paragraph(EVALUATING));
+        } else if (turn.failed()) {
+            box.addClassName("turn-evaluation-failed");
+            box.add(new Paragraph(FAILED.formatted(withStop(turn.evaluationError()))));
+            if (turn.canRetry()) {
+                box.add(evaluateButton("Evaluate turn", turn));
+            }
+        } else if (turn.canEvaluateNow()) {
+            box.add(new Paragraph(ALL_IN), evaluateButton("Evaluate now", turn));
+        } else {
+            return Optional.empty();
+        }
+        return Optional.of(box);
+    }
+
+    private static String withStop(String message) {
+        return message.endsWith(".") ? message : message + ".";
+    }
+
+    private Button evaluateButton(String label, TurnOverview turn) {
+        Button button = new Button(label, e -> confirmEvaluation(label, turn));
+        button.addThemeVariants(ButtonVariant.PRIMARY);
+        return button;
+    }
+
+    /** UC-021 UI: the confirmation lists the empires that count as NMR. */
+    private void confirmEvaluation(String label, TurnOverview turn) {
+        Dialog dialog = new Dialog("Evaluate turn " + turn.turnNumber() + "?");
+        dialog.addClassName("turn-evaluate-dialog");
+        List<EmpireOrders> missing = turn.missing();
+        if (missing.isEmpty()) {
+            dialog.add(new Paragraph("All empires have submitted their orders."));
+        } else {
+            dialog.add(new Paragraph("These empires have not submitted and count as NMR (no moves received):"));
+            UnorderedList list = new UnorderedList();
+            missing.forEach(m -> list.add(new ListItem(m.playerNumber() + " " + m.rulerName()
+                    + (m.username().isEmpty() ? "" : " (" + m.username() + ")"))));
+            dialog.add(list);
+        }
+        dialog.add(new Paragraph("The evaluation cannot be undone. Every player gets the new report by email."));
+        Button start = new Button(label, e -> {
+            dialog.close();
+            evaluate();
+        });
+        start.addThemeVariants(ButtonVariant.PRIMARY);
+        start.addClassName("turn-evaluate-confirm");
+        dialog.getFooter().add(new Button("Cancel", e -> dialog.close()), start);
+        dialog.open();
+    }
+
+    private void evaluate() {
+        Optional<TurnEvaluationService.Result> result = service.evaluate(gameNumber, username());
+        switch (result.orElse(new TurnEvaluationService.Result.NotStarted())) {
+            case TurnEvaluationService.Result.Evaluated done when done.ended() -> {
+                notify("Turn " + done.turnNumber() + " evaluated. The game has ended.", NotificationVariant.SUCCESS);
+                getUI().ifPresent(ui -> ui.navigate(GameAdminView.class, GameAdminView.game(gameNumber)));
+                return;
+            }
+            case TurnEvaluationService.Result.Evaluated done ->
+                    notify("Turn " + done.turnNumber() + " evaluated. The players have been told.", NotificationVariant.SUCCESS);
+            case TurnEvaluationService.Result.Failed failed ->
+                    notify("The evaluation failed: " + failed.message(), NotificationVariant.ERROR);
+            case TurnEvaluationService.Result.NotStarted none -> notify(TURN_CLOSED, NotificationVariant.WARNING);
+        }
+        getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
+    }
+
+    /** UC-021 UI: the result of the latest evaluation. */
+    private Div lastEvaluation(TurnOverview.LastEvaluation last) {
+        Div section = new Div(new H2("Last evaluation: turn " + last.turnNumber()));
+        section.addClassName("turn-last-evaluation");
+        DescriptionList facts = new DescriptionList();
+        facts.addClassName("game-facts");
+        fact(facts, "Evaluated", BrowserTime.format(last.evaluatedAt()));
+        fact(facts, "Combats", String.valueOf(last.combats()));
+        fact(facts, "Conquests", String.valueOf(last.conquests()));
+        fact(facts, "Revolts", String.valueOf(last.revolts()));
+        fact(facts, "Shortages", String.valueOf(last.shortages()));
+        fact(facts, "No moves received", String.valueOf(last.nmr()));
+        section.add(facts);
+        if (!last.news().isEmpty()) {
+            UnorderedList list = new UnorderedList();
+            list.addClassName("turn-last-news");
+            last.news().forEach(text -> list.add(new ListItem(text)));
+            section.add(new Paragraph("Galactic Media"), list);
+        }
+        return section;
     }
 
     private Grid<EmpireOrders> empires(TurnOverview turn) {
@@ -153,10 +254,10 @@ public class TurnManagementView extends PublicPage implements BeforeEnterObserve
         picker.setMin(LocalDateTime.now(zone));
         picker.setStep(Duration.ofMinutes(30));
         picker.setHelperText("Your time zone: " + zone.getId() + ". A later deadline is announced in the Galactic Media.");
-        picker.setReadOnly(!turn.canChange());
+        picker.setReadOnly(!changeable(turn));
         Div form = new Div(picker);
         form.addClassName("setup-form");
-        if (turn.canChange()) {
+        if (changeable(turn)) {
             Button save = new Button("Save deadline", e -> saveDeadline(picker, null));
             save.addThemeVariants(ButtonVariant.PRIMARY);
             Div actions = new Div(save);
@@ -215,11 +316,11 @@ public class TurnManagementView extends PublicPage implements BeforeEnterObserve
         days.addClassName("setup-interval");
         Checkbox early = new Checkbox("Evaluate early when all orders are in", turn.earlyEvaluation());
         early.setHelperText("One hour after the last change, if all players have submitted.");
-        days.setReadOnly(!turn.canChange());
-        early.setReadOnly(!turn.canChange());
+        days.setReadOnly(!changeable(turn));
+        early.setReadOnly(!changeable(turn));
         Div form = new Div(days, early);
         form.addClassName("setup-form");
-        if (turn.canChange()) {
+        if (changeable(turn)) {
             Button save = new Button("Save settings", e -> {
                 days.setInvalid(false);
                 TurnChange result = service.changeSettings(gameNumber, username(), days.getValue(), early.getValue());
@@ -248,6 +349,10 @@ public class TurnManagementView extends PublicPage implements BeforeEnterObserve
 
     private static void notify(String text, NotificationVariant variant) {
         Notification.show(text, 4000, Notification.Position.BOTTOM_START).addThemeVariants(variant);
+    }
+
+    private static boolean changeable(TurnOverview turn) {
+        return turn.canChange() && !turn.evaluating();
     }
 
     private static void fact(DescriptionList list, String term, String value) {

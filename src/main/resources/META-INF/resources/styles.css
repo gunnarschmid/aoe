@@ -757,10 +757,49 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 }
 
 /* Game administration and set-up (UC-011) */
-/* Turn management (UC-020) */
-.turn-pending-note {
-    font-size: var(--aura-font-size-s);
-    color: var(--vaadin-text-color-secondary);
+/* Turn management (UC-020, UC-021) */
+.turn-evaluation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vaadin-gap-s) var(--vaadin-gap-m);
+    padding: var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-l);
+    border: 1px solid var(--aura-accent-border-color);
+    background: var(--aura-accent-surface);
+}
+
+.turn-evaluation p {
+    flex: 1 1 20rem;
+    margin: 0;
+}
+
+.turn-evaluation-failed {
+    border-color: var(--aura-red);
+    background: color-mix(in srgb, var(--aura-red) 8%, var(--aura-surface-color));
+}
+
+.turn-evaluation-failed p {
+    color: var(--aura-red-text);
+}
+
+.turn-last-evaluation {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+}
+
+.turn-last-evaluation > p {
+    margin-top: var(--vaadin-gap-s);
+    font-weight: 600;
+}
+
+.turn-last-news {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-xs);
 }
 
 .turn-orders {

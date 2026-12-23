@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want to set and adjust the turn deadline and track submissions so that the game progresses at a pace that suits the players.
 
-**Status:** Pending (partly implemented 2026-12-23: everything except starting the evaluation, see Tests)
+**Status:** Implemented
 **Date:** 2026-12-22 (additions 2026-12-23: days between turns, early evaluation, automatic start)
 
 ---
@@ -98,15 +98,13 @@ GM opens the game's turn management page.
 Test class: `UC020GmManageTurnDeadline`.
 
 - [x] Main Flow steps 1–4 covered
-- [ ] Main Flow step 5 (automatic start at the deadline, "Evaluate turn"): comes with UC-021
+- [x] Main Flow step 5 covered in `UC021SystemEvaluateTurn` (trigger tests, AF-1 retry with "Evaluate turn")
 - [x] AF-1 covered (reason dialog, Galactic Media item on the last evaluated turn)
 - [x] AF-2 steps 1–2 covered (early start, restart on change, withdrawal drops it, never after the deadline, shown to players and the GM)
-- [ ] AF-2 steps 3–4 (start at the early start, lock, "Evaluate now"): comes with UC-021
+- [x] AF-2 steps 3–4 covered in `UC021SystemEvaluateTurn` (start at the early start; "Evaluate now" only once all orders are in). The order sheets lock at the evaluation start, deadline or early start, whichever comes first.
 - [x] AF-3 covered
 - [x] BR-01 (UC-006/UC-012 locking after the deadline), BR-02 (UC-011), BR-03, BR-04 (admin read-only, others not found), BR-05, BR-06 covered
-- [ ] BR-07 (scheduler, at most one start per turn): comes with UC-021
-
-Until UC-021 nothing starts the evaluation: the turn stays OPEN and the order sheets lock at the deadline. The page says so.
+- [x] BR-07 covered in `UC021SystemEvaluateTurn` (a once-a-minute check; the turn is claimed with one conditional update from OPEN to EVALUATING, so a finished or running evaluation is never started again)
 
 ---
 

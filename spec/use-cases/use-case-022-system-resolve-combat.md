@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want combat to be resolved by the published formulas so that the outcome of my attack or defence is fair and traceable.
 
-**Status:** Pending
+**Status:** Pending (implemented 2026-12-23 as part of UC-021, except the pre-emptive rename in step 9, which needs rename orders from UC-017)
 **Date:** 2026-12-22
 
 ---
@@ -92,10 +92,14 @@ For each planet, after movement there are fleets of empires other than the owner
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–11)
-- [ ] AF-1, AF-2 covered
-- [ ] BR-01 … BR-09 covered
-- [ ] Rulebook example: 1 TR at TM% 150 and AD 2.5 destroys 3 PDU (int 3.75).
+Test class: `UC022SystemResolveCombat` (formulas worked out by hand on `Battle`, and fights inside an evaluation).
+
+- [x] Main Flow steps 1–11 covered, except the pre-emptive rename (step 9)
+- [x] AF-1, AF-2 covered
+- [x] BR-01 … BR-09 covered (BR-07 and BR-08 with the evaluation; the report is shown by UC-012)
+- [x] Rulebook example: 1 TR at TM% 150 and AD 2.5 destroys 3 PDU (int 3.75).
+
+Notes: AD is kept as an exact fraction, so INT() never rounds a whole number down. Without active defender FI the attackers win (AF-2); without active attacker FI the defenders win. If both sides have no active FI, the attackers hold the orbit. The step 6 formulas give the losses per pair; FI beyond the active ones are escorts and are hit last. Where surviving ships flee is in UC-021 under "Decisions".
 
 ---
 

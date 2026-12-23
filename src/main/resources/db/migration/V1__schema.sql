@@ -217,6 +217,9 @@ CREATE TABLE game_turn (
     opened_at    DATETIME(6) NOT NULL,
     evaluated_at DATETIME(6),
     random_seed  BIGINT      NOT NULL,
+    -- UC-021 AF-1: the last evaluation failed; the sheets stay locked until the GM retries
+    evaluation_failed_at DATETIME(6),
+    evaluation_error     VARCHAR(500),
     CONSTRAINT pk_game_turn PRIMARY KEY (id),
     CONSTRAINT fk_game_turn_game FOREIGN KEY (game_id) REFERENCES game (id),
     CONSTRAINT uq_game_turn_number UNIQUE (game_id, turn_number),
@@ -551,7 +554,7 @@ CREATE TABLE news_item (
     CONSTRAINT fk_news_item_recipient FOREIGN KEY (recipient_empire_id) REFERENCES empire (id),
     CONSTRAINT ck_news_item_source CHECK (source IN ('SYSTEM', 'GAME_MASTER', 'PLAYER')),
     CONSTRAINT ck_news_item_category CHECK (category IN ('REVOLT', 'REVOLUTION', 'OWNERSHIP_CHANGE', 'SHORTAGE', 'NMR',
-        'PLAYER_CHANGE', 'ELIMINATION', 'VOTE', 'EDITORIAL', 'SCHEDULE', 'PRESS')),
+        'PLAYER_CHANGE', 'ELIMINATION', 'VOTE', 'EDITORIAL', 'SCHEDULE', 'GAME_END', 'PRESS')),
     CONSTRAINT ck_news_item_review CHECK (review_status IN ('PENDING', 'PUBLISHED', 'REJECTED'))
 );
 CREATE INDEX ix_news_item_turn ON news_item (turn_id, review_status);

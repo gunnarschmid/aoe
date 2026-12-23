@@ -115,6 +115,14 @@ See UC-028 (`spec/use-cases/use-case-028-visitor-register-account.md`).
 - **Password reset** (UC-030): "Forgot password?" on the login page. In development the reset link is written to the log like all emails; it is valid for 1 hour.
 - **Cleanup:** every day at 03:30 UTC the app deletes player accounts whose email was not confirmed within 7 days.
 
+## Turn Evaluation
+
+See UC-020 and UC-021 (`spec/use-cases/use-case-021-system-evaluate-turn.md`).
+
+- Once a minute the app evaluates every turn whose deadline, or early start, has passed. The game master can also start it from the turn management page (`/games/{n}/turn`) once all orders are in, and retry it there after an error.
+- Players get an email when their report is ready; in development it is written to the log.
+- Tests switch the scheduler off (`aoe.evaluation.scheduler-enabled=false`) and start evaluations themselves.
+
 ## Sessions
 
 See UC-001 (`spec/use-cases/use-case-001-player-login.md`), BR-03.

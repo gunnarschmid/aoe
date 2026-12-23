@@ -1,5 +1,7 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.model.orders.ProductionOrder;
+
 import java.io.Serializable;
 import java.util.EnumMap;
 import java.util.Map;
@@ -25,6 +27,12 @@ public final class Production implements Serializable {
 
     public static Production of(Map<ProductionItem, Integer> amounts) {
         return amounts.isEmpty() ? NONE : new Production(amounts);
+    }
+
+    /** The ordered amounts of a stored order, also used by the evaluation (UC-021 step 5). */
+    public static Production of(ProductionOrder o) {
+        return of(o.getPdu(), o.getFuelPlants(), o.getOrePlants(), o.getRarePlants(), o.getFighterYards(),
+                o.getTransporterYards(), o.getFighters(), o.getTransporters());
     }
 
     /** In the order of {@link ProductionItem}: PDU, FP, OP, RP, FY, TY, FI, TR. */

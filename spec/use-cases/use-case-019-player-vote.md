@@ -9,7 +9,7 @@
 **Status:** Pending
 **Date:** 2026-12-22
 
-> Built so far with UC-006: the Votes section of the order sheet (Main Flow steps 1–4 and AF-3 for GAME_LENGTH and RULE_QUESTION votes; ballots are VoteBallot rows, the sheet's game_length_vote column is not used). Open: closing the votes at evaluation (steps 5–6), AF-1, AF-2 and BR-02 … BR-06.
+> Built so far with UC-006: the Votes section of the order sheet (Main Flow steps 1–4 and AF-3 for GAME_LENGTH and RULE_QUESTION votes; ballots are VoteBallot rows, the sheet's game_length_vote column is not used). Built with UC-021: closing GAME_LENGTH and RULE_QUESTION votes at evaluation (steps 5–6, BR-01, BR-05 without the GM's tie-break: a tie keeps the official rule). Open: EXTENSION and ABORT votes (AF-1, AF-2, BR-02 … BR-04, BR-06) and the GM's tie-break.
 
 ---
 
@@ -94,7 +94,7 @@ Player opens the "Votes" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–6) — steps 1–4 in `UC019PlayerVote`
+- [ ] Main Flow covered (steps 1–6) — steps 1–4 in `UC019PlayerVote`, steps 5–6 for GAME_LENGTH and RULE_QUESTION in `UC021SystemEvaluateTurn`
 - [ ] AF-1, AF-2, AF-3 covered
 - [ ] BR-01 … BR-06 covered
 

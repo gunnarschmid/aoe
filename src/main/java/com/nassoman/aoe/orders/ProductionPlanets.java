@@ -52,8 +52,7 @@ class ProductionPlanets {
     }
 
     static Production production(ProductionOrder o) {
-        return Production.of(o.getPdu(), o.getFuelPlants(), o.getOrePlants(), o.getRarePlants(), o.getFighterYards(),
-                o.getTransporterYards(), o.getFighters(), o.getTransporters());
+        return Production.of(o);
     }
 
     static void apply(ProductionOrder o, Production p) {

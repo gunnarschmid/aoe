@@ -13,6 +13,6 @@ import java.util.List;
  */
 public record GameOverview(int gameNumber, String name, GameStatus status, int currentTurn, String gameMaster,
                            String neutralStrategy, Instant deadline, int turnIntervalDays, boolean earlyEvaluation,
-                           List<EmpireSummary> empires)
+                           String result, List<EmpireSummary> empires)
         implements Serializable {
 }

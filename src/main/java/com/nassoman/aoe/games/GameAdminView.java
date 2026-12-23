@@ -83,7 +83,11 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         fact(facts, "Game master", game.gameMaster());
         if (game.status() != GameStatus.SETUP) {
             fact(facts, "Current turn", String.valueOf(game.currentTurn()));
-            fact(facts, "Next deadline", BrowserTime.format(game.deadline()));
+            if (game.result() != null) {
+                fact(facts, "Result", game.result());
+            } else {
+                fact(facts, "Next deadline", BrowserTime.format(game.deadline()));
+            }
             fact(facts, "Days between turns", String.valueOf(game.turnIntervalDays()));
             fact(facts, "Early evaluation", game.earlyEvaluation() ? "On" : "Off");
             fact(facts, "Neutral planets", game.neutralStrategy());

@@ -1,5 +1,6 @@
 package com.nassoman.aoe.turns;
 
+import com.nassoman.aoe.evaluation.TurnEvaluationService;
 import com.nassoman.aoe.games.GameRole;
 import com.nassoman.aoe.games.GameSettings;
 import com.nassoman.aoe.games.GameSetupService;
@@ -22,6 +23,7 @@ import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
 import com.nassoman.aoe.repository.game.GameTurnRepository;
 import com.nassoman.aoe.repository.orders.OrderSheetRepository;
+import com.nassoman.aoe.repository.report.CombatReportRepository;
 import com.nassoman.aoe.turns.TurnOverview.EmpireOrders;
 import com.nassoman.aoe.ui.BrowserTime;
 import org.slf4j.Logger;
@@ -62,11 +64,14 @@ public class TurnManagementService {
     private final OrderSheetRepository sheets;
     private final NewsItemRepository news;
     private final TurnSchedule schedule;
+    private final CombatReportRepository combats;
+    private final TurnEvaluationService evaluation;
     private final Clock clock;
 
     TurnManagementService(GameSetupService games, GameRepository gameRepository, GameTurnRepository turns,
                           EmpireRepository empires, EmpireTurnStateRepository empireStates, OrderSheetRepository sheets,
-                          NewsItemRepository news, TurnSchedule schedule, Optional<Clock> clock) {
+                          NewsItemRepository news, TurnSchedule schedule, CombatReportRepository combats,
+                          TurnEvaluationService evaluation, Optional<Clock> clock) {
         this.games = games;
         this.gameRepository = gameRepository;
         this.turns = turns;
@@ -75,6 +80,8 @@ public class TurnManagementService {
         this.sheets = sheets;
         this.news = news;
         this.schedule = schedule;
+        this.combats = combats;
+        this.evaluation = evaluation;
         this.clock = clock.orElseGet(Clock::systemUTC);
     }
 
@@ -103,10 +110,47 @@ public class TurnManagementService {
                                 ? EmpireOrders.Status.SUBMITTED : EmpireOrders.Status.DRAFT).orElse(EmpireOrders.Status.NONE),
                         sheet.filter(s -> s.getStatus() == OrderSheetStatus.SUBMITTED).map(OrderSheet::getSubmittedAt).orElse(null));
             }).toList();
-            return new TurnOverview(game.getGameNumber(), game.getName(), turn.getTurnNumber(), turn.getDeadline(),
-                    schedule.earlyStart(game, turn).orElse(null), game.getTurnIntervalDays(), game.isEarlyEvaluation(),
-                    rows, role.get().canChange());
+            return new TurnOverview(game.getGameNumber(), game.getName(), turn.getTurnNumber(), turn.getStatus(),
+                    turn.getDeadline(), schedule.earlyStart(game, turn).orElse(null), game.getTurnIntervalDays(),
+                    game.isEarlyEvaluation(), rows, role.get().canChange(), turn.getEvaluationError(),
+                    schedule.allOrdersIn(game, turn), report.filter(t -> t.getTurnNumber() > 0).map(this::lastEvaluation).orElse(null));
         });
+    }
+
+    private TurnOverview.LastEvaluation lastEvaluation(GameTurn turn) {
+        List<NewsItem> items = news.findByTurnAndReviewStatusOrderById(turn, ReviewStatus.PUBLISHED).stream()
+                .filter(n -> n.getSource() == NewsSource.SYSTEM).toList();
+        return new TurnOverview.LastEvaluation(turn.getTurnNumber(), turn.getEvaluatedAt(),
+                (int) combats.findByTurnOrderByPlanetNumber(turn).stream().filter(c -> c.getAttackStrength() != null).count(),
+                count(items, NewsCategory.OWNERSHIP_CHANGE), count(items, NewsCategory.REVOLT) + count(items, NewsCategory.REVOLUTION),
+                count(items, NewsCategory.SHORTAGE), count(items, NewsCategory.NMR), items.stream().map(NewsItem::getBody).toList());
+    }
+
+    private static int count(List<NewsItem> items, NewsCategory category) {
+        return (int) items.stream().filter(n -> n.getCategory() == category).count();
+    }
+
+    /**
+     * UC-020 AF-2 step 4 ("Evaluate now", once all orders are in) and UC-021 AF-1 ("Evaluate
+     * turn", after a failed evaluation). Not transactional: the evaluation runs in its own.
+     *
+     * @return empty if the user may not start it, or the turn cannot be started now
+     */
+    public Optional<TurnEvaluationService.Result> evaluate(int gameNumber, String username) {
+        if (!mayChange(gameNumber, username)) {
+            return Optional.empty(); // BR-04
+        }
+        Optional<OpenTurn> open = openTurn(gameNumber).filter(o -> o.turn().getStatus() == TurnStatus.OPEN);
+        if (open.isEmpty()) {
+            return Optional.empty();
+        }
+        GameTurn turn = open.get().turn();
+        boolean retry = turn.getEvaluationFailedAt() != null;
+        if (!retry && !schedule.allOrdersIn(open.get().game(), turn)) {
+            return Optional.empty();
+        }
+        log.info("Game {} turn {} started by its game master", gameNumber, turn.getTurnNumber());
+        return Optional.of(evaluation.evaluate(turn.getId(), retry));
     }
 
     /**
@@ -120,7 +164,7 @@ public class TurnManagementService {
         if (!mayChange(gameNumber, username)) {
             return new TurnChange.NotFound(); // BR-04
         }
-        Optional<OpenTurn> open = openTurn(gameNumber);
+        Optional<OpenTurn> open = changeableTurn(gameNumber);
         if (open.isEmpty()) {
             return new TurnChange.TurnClosed();
         }
@@ -159,7 +203,7 @@ public class TurnManagementService {
         if (!mayChange(gameNumber, username)) {
             return new TurnChange.NotFound(); // BR-04
         }
-        Optional<OpenTurn> open = openTurn(gameNumber);
+        Optional<OpenTurn> open = changeableTurn(gameNumber);
         if (open.isEmpty()) {
             return new TurnChange.TurnClosed();
         }
@@ -187,10 +231,16 @@ public class TurnManagementService {
     private record OpenTurn(Game game, GameTurn turn) {
     }
 
+    /** The current turn while it is open or being evaluated. */
     private Optional<OpenTurn> openTurn(int gameNumber) {
         return gameRepository.findByGameNumber(gameNumber).filter(g -> g.getStatus() == GameStatus.ACTIVE)
                 .flatMap(game -> turns.findTopByGameOrderByTurnNumberDesc(game)
-                        .filter(t -> t.getStatus() == TurnStatus.OPEN).map(t -> new OpenTurn(game, t)));
+                        .filter(t -> t.getStatus() != TurnStatus.EVALUATED).map(t -> new OpenTurn(game, t)));
+    }
+
+    /** Changes need an open turn that is not being evaluated. */
+    private Optional<OpenTurn> changeableTurn(int gameNumber) {
+        return openTurn(gameNumber).filter(o -> o.turn().getStatus() == TurnStatus.OPEN);
     }
 
     private String ruler(Empire empire, Optional<GameTurn> report) {

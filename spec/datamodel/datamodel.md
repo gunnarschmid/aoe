@@ -158,7 +158,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
 | **Game** | id, game_number (unique, sequential), name, status (SETUP \| ACTIVE \| ENDED; created in SETUP by the admin), game_master_user_id (never NULL; assigned and replaced by the admin; never the admin and never a user with an Empire in this game), current_turn_number, planned_turn_count (secret), created_at, started_at, ended_at, end_reason (TURN_LIMIT \| PLANET_VICTORY \| MAJORITY_ABORT \| GM_ABORT), winner_empire_id, neutral_strategy (strategy key or RANDOM; default CLASSIC), turn_interval_days (1–28; days from the end of an evaluation to the next deadline, UC-011 BR-13), early_evaluation (boolean; evaluate one hour after the last change once all orders are in, UC-020 AF-2), random_seed | Has 8 Empires; has many Turns; belongs to User (its game master) |
-| **Turn** (table `game_turn`) | id, game_id, turn_number (0 = start setup), deadline (ZAT), status (OPEN \| EVALUATING \| EVALUATED), opened_at, evaluated_at, random_seed | Belongs to Game; has many OrderSheets and snapshots |
+| **Turn** (table `game_turn`) | id, game_id, turn_number (0 = start setup), deadline (ZAT), status (OPEN \| EVALUATING \| EVALUATED), opened_at, evaluated_at, random_seed, evaluation_failed_at and evaluation_error (nullable; the last evaluation failed and was rolled back, the order sheets stay locked until the GM retries, UC-021 AF-1) | Belongs to Game; has many OrderSheets and snapshots |
 | **RuleVariant** | id, game_id, key, value, decided_in_turn | Belongs to Game (results of votes on deviations from the official rules, §3.2, §6.3) |
 
 ### Empires and Diplomacy
@@ -195,7 +195,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **NewsItem** (Galactic Media) | id, game_id, turn_id, source (SYSTEM \| GAME_MASTER \| PLAYER), category (REVOLT \| REVOLUTION \| OWNERSHIP_CHANGE \| SHORTAGE \| NMR \| PLAYER_CHANGE \| ELIMINATION \| VOTE \| EDITORIAL \| SCHEDULE \| PRESS), author_empire_id (hidden from players), signature, body (player press ≤ 8 lines), recipient_empire_id (NULL = all), review_status (PENDING \| PUBLISHED \| REJECTED), rejection_reason | Belongs to Game and Turn |
+| **NewsItem** (Galactic Media) | id, game_id, turn_id, source (SYSTEM \| GAME_MASTER \| PLAYER), category (REVOLT \| REVOLUTION \| OWNERSHIP_CHANGE \| SHORTAGE \| NMR \| PLAYER_CHANGE \| ELIMINATION \| VOTE \| EDITORIAL \| SCHEDULE \| GAME_END \| PRESS), author_empire_id (hidden from players), signature, body (player press ≤ 8 lines), recipient_empire_id (NULL = all), review_status (PENDING \| PUBLISHED \| REJECTED), rejection_reason | Belongs to Game and Turn |
 | **SecretMessage** | id, game_id, turn_id, sender_empire_id, recipient_empire_id, text, is_express, show_sender, delivered_at | Belongs to Game, Turn and two Empires |
 | **Vote** | id, game_id, opened_in_turn, type (GAME_LENGTH \| EXTENSION \| ABORT \| RULE_QUESTION), question, min_value, max_value, status (OPEN \| CLOSED), result | Belongs to Game; has many VoteBallots |
 

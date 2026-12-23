@@ -16,4 +16,7 @@ public interface GnpEntryRepository extends JpaRepository<GnpEntry, Long> {
     List<GnpEntry> findByTurnOrderByGnpPosition(GameTurn turn);
 
     Optional<GnpEntry> findByTurnAndEmpire(GameTurn turn, Empire empire);
+
+    /** UC-023 AF-4: the last standing of an empire, also for one eliminated earlier. */
+    Optional<GnpEntry> findTopByEmpireOrderByTurnTurnNumberDesc(Empire empire);
 }

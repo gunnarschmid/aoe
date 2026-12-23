@@ -263,8 +263,7 @@ public class OrderSheetService {
 
     /** BR-01: the turn is OPEN and its deadline has not passed (server time). */
     private boolean editable(GameTurn turn) {
-        return turn.getStatus() == TurnStatus.OPEN
-                && (turn.getDeadline() == null || Instant.now(clock).isBefore(turn.getDeadline()));
+        return schedule.ordersOpen(turn.getGame(), turn);
     }
 
     /** BR-04: one sheet per empire and turn, created with the first change. */
