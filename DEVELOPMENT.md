@@ -67,6 +67,32 @@ See UC-029 (`spec/use-cases/use-case-029-system-create-initial-admin.md`).
 
   Incomplete or invalid values stop the startup with an error that names the variable. The development admin is never created in production or on MariaDB.
 
+## Test Data
+
+To try the app by hand, start it with the `dev` profile on an empty database:
+
+```bash
+rm -rf data
+./mvnw -Dspring-boot.run.profiles=dev
+```
+
+On a database without games, `DevDataSeeder` creates 28 users and 4 games through the normal services. On a database that already has data it does nothing, and it never runs on MariaDB. Every user has the password `test-pass`. The admin is `admin` / `admin` as above.
+
+| User | State |
+|------|-------|
+| `Hydra` | Game master of games 1, 3 and 4; player in game 2 |
+| `Medusa` | Game master of game 2 |
+| `Alpha` | Player 1 in game 1 and player 2 in game 2, both with orders due; on the stand-by list |
+| `Bravo` | Player 2 in game 1 with a draft; player in the ended game 3 |
+| `Charlie` | Player 3 in game 1 with submitted orders; player in game 3 |
+| `Hotel` | Resigned from game 1 |
+| `Delta` … `Golf`, `India` … `November` | Players in games 1–3 |
+| `Oscar` … `Whiskey` | Nine users on the new-game list, the candidates for game 4 |
+| `Xray`, `Yankee` | On the stand-by list |
+| `Zulu` | No games and no waiting-list entries |
+
+Games: 1 "Dawn of Ashes" (running, with a rule question), 2 "Iron Tide" (running), 3 "First Light" (ended), 4 "Silent Stars" (in setup).
+
 ## Registration and Email
 
 See UC-028 (`spec/use-cases/use-case-028-visitor-register-account.md`).
