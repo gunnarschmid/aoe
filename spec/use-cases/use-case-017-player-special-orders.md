@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want to set my home planet, rename things and spend political points so that I can control retreats, disguise conquests and gain intelligence or improvements.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -94,9 +94,19 @@ Player opens the "Special orders" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–7)
-- [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-08 covered
+Test class: `UC017PlayerSpecialOrders` (the order sheet, and the orders in the evaluation, UC-021 steps 2 and 8).
+
+- [x] Main Flow covered (steps 1–7)
+- [x] AF-1, AF-2, AF-3 covered (AF-2 step 3, the GM rejecting names, belongs to UC-025)
+- [x] BR-01, BR-03 … BR-08 covered; BR-02 (retreats to the home planet) is the UC-022 retreat, which now uses the home planet set here
+
+Decisions where the rules are silent (2026-12-23):
+
+- A new home planet must be owned at the end of the last turn and still be owned at the start of the evaluation; otherwise the order is ignored.
+- An empire that loses its home planet gets the owned planet nearest to the old one (ties: the lowest number), after combat.
+- Names are trimmed; an empty name or the current one removes the order. Any planet can be renamed; one that is not owned is renamed only if this empire conquers it in this evaluation.
+- PP are checked against the PP at the end of the last turn. Spending more blocks saving (the form) and submitting (an error in the summary). In the evaluation the orders run in the order given, after the PV changes; an order that no longer fits is skipped, so spending never makes PP negative (BR-07). PR research on a planet lost before step 8 is skipped and costs nothing.
+- Spying works on any planet, also an own one, and shows the planet as it was at the end of the previous turn, in the Intelligence tab of the report.
 
 ---
 
@@ -106,4 +116,4 @@ Player opens the "Special orders" section of the order sheet.
 
 | Page | Access |
 |------|--------|
-| Order sheet – Special orders | Authenticated player (own empire, open turn) |
+| Order sheet – Special orders (`/games/{gameNumber}/orders`, tab "Special orders") | Authenticated player (own empire, open turn) |

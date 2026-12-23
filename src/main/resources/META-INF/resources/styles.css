@@ -646,6 +646,113 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     }
 }
 
+/* UC-017: Special orders section */
+.special-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-m);
+}
+
+.special-section p {
+    margin: 0;
+}
+
+.special-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+}
+
+.special-block > vaadin-combo-box {
+    max-width: 20rem;
+}
+
+.special-names {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 20rem));
+    gap: var(--vaadin-gap-s);
+}
+
+.special-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.special-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: var(--vaadin-gap-m);
+    padding: var(--vaadin-padding-xs) 0;
+    border-bottom: 1px solid var(--vaadin-border-color-secondary);
+}
+
+.special-item-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.special-hint.special-preemptive {
+    color: var(--aura-orange-text);
+}
+
+.special-form {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) auto;
+    align-items: start;
+    gap: var(--vaadin-gap-s);
+    padding: var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+}
+
+.special-points-form {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr) auto;
+}
+
+.special-form > vaadin-combo-box,
+.special-form > vaadin-select,
+.special-form > vaadin-text-field,
+.special-form > vaadin-integer-field {
+    width: 100%;
+    min-width: 0;
+}
+
+.special-form > vaadin-button {
+    margin-top: calc(var(--aura-font-size-s) * 1.5 + var(--vaadin-gap-xs));
+}
+
+.special-hint {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.special-form > .special-hint {
+    grid-column: 1 / -1;
+}
+
+.special-form > .special-hint:empty {
+    display: none;
+}
+
+.special-counter {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 40rem) {
+    .special-names,
+    .special-form,
+    .special-points-form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .special-form > vaadin-button {
+        margin-top: 0;
+    }
+}
+
 /* UC-016: Diplomacy section */
 .diplomacy-section {
     display: flex;

@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.evaluation.Economy;
 import com.nassoman.aoe.model.galaxy.CargoType;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireStatus;
@@ -14,7 +15,12 @@ import com.nassoman.aoe.model.orders.CargoOrder;
 import com.nassoman.aoe.model.orders.FlightOrder;
 import com.nassoman.aoe.turns.TurnSchedule;
 import com.nassoman.aoe.model.orders.ProductionOrder;
+import com.nassoman.aoe.model.orders.HomePlanetOrder;
+import com.nassoman.aoe.model.orders.PoliticalPointsAction;
+import com.nassoman.aoe.model.orders.PoliticalPointsOrder;
 import com.nassoman.aoe.model.orders.RelationOrder;
+import com.nassoman.aoe.model.orders.RenameOrder;
+import com.nassoman.aoe.model.orders.RenameTarget;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.vote.Vote;
 import com.nassoman.aoe.model.vote.VoteBallot;
@@ -35,6 +41,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -53,6 +60,8 @@ public class OrderSheetService {
     static final String NOT_IN_ORBIT = "You have no ships in orbit at planet %d.";
     static final String SAME_PLANET = "Pick a destination other than the origin.";
     static final String TOO_MANY = "Only %d FI and %d TR are left in orbit at %s.";
+    static final String NAME_TOO_LONG = "Names have at most " + SpecialOrders.MAX_NAME + " characters.";
+    static final String NOT_ENOUGH_PP = "Not enough PP: %d of %d left.";
     static final String ONE_STEP = "PV can only change by 1 per turn.";
     static final String NO_CARGO_SHIPS = "Load at least one cargo ship.";
     static final String NOT_AN_ORIGIN = "You cannot load cargo at planet %d: you need own FI and TR in orbit there.";
@@ -65,6 +74,7 @@ public class OrderSheetService {
     private final CargoPlanner cargo;
     private final CargoTypeRepository cargoTypes;
     private final DiplomacyPlanner diplomacy;
+    private final SpecialPlanner special;
     private final TurnSchedule schedule;
     private final List<OrderCheck> checks;
     private final Clock clock;
@@ -72,8 +82,9 @@ public class OrderSheetService {
     public OrderSheetService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                              EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, VoteRepository votes,
                              AppUserRepository users, ProductionPlanets production, FlightPlanner flights, CargoPlanner cargo,
-                             CargoTypeRepository cargoTypes, DiplomacyPlanner diplomacy, TurnSchedule schedule,
-                             List<OrderCheck> checks, Optional<Clock> clock) {
+                             CargoTypeRepository cargoTypes, DiplomacyPlanner diplomacy, SpecialPlanner special,
+                             TurnSchedule schedule, List<OrderCheck> checks, Optional<Clock> clock) {
+        this.special = special;
         this.diplomacy = diplomacy;
         this.cargo = cargo;
         this.cargoTypes = cargoTypes;
@@ -323,6 +334,119 @@ public class OrderSheetService {
         });
     }
 
+    /** UC-017 Main Flow step 2, BR-01: any owned planet; the current one removes the order. */
+    @Transactional
+    public OrderResult saveHomePlanet(int gameNumber, String username, int planet) {
+        return change(gameNumber, username, seat -> {
+            SpecialOrders now = special.of(seat.empire(), seat.turn(), sheets.findByEmpireAndTurn(seat.empire(), seat.turn()));
+            if (now.ownPlanets().stream().noneMatch(p -> p.number() == planet)) {
+                return new OrderResult.Rejected("You do not own planet " + planet + ".");
+            }
+            OrderSheet sheet = sheetFor(seat);
+            if (planet == now.homePlanet()) {
+                sheet.setHomePlanetOrder(null);
+            } else if (sheet.getHomePlanetOrder() != null) {
+                sheet.getHomePlanetOrder().setPlanetNumber(planet);
+            } else {
+                HomePlanetOrder order = new HomePlanetOrder();
+                order.setPlanetNumber(planet);
+                sheet.setHomePlanetOrder(order);
+            }
+            return changed(sheet);
+        });
+    }
+
+    /**
+     * UC-017 Main Flow step 3: a new name for the ruler, the empire or a planet (planet is
+     * null unless the target is PLANET). An empty name or the current one removes the order;
+     * more than 15 characters is rejected (AF-2). Planets not owned get a pre-emptive rename
+     * (AF-3).
+     */
+    @Transactional
+    public OrderResult saveName(int gameNumber, String username, RenameTarget target, Integer planet, String name) {
+        return change(gameNumber, username, seat -> {
+            String value = name == null ? "" : name.strip();
+            if (value.length() > SpecialOrders.MAX_NAME) {
+                return new OrderResult.Rejected(NAME_TOO_LONG);
+            }
+            SpecialOrders now = special.of(seat.empire(), seat.turn(), sheets.findByEmpireAndTurn(seat.empire(), seat.turn()));
+            String current;
+            if (target == RenameTarget.PLANET) {
+                Optional<PlanetChoice> choice = planet == null ? Optional.empty() : now.planet(planet);
+                if (choice.isEmpty()) {
+                    return new OrderResult.Rejected("There is no planet " + planet + ".");
+                }
+                current = choice.get().name();
+            } else {
+                current = target == RenameTarget.RULER ? now.ruler() : now.empire();
+            }
+            Integer planetNumber = target == RenameTarget.PLANET ? planet : null;
+            OrderSheet sheet = sheetFor(seat);
+            Optional<RenameOrder> order = sheet.getRenameOrders().stream()
+                    .filter(r -> r.getTarget() == target && Objects.equals(r.getPlanetNumber(), planetNumber)).findFirst();
+            if (value.isEmpty() || value.equals(current)) {
+                order.ifPresent(sheet::removeRenameOrder);
+            } else if (order.isPresent()) {
+                order.get().setNewName(value);
+            } else {
+                RenameOrder created = new RenameOrder();
+                created.setTarget(target);
+                created.setPlanetNumber(planetNumber);
+                created.setNewName(value);
+                sheet.addRenameOrder(created);
+            }
+            return changed(sheet);
+        });
+    }
+
+    /**
+     * UC-017 Main Flow steps 4–7: one more PP spending. Spying costs 7 PP on any planet, PR
+     * research needs an own planet; the total may not exceed the PP available (AF-1, BR-07).
+     */
+    @Transactional
+    public OrderResult addPoints(int gameNumber, String username, PoliticalPointsAction action, Integer planet,
+                                 int points) {
+        return change(gameNumber, username, seat -> {
+            SpecialOrders now = special.of(seat.empire(), seat.turn(), sheets.findByEmpireAndTurn(seat.empire(), seat.turn()));
+            int cost = action == PoliticalPointsAction.SPY ? Economy.SPY_COST : points;
+            if (cost < 1) {
+                return new OrderResult.Rejected("Spend at least 1 PP.");
+            }
+            boolean needsPlanet = action == PoliticalPointsAction.SPY || action == PoliticalPointsAction.RESEARCH_PR;
+            if (needsPlanet && (planet == null || now.planet(planet).isEmpty())) {
+                return new OrderResult.Rejected("Pick a planet.");
+            }
+            if (action == PoliticalPointsAction.RESEARCH_PR && !now.planet(planet).orElseThrow().own()) {
+                return new OrderResult.Rejected("PR research needs a planet you own.");
+            }
+            if (cost > now.left()) {
+                return new OrderResult.Rejected(NOT_ENOUGH_PP.formatted(Math.max(0, now.left()), now.politicalPoints()));
+            }
+            OrderSheet sheet = sheetFor(seat);
+            PoliticalPointsOrder order = new PoliticalPointsOrder();
+            order.setAction(action);
+            order.setPlanetNumber(needsPlanet ? planet : null);
+            order.setPoints(cost);
+            sheet.addPoliticalPointsOrder(order);
+            return changed(sheet);
+        });
+    }
+
+    /** UC-017: takes back one PP spending. */
+    @Transactional
+    public OrderResult removePoints(int gameNumber, String username, long id) {
+        return change(gameNumber, username, seat -> {
+            Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+            Optional<PoliticalPointsOrder> order = sheet.stream().flatMap(s -> s.getPoliticalPointsOrders().stream())
+                    .filter(o -> o.getId() == id).findFirst();
+            if (order.isEmpty()) {
+                return new OrderResult.Rejected("This order no longer exists.");
+            }
+            sheet.get().removePoliticalPointsOrder(order.get());
+            return changed(sheet.get());
+        });
+    }
+
     /** UC-015: takes back one cargo order. */
     @Transactional
     public OrderResult removeCargo(int gameNumber, String username, long cargoId) {
@@ -417,6 +541,7 @@ public class OrderSheetService {
                 schedule.earlyStart(game, seat.turn()).orElse(null), sheet.map(OrderSheet::getStatus).orElse(null),
                 sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
                 production.of(seat.empire(), seat.turn(), sheet, loading), flights.of(seat.empire(), seat.turn(), sheet, loading),
-                loading, diplomacy.of(seat.empire(), seat.turn(), sheet), ballots, issues(seat));
+                loading, diplomacy.of(seat.empire(), seat.turn(), sheet), special.of(seat.empire(), seat.turn(), sheet),
+                ballots, issues(seat));
     }
 }

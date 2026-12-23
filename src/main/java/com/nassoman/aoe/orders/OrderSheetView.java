@@ -1,5 +1,7 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.model.orders.PoliticalPointsAction;
+import com.nassoman.aoe.model.orders.RenameTarget;
 import com.nassoman.aoe.home.StartView;
 import com.nassoman.aoe.model.vote.VoteType;
 import com.nassoman.aoe.report.TurnReportView;
@@ -67,6 +69,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private FlightSection flights;
     private CargoSection cargo;
     private DiplomacySection diplomacy;
+    private SpecialSection special;
     private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
     private int gameNumber;
     private String title = "Orders | Ashes of Empire";
@@ -133,6 +136,28 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         diplomacy = new DiplomacySection(state.diplomacy(), state.editable(),
                 (player, value) -> act(() -> service.saveRelation(gameNumber, username(), player, value)));
         sectionTabs.put(OrderSection.DIPLOMACY, tabs.add("Diplomacy", diplomacy));
+        special = new SpecialSection(state.special(), state.editable(), new SpecialSection.Actions() {
+            @Override
+            public void home(int planet) {
+                act(() -> service.saveHomePlanet(gameNumber, username(), planet));
+            }
+
+            @Override
+            public void name(RenameTarget target, Integer planet, String name) {
+                act(() -> service.saveName(gameNumber, username(), target, planet, name));
+            }
+
+            @Override
+            public void spend(PoliticalPointsAction action, Integer planet, int points) {
+                act(() -> service.addPoints(gameNumber, username(), action, planet, points));
+            }
+
+            @Override
+            public void removeSpending(long id) {
+                act(() -> service.removePoints(gameNumber, username(), id));
+            }
+        });
+        sectionTabs.put(OrderSection.SPECIAL, tabs.add("Special orders", special));
         sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", votes(state)));
         addContent(tabs);
 
@@ -183,6 +208,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         flights.update(state.flights());
         cargo.update(state.cargo());
         diplomacy.update(state.diplomacy());
+        special.update(state.special());
         summary.removeAll();
         for (OrderSection section : OrderSection.values()) {
             summary.add(summarySection(section, state));
@@ -243,6 +269,22 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             }
             changed.forEach(d -> block.add(row(d.label(), "PV " + d.declared() + " → " + d.ordered() + " "
                     + DiplomacyRow.name(d.ordered()), "order-ballot-value")));
+        } else if (section == OrderSection.SPECIAL) {
+            SpecialOrders s = state.special();
+            if (!s.hasOrders()) {
+                block.add(muted("No orders."));
+            }
+            if (s.orderedHome() != null) {
+                block.add(row("Home planet", s.planet(s.orderedHome()).map(PlanetChoice::label).orElse(""), "order-ballot-value"));
+            }
+            if (s.orderedRuler() != null) {
+                block.add(row("Ruler", s.ruler() + " → " + s.orderedRuler(), "order-ballot-value"));
+            }
+            if (s.orderedEmpire() != null) {
+                block.add(row("Empire", s.empire() + " → " + s.orderedEmpire(), "order-ballot-value"));
+            }
+            s.renames().forEach(r -> block.add(row("Planet", r.label(), "order-ballot-value")));
+            s.spending().forEach(p -> block.add(row(p.describe(), p.points() + " PP", "order-ballot-value")));
         } else if (section == OrderSection.CARGO) {
             if (state.cargo().orders().isEmpty()) {
                 block.add(muted(CargoSection.NO_CARGO));

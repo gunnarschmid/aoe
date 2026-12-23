@@ -15,7 +15,7 @@ import java.util.List;
  */
 public record OrderSheetState(int gameNumber, String gameName, String rulerName, int playerNumber, int turnNumber,
                               Instant deadline, Instant earlyStart, OrderSheetStatus status, Instant submittedAt, boolean editable,
-                              List<ProductionPlanet> production, Flights flights, CargoPlan cargo, List<DiplomacyRow> diplomacy, List<BallotItem> ballots, List<OrderIssue> issues)
+                              List<ProductionPlanet> production, Flights flights, CargoPlan cargo, List<DiplomacyRow> diplomacy, SpecialOrders special, List<BallotItem> ballots, List<OrderIssue> issues)
         implements Serializable {
 
     public boolean submitted() {

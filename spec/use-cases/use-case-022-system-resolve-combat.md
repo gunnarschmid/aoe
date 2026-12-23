@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want combat to be resolved by the published formulas so that the outcome of my attack or defence is fair and traceable.
 
-**Status:** Pending (implemented 2026-12-23 as part of UC-021, except the pre-emptive rename in step 9, which needs rename orders from UC-017)
+**Status:** Implemented (2026-12-23, as part of UC-021; the pre-emptive rename with UC-017)
 **Date:** 2026-12-22
 
 ---
@@ -94,7 +94,7 @@ For each planet, after movement there are fleets of empires other than the owner
 
 Test class: `UC022SystemResolveCombat` (formulas worked out by hand on `Battle`, and fights inside an evaluation).
 
-- [x] Main Flow steps 1–11 covered, except the pre-emptive rename (step 9)
+- [x] Main Flow steps 1–11 covered; the pre-emptive rename (step 9) in `UC017PlayerSpecialOrders`
 - [x] AF-1, AF-2 covered
 - [x] BR-01 … BR-09 covered (BR-07 and BR-08 with the evaluation; the report is shown by UC-012)
 - [x] Rulebook example: 1 TR at TM% 150 and AD 2.5 destroys 3 PDU (int 3.75).

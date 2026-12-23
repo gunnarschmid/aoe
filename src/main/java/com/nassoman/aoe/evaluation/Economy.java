@@ -17,6 +17,8 @@ public final class Economy {
     /** FM% and TM% stay within 50–150 (UC-022 BR-05). */
     public static final int MIN_SHIP_MORALE = 50;
     public static final int MAX_SHIP_MORALE = 150;
+    /** UC-017 BR-04: the cost of one spy report. */
+    public static final int SPY_COST = 7;
 
     /** Storage per plant (§4.45). */
     public static final int STORAGE_PER_PLANT = 10;

@@ -25,7 +25,12 @@ import com.nassoman.aoe.model.orders.FlightOrder;
 import com.nassoman.aoe.model.orders.OrderSheet;
 import com.nassoman.aoe.model.orders.OrderSheetStatus;
 import com.nassoman.aoe.model.orders.ProductionOrder;
+import com.nassoman.aoe.model.orders.PoliticalPointsAction;
+import com.nassoman.aoe.model.orders.PoliticalPointsOrder;
 import com.nassoman.aoe.model.orders.RelationOrder;
+import com.nassoman.aoe.model.orders.RenameOrder;
+import com.nassoman.aoe.model.orders.RenameTarget;
+import com.nassoman.aoe.model.report.SpyReport;
 import com.nassoman.aoe.model.report.CombatParticipant;
 import com.nassoman.aoe.model.report.CombatReport;
 import com.nassoman.aoe.model.report.CombatStance;
@@ -56,6 +61,7 @@ import com.nassoman.aoe.repository.orders.OrderSheetRepository;
 import com.nassoman.aoe.repository.report.CombatReportRepository;
 import com.nassoman.aoe.repository.report.GnpEntryRepository;
 import com.nassoman.aoe.repository.report.HallOfFameEntryRepository;
+import com.nassoman.aoe.repository.report.SpyReportRepository;
 import com.nassoman.aoe.repository.vote.VoteRepository;
 import org.springframework.stereotype.Component;
 
@@ -82,8 +88,7 @@ import java.util.stream.Collectors;
  * inside the caller's transaction, so an error leaves nothing behind (BR-02).
  * <p>
  * Not yet part of the evaluation, because their orders or rules come with their own use
- * cases: home planet changes and renames (UC-017), PP
- * spending (UC-017), neutral strategies' production and flights (UC-027). Their state is
+ * cases: neutral strategies' production and flights (UC-027). Their state is
  * carried over unchanged.
  */
 @Component
@@ -107,6 +112,7 @@ public class TurnEngine {
     private final GnpTable gnpTable;
     private final GnpEntryRepository gnpEntries;
     private final HallOfFameEntryRepository hallOfFame;
+    private final SpyReportRepository spies;
     private final PlanetDistanceRepository distances;
     private final NeutralStrategies strategies;
     private final Clock clock;
@@ -116,7 +122,9 @@ public class TurnEngine {
                CargoShipmentRepository cargo, OrderSheetRepository sheets, NewsItemRepository news,
                CombatReportRepository combats, VoteRepository votes, RuleVariantRepository ruleVariants,
                GnpTable gnpTable, GnpEntryRepository gnpEntries, HallOfFameEntryRepository hallOfFame,
-               PlanetDistanceRepository distances, NeutralStrategies strategies, Optional<Clock> clock) {
+               SpyReportRepository spies, PlanetDistanceRepository distances, NeutralStrategies strategies,
+               Optional<Clock> clock) {
+        this.spies = spies;
         this.turns = turns;
         this.empires = empires;
         this.empireStates = empireStates;
@@ -154,7 +162,8 @@ public class TurnEngine {
         Run run = new Run(turn);
         run.lockSheets();      // step 1
         run.copySnapshot();
-        run.diplomacy();       // step 2: relation orders; home planet changes and renames come with UC-017
+        run.diplomacy();       // step 2: relation orders,
+        run.admin();           //         home planet changes and renames
         run.loadCargo();       // step 3
         run.move();            // step 4
         run.produce();         // step 5
@@ -162,6 +171,7 @@ public class TurnEngine {
         run.grow();            // step 7
         run.politicalPoints(); // step 8
         run.combat();          // step 9
+        run.rehome();
         run.unloadCargo();     // step 10
         run.save();
         return run.finish();   // steps 11–13
@@ -182,6 +192,10 @@ public class TurnEngine {
         private final List<PoliticalRelation> newRelations = new ArrayList<>();
         private final List<Fleet> fleetList = new ArrayList<>();
         private final List<CargoShipment> shipments = new ArrayList<>();
+        private final Map<Integer, PlanetTurnState> previousPlanets = new HashMap<>();
+        private final List<SpyReport> spyReports = new ArrayList<>();
+        /** UC-017 AF-3: renames of planets an empire does not own yet, used if it conquers them. */
+        private final Map<Integer, List<RenameOrder>> preemptiveRenames = new HashMap<>();
         private final Map<Long, OrderSheet> orders = new LinkedHashMap<>();
         private final Map<Long, Integer> distance = new HashMap<>();
 
@@ -237,6 +251,7 @@ public class TurnEngine {
                 }
             }
             for (PlanetTurnState old : planetStates.findByTurnOrderByPlanetNumber(previous)) {
+                previousPlanets.put(old.getPlanetNumber(), old);
                 planets.put(old.getPlanetNumber(), copy(old));
             }
             for (PoliticalRelation old : relations.findByTurn(previous)) {
@@ -286,6 +301,115 @@ public class TurnEngine {
                             });
                 }
             }
+        }
+
+        /**
+         * Step 2, UC-017 BR-01, BR-03, BR-08: a new home planet if it is owned, the new ruler
+         * and empire names, and the names of own planets; renames of other planets wait for a
+         * conquest in this evaluation (AF-3).
+         */
+        void admin() {
+            for (OrderSheet sheet : orders.values()) {
+                Empire empire = sheet.getEmpire();
+                EmpireTurnState state = states.get(empire.getId());
+                if (state == null) {
+                    continue;
+                }
+                if (sheet.getHomePlanetOrder() != null) {
+                    PlanetTurnState home = planets.get(sheet.getHomePlanetOrder().getPlanetNumber());
+                    if (home != null && same(home.getOwner(), empire)) {
+                        state.setHomePlanetNumber(home.getPlanetNumber());
+                    }
+                }
+                for (RenameOrder rename : sheet.getRenameOrders()) {
+                    if (rename.getTarget() == RenameTarget.RULER) {
+                        state.setRulerName(rename.getNewName());
+                    } else if (rename.getTarget() == RenameTarget.EMPIRE) {
+                        state.setEmpireName(rename.getNewName());
+                    } else {
+                        PlanetTurnState planet = planets.get(rename.getPlanetNumber());
+                        if (planet != null && same(planet.getOwner(), empire)) {
+                            planet.setName(rename.getNewName());
+                        } else if (planet != null) {
+                            preemptiveRenames.computeIfAbsent(planet.getPlanetNumber(), p -> new ArrayList<>()).add(rename);
+                        }
+                    }
+                }
+            }
+        }
+
+        /**
+         * UC-017 BR-01: an empire that lost its home planet gets the nearest planet it still
+         * owns as its home planet (ties: the lowest number).
+         */
+        void rehome() {
+            for (EmpireTurnState state : states.values()) {
+                PlanetTurnState home = planets.get(state.getHomePlanetNumber());
+                if (home != null && same(home.getOwner(), state.getEmpire())) {
+                    continue;
+                }
+                planets.values().stream().filter(p -> same(p.getOwner(), state.getEmpire()))
+                        .min(Comparator.<PlanetTurnState>comparingInt(p -> distance(state.getHomePlanetNumber(), p.getPlanetNumber()))
+                                .thenComparingInt(PlanetTurnState::getPlanetNumber))
+                        .ifPresent(p -> state.setHomePlanetNumber(p.getPlanetNumber()));
+            }
+        }
+
+        /**
+         * Step 8, UC-017 BR-04 … BR-07: spying and research, in the order given, as far as the
+         * PP after the PV changes go; spending never makes PP negative. Each PP of research has
+         * a 50 % chance.
+         */
+        private void spend(EmpireTurnState state) {
+            OrderSheet sheet = orders.get(state.getEmpire().getId());
+            if (sheet == null) {
+                return;
+            }
+            for (PoliticalPointsOrder order : sheet.getPoliticalPointsOrders().stream()
+                    .sorted(Comparator.comparing(PoliticalPointsOrder::getId)).toList()) {
+                int cost = order.getAction() == PoliticalPointsAction.SPY ? Economy.SPY_COST : order.getPoints();
+                if (cost <= 0 || cost > state.getPoliticalPoints()) {
+                    continue;
+                }
+                switch (order.getAction()) {
+                    case SPY -> {
+                        PlanetTurnState snapshot = previousPlanets.get(order.getPlanetNumber());
+                        if (snapshot == null) {
+                            continue;
+                        }
+                        SpyReport report = new SpyReport();
+                        report.setGame(game);
+                        report.setTurn(turn);
+                        report.setEmpire(state.getEmpire());
+                        report.setPlanetNumber(order.getPlanetNumber());
+                        report.setSnapshot(snapshot);
+                        spyReports.add(report);
+                    }
+                    case RESEARCH_PR -> {
+                        PlanetTurnState planet = planets.get(order.getPlanetNumber());
+                        if (planet == null || !same(planet.getOwner(), state.getEmpire())) {
+                            continue; // lost before the research: nothing is spent
+                        }
+                        planet.setProductionRate(planet.getProductionRate()
+                                .add(Economy.PR_STEP.multiply(BigDecimal.valueOf(successes(cost)))));
+                    }
+                    case RESEARCH_FM -> state.setFighterMorale(Math.min(Economy.MAX_SHIP_MORALE,
+                            state.getFighterMorale() + successes(cost)));
+                    case RESEARCH_TM -> state.setTransporterMorale(Math.min(Economy.MAX_SHIP_MORALE,
+                            state.getTransporterMorale() + successes(cost)));
+                }
+                state.setPoliticalPoints(state.getPoliticalPoints() - cost);
+            }
+        }
+
+        private int successes(int points) {
+            int successes = 0;
+            for (int i = 0; i < points; i++) {
+                if (random.nextBoolean()) {
+                    successes++;
+                }
+            }
+            return successes;
         }
 
         /**
@@ -451,6 +575,7 @@ public class TurnEngine {
                 }
                 state.setPoliticalPoints(state.getPoliticalPoints() + change);
             }
+            states.values().forEach(this::spend);
         }
 
         /** Step 9: UC-022 on every planet with foreign ships in orbit. */
@@ -526,6 +651,9 @@ public class TurnEngine {
                 planet.setMorale(Economy.CONQUERED_MORALE);
                 planet.setNeutralStrategy(conqueror == null ? strategies.forPlanet(game.getNeutralStrategy(), random) : null);
                 report.setNewOwner(conqueror);
+                preemptiveRenames.getOrDefault(planet.getPlanetNumber(), List.of()).stream()
+                        .filter(r -> same(r.getOrderSheet().getEmpire(), conqueror)).findFirst()
+                        .ifPresent(r -> planet.setName(r.getNewName())); // UC-017 BR-03: the news already uses it
                 publish(NewsCategory.OWNERSHIP_CHANGE, planet.getName() + " falls to "
                         + (conqueror == null ? "the neutrals" : ruler(conqueror)) + ".");
             } else if (result.landingAttackStrength() != null) {
@@ -592,6 +720,7 @@ public class TurnEngine {
 
         void save() {
             cargo.saveAll(shipments);
+            spies.saveAll(spyReports);
             planetStates.saveAll(planets.values());
             empireStates.saveAll(states.values());
             relations.saveAll(newRelations);

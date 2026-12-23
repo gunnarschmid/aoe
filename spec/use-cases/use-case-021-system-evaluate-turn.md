@@ -95,12 +95,12 @@ The deadline or the early start is reached (checked at least once a minute, UC-0
 Test class: `UC021SystemEvaluateTurn`; combat in `UC022SystemResolveCombat`.
 
 - [x] Main Flow step 1 covered (sheets PROCESSED, NMR counted and published; VACANT empires count as NMR without news)
-- [x] Main Flow step 2 for relation orders, covered in `UC016PlayerChangePoliticalRelation`; home planet changes and renames come with UC-017 (names and home planets carry over)
+- [x] Main Flow step 2 covered: relation orders in `UC016PlayerChangePoliticalRelation`, home planet changes and renames in `UC017PlayerSpecialOrders`
 - [x] Main Flow steps 3 and 10 covered in `UC015PlayerEnterCargoOrders`
 - [x] Main Flow step 4 covered for player flights; neutral flight plans come with UC-027
 - [x] Main Flow step 5 covered for player production (cut as in UC-013, "… runs short on …" news); neutral production plans come with UC-027
 - [x] Main Flow steps 6, 7 covered (revolts, revolutions, output, PM%, growth, HD, neutral PDU up to HD)
-- [x] Main Flow step 8 covered for PP from PV; PP spending comes with UC-017
+- [x] Main Flow step 8 covered: PP from PV here, PP spending in `UC017PlayerSpecialOrders`
 - [x] Main Flow step 9 covered (UC-022)
 - [x] Main Flow step 11 covered (UC-023: GNP, elimination, planet victory, turn limit, last empire standing); also UC-019 steps 5–6 for GAME_LENGTH and RULE_QUESTION
 - [x] Main Flow steps 12–13 covered for snapshots, Galactic Media, the next turn and the emails; secret messages and spy reports come with UC-017 and UC-018
