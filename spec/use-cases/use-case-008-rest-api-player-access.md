@@ -6,7 +6,7 @@
 
 **Goal:** As an external application, I want to call the REST API to read a player's games and reports and to manage their orders so that I can offer an alternative to the web UI.
 
-**Status:** Pending
+**Status:** On hold (2026-12-23: postponed, to be done later)
 **Date:** 2026-12-22
 
 ---
