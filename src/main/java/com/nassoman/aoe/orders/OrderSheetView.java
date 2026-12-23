@@ -62,6 +62,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private final Div summary = new Div();
     private TabSheet tabs;
     private ProductionSection production;
+    private FlightSection flights;
     private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
     private int gameNumber;
     private String title = "Orders | Ashes of Empire";
@@ -115,6 +116,11 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         production = new ProductionSection(state.production(), state.editable(), (planet, amounts) ->
                 act(() -> service.saveProduction(gameNumber, username(), planet, amounts)));
         sectionTabs.put(OrderSection.PRODUCTION, tabs.add("Production", production));
+        flights = new FlightSection(state.flights(), state.turnNumber(), state.editable(),
+                flight -> act(() -> service.addFlight(gameNumber, username(), flight.origin(), flight.destination(),
+                        flight.fighters(), flight.transporters())),
+                id -> act(() -> service.removeFlight(gameNumber, username(), id)));
+        sectionTabs.put(OrderSection.FLIGHTS, tabs.add("Flights", flights));
         sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", votes(state)));
         addContent(tabs);
 
@@ -156,6 +162,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         }
 
         production.update(state.production());
+        flights.update(state.flights());
         summary.removeAll();
         for (OrderSection section : OrderSection.values()) {
             summary.add(summarySection(section, state));
@@ -203,6 +210,12 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
                 block.add(muted("No orders."));
             }
             ordered.forEach(p -> block.add(row(p.label(), p.ordered().describe(), "order-ballot-value")));
+        } else if (section == OrderSection.FLIGHTS) {
+            if (state.flights().orders().isEmpty()) {
+                block.add(muted(FlightSection.NO_FLIGHTS));
+            }
+            state.flights().orders().forEach(f -> block.add(row(f.route(),
+                    f.ships() + " · turn " + f.arrivalTurn(), "order-ballot-value")));
         }
         List<OrderIssue> issues = state.issues().stream().filter(i -> i.section() == section).toList();
         if (!issues.isEmpty()) {

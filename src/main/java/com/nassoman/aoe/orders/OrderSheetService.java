@@ -9,6 +9,7 @@ import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.game.TurnStatus;
 import com.nassoman.aoe.model.orders.OrderSheet;
 import com.nassoman.aoe.model.orders.OrderSheetStatus;
+import com.nassoman.aoe.model.orders.FlightOrder;
 import com.nassoman.aoe.model.orders.ProductionOrder;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.vote.Vote;
@@ -43,18 +44,25 @@ public class OrderSheetService {
     private final GameTurnRepository turns;
     private final EmpireRepository empires;
     private final EmpireTurnStateRepository empireStates;
+    static final String NO_SHIPS = "Send at least one fighter or transporter.";
+    static final String NOT_IN_ORBIT = "You have no ships in orbit at planet %d.";
+    static final String SAME_PLANET = "Pick a destination other than the origin.";
+    static final String TOO_MANY = "Only %d FI and %d TR are left in orbit at %s.";
+
     private final OrderSheetRepository sheets;
     private final VoteRepository votes;
     private final AppUserRepository users;
     private final ProductionPlanets production;
+    private final FlightPlanner flights;
     private final List<OrderCheck> checks;
     private final Clock clock;
 
     public OrderSheetService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                              EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, VoteRepository votes,
-                             AppUserRepository users, ProductionPlanets production, List<OrderCheck> checks,
+                             AppUserRepository users, ProductionPlanets production, FlightPlanner flights, List<OrderCheck> checks,
                              Optional<Clock> clock) {
         this.production = production;
+        this.flights = flights;
         this.games = games;
         this.turns = turns;
         this.empires = empires;
@@ -174,6 +182,58 @@ public class OrderSheetService {
     }
 
     /**
+     * UC-014 Main Flow steps 2–7: one more flight order from an orbit. Several orders from
+     * the same orbit are allowed (BR-06), as long as the ships are there (AF-1).
+     */
+    @Transactional
+    public OrderResult addFlight(int gameNumber, String username, int origin, int destination, int fighters,
+                                 int transporters) {
+        return change(gameNumber, username, seat -> {
+            if (fighters < 0 || transporters < 0 || fighters + transporters == 0) {
+                return new OrderResult.Rejected(NO_SHIPS);
+            }
+            Optional<OrderSheet> existing = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+            Optional<FlightOrbit> orbit = flights.of(seat.empire(), seat.turn(), existing).orbit(origin);
+            if (orbit.isEmpty()) {
+                return new OrderResult.Rejected(NOT_IN_ORBIT.formatted(origin)); // BR-01
+            }
+            if (destination == origin) {
+                return new OrderResult.Rejected(SAME_PLANET); // AF-2
+            }
+            if (orbit.get().destinations().stream().noneMatch(d -> d.planet() == destination)) {
+                return new OrderResult.Rejected("There is no planet " + destination + ".");
+            }
+            if (fighters > orbit.get().fightersLeft() || transporters > orbit.get().transportersLeft()) {
+                return new OrderResult.Rejected(TOO_MANY.formatted(orbit.get().fightersLeft(),
+                        orbit.get().transportersLeft(), orbit.get().label())); // AF-1
+            }
+            OrderSheet sheet = sheetFor(seat);
+            FlightOrder order = new FlightOrder();
+            order.setOriginPlanet(origin);
+            order.setDestinationPlanet(destination);
+            order.setFighters(fighters);
+            order.setTransporters(transporters);
+            sheet.addFlightOrder(order);
+            return changed(sheet);
+        });
+    }
+
+    /** UC-014: takes back one flight order; its ships are available again. */
+    @Transactional
+    public OrderResult removeFlight(int gameNumber, String username, long flightId) {
+        return change(gameNumber, username, seat -> {
+            Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+            Optional<FlightOrder> order = sheet.stream().flatMap(s -> s.getFlightOrders().stream())
+                    .filter(o -> o.getId() == flightId).findFirst();
+            if (order.isEmpty()) {
+                return new OrderResult.Rejected("This flight order no longer exists.");
+            }
+            sheet.get().removeFlightOrder(order.get());
+            return changed(sheet.get());
+        });
+    }
+
+    /**
      * Any change to the sheet's orders (AF-2): a submitted sheet stays submitted and
      * submitted_at moves to the time of the change. Section use cases call this after
      * changing their orders.
@@ -250,6 +310,7 @@ public class OrderSheetService {
         return new OrderSheetState(game.getGameNumber(), game.getName(), ruler, seat.empire().getPlayerNumber(),
                 seat.turn().getTurnNumber(), seat.turn().getDeadline(), sheet.map(OrderSheet::getStatus).orElse(null),
                 sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
-                production.of(seat.empire(), seat.turn(), sheet), ballots, issues(seat));
+                production.of(seat.empire(), seat.turn(), sheet), flights.of(seat.empire(), seat.turn(), sheet), ballots,
+                issues(seat));
     }
 }

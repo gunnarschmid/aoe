@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want to send ships from any orbit where I have a fleet to a target planet so that I can attack, defend, scout or reposition.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -32,13 +32,13 @@ Player opens the "Flights" section of the order sheet.
 
 ## Main Flow
 
-1. System lists every orbit where the empire has ships, including orbits of foreign planets (stray units), with the available FI and TR.
+1. System lists every orbit where the empire has ships, including orbits of foreign planets (stray units), with the FI and TR in orbit and what is left of them. The ships are those in orbit in the snapshot of the last evaluated turn.
 2. Actor picks an origin orbit, enters the number of FI and/or TR, and picks the destination planet.
-3. System shows the travel time from the distance table (D … D+3) and the expected arrival turn.
+3. System shows the travel time from the distance table (D … D+3) and the expected arrival turn: the turn whose evaluation brings the ships into orbit, i.e. the current turn plus the distance (D arrives with this turn's evaluation, D+3 three turns later).
 4. System reduces the available FI/TR at the origin by the ordered amount.
 5. Actor adds more flight orders (several orders from the same origin are allowed).
-6. Actor saves the draft.
-7. System stores one FlightOrder per row.
+6. System saves every flight at once when the actor adds it (UC-006: drafts autosave; a submitted sheet stays SUBMITTED). The actor can remove a flight order again; its ships are available again.
+7. System stores one FlightOrder per row. The summary lists each flight with its ships and arrival turn.
 
 ---
 
@@ -49,7 +49,7 @@ Player opens the "Flights" section of the order sheet.
 **Branches from:** Main Flow step 2
 **Condition:** The amount ordered is more than the ships in orbit at the origin.
 
-1. System shows an error and caps the input at the available amount.
+1. System caps the input at the amount left and shows "Only n left" at the field. The service rejects a flight with more ships than are left ("Only n FI and m TR are left in orbit at …").
 2. Returns to Main Flow step 2.
 
 ### AF-2: Destination equals origin
@@ -57,7 +57,7 @@ Player opens the "Flights" section of the order sheet.
 **Branches from:** Main Flow step 2
 **Condition:** Destination is the origin planet.
 
-1. System rejects the row.
+1. The origin is not offered as a destination; the service rejects such a row ("Pick a destination other than the origin.").
 2. Returns to Main Flow step 2.
 
 ### AF-3: Ally lowers PV on a stray unit's orbit
@@ -91,16 +91,21 @@ Player opens the "Flights" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–7)
-- [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-06 covered
+Test class: `UC014PlayerEnterFlightOrders`.
+
+- [x] Main Flow covered (steps 1–7)
+- [x] AF-1, AF-2 covered
+- [ ] AF-3 open until UC-021 (evaluation)
+- [x] BR-01, BR-02, BR-03, BR-06 covered
+- [ ] BR-04 open until UC-021 (evaluation)
+- [x] BR-05 covered by UC-012 (the turn report shows fleets under their destination by stage)
 
 ---
 
 ## UI Surface
 
-- Flight order table: origin (with available FI/TR), FI, TR, destination, ETA.
-- Optional galaxy map: click origin then destination, distances shown on hover.
+- Flights tab of the order sheet (`/games/N/orders`): a hint on autosave and arrival; "Ships in orbit" with one row per orbit (planet, FI and TR in orbit, what is left); a form with From (orbit), FI and TR (with "n left"), To (all other planets, each with its stage D … D+3), "Add flight" and the travel line "Travel D+1, 2 turns. Arrives with turn N."; "Flight orders" with one row per order (route, ships, stage and arrival turn, "Remove"). Without ships in orbit: "You have no ships in orbit." and no form. After the deadline: no form and no Remove buttons.
+- A galaxy map to pick origin and destination is not built yet.
 
 | Page | Access |
 |------|--------|
