@@ -227,6 +227,25 @@ class UC011GmSetUpGame extends SpringBrowserlessTest {
     }
 
     @Test
+    void br11_seatedPlayersLeaveTheWaitingListAndMayJoinAgain() {
+        int waitingBefore = waitingList.overview("India").waiting(WaitingListType.NEW_GAME);
+        int indiaBefore = waitingList.overview("India").own(WaitingListType.NEW_GAME).orElseThrow().position();
+
+        start(firstEight(), NeutralStrategies.DEFAULT, List.of());
+
+        String seated = PLAYERS.getFirst();
+        assertThat(waitingList.overview(seated).own(WaitingListType.NEW_GAME)).as("off the list").isEmpty();
+        assertThat(waitingList.overview("India").waiting(WaitingListType.NEW_GAME)).isEqualTo(waitingBefore - 8);
+        assertThat(waitingList.overview("India").own(WaitingListType.NEW_GAME).orElseThrow().position())
+                .as("the others move up").isEqualTo(indiaBefore - 8);
+
+        assertThat(waitingList.join(seated, WaitingListType.NEW_GAME, List.of())).as("may join again").isTrue();
+        assertThat(waitingList.overview(seated).own(WaitingListType.NEW_GAME).orElseThrow().position())
+                .as("at the end").isEqualTo(waitingBefore - 8 + 1);
+        assertThat(waitingList.join(PLAYERS.get(1), WaitingListType.STANDBY, List.of())).isTrue();
+    }
+
+    @Test
     void mainFlow_step8_planetSnapshot() {
         start(firstEight(), NeutralStrategies.DEFAULT, List.of());
 

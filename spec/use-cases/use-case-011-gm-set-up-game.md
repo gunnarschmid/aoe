@@ -39,7 +39,7 @@ GM clicks "Set up game" on the administration page of the game.
 3. GM enters the first deadline (ZAT; proposed: one week ahead at 20:00, in the GM's browser time zone) and picks the neutral planet strategy (UC-026; default CLASSIC, or Random), then clicks "Start game".
 4. System assigns home planets 1–8 by honouring preferences in list order; conflicts and empty slots are decided by lot (BR-10).
 5. System sets the game to status ACTIVE with current_turn_number 0.
-6. System creates eight Empires (player_number = home planet number) and marks the waiting entries ASSIGNED.
+6. System creates eight Empires (player_number = home planet number) and marks the waiting entries ASSIGNED, which takes the players off the waiting list (BR-11).
 7. System creates Turn 0 (EVALUATED) and Turn 1 (OPEN, with the deadline).
 8. System copies all 40 PlanetTemplates into PlanetTurnStates for Turn 0: planets 1–8 owned by their empire, 9–16 owned by empires 1–8 as origin colonies, 17–40 neutral. Each planet's `gip_high_water` is set to its starting GIP, and each neutral planet gets its strategy (UC-026).
 9. System creates the EmpireTurnStates for Turn 0: home planet = player number, PP 0, FM% 100, TM% 100, and the default names "Ruler N" and "Empire N" (N = player number) until the player renames them (UC-017).
@@ -117,6 +117,7 @@ GM clicks "Set up game" on the administration page of the game.
 | BR-08 | Only the game's own game master can set it up and start it; the game master of another game cannot. |
 | BR-09 | The admin can open the game's administration page and set-up page read-only: they see the same data but cannot change anything, so "Set up game", "Start game" and all fields are not available to them. Any other user who is not the game's game master gets "not found", so game numbers reveal nothing. |
 | BR-10 | Home planets: the chosen players are taken in waiting-list order; each gets their most wanted home planet that is still free. Players left without one (no wishes, or all wishes taken) get the remaining planets by lot. All random draws of the start (lot, RANDOM strategy, turn seeds) come from the game's random seed. |
+| BR-11 | Players who get a seat leave the waiting list: their entry becomes ASSIGNED and no longer counts for the list or the positions of the others. They may join a list again at any time, at its end (UC-010). |
 
 ---
 
@@ -124,7 +125,7 @@ GM clicks "Set up game" on the administration page of the game.
 
 - [x] Main Flow covered (steps 1–13)
 - [x] AF-1, AF-2, AF-3, AF-4, AF-5 covered
-- [x] BR-01 … BR-10 covered
+- [x] BR-01 … BR-11 covered
 
 ---
 
