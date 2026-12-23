@@ -6,8 +6,10 @@
 
 **Goal:** As a player, I want to put myself on the waiting list for a new game or as a stand-by so that I am placed in a game as soon as a seat is free.
 
-**Status:** Implemented
-**Date:** 2026-12-22
+**Status:** Pending
+**Date:** 2026-12-22 (additions 2026-12-23)
+
+> **Additions of 2026-12-23 (pending):** game wishes on the new-game list: the preferred number of days between turns and the opinion on early evaluation (Main Flow steps 4a and 6, AF-4, BR-08, BR-09). Everything else is implemented and tested.
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
 
@@ -37,9 +39,10 @@ The user clicks "Join a game" on the start page, which opens the waiting list pa
 2. User clicks "Join" at "New game".
 3. System shows the eight home planets (1–8) with their names, in planet order, none of them ranked yet.
 4. User ranks the planets they prefer: marks each wanted planet and orders the marked ones by dragging or with the up and down buttons (BR-01).
+4a. User may state their game wishes (BR-08): the preferred time between turns in days (1–28, or no preference) and their opinion on early evaluation (UC-020 AF-2): "Yes", "No" or "No preference".
 5. User clicks "Join the list".
-6. System creates a WAITING entry at the end of the list (BR-05), with one home planet preference per ranked planet.
-7. System shows the entry on the list with its position and the ranked planets, plus "Change preferences" and "Withdraw".
+6. System creates a WAITING entry at the end of the list (BR-05), with one home planet preference per ranked planet and the game wishes.
+7. System shows the entry on the list with its position, the ranked planets and the game wishes, plus "Change preferences" and "Withdraw".
 
 ---
 
@@ -77,9 +80,9 @@ The user clicks "Join a game" on the start page, which opens the waiting list pa
 **Branches from:** Main Flow step 7
 **Condition:** The user clicks "Change preferences" at their "New game" entry.
 
-1. System shows the eight home planets with the user's current ranking.
-2. User changes the ranking as in Main Flow step 4 and clicks "Save".
-3. System replaces the entry's preferences; the entry keeps its place in the list (BR-04).
+1. System shows the eight home planets with the user's current ranking, and the current game wishes.
+2. User changes the ranking as in Main Flow step 4 and the game wishes as in step 4a, and clicks "Save".
+3. System replaces the entry's preferences and game wishes; the entry keeps its place in the list (BR-04).
 4. Returns to Main Flow step 7.
 
 ### AF-5: Withdraw
@@ -119,6 +122,8 @@ The user clicks "Join a game" on the start page, which opens the waiting list pa
 | BR-05 | Lists are first-come, first-served by the time of joining. A user's position is 1 plus the number of WAITING entries on that list that joined earlier, so it moves up when someone ahead withdraws or gets a seat. Joining again after withdrawing starts at the end. |
 | BR-06 | Only users can join; the admin never appears on a waiting list (data model, "Roles and Game Membership"). A user can join while playing in or running other games. |
 | BR-07 | Other users' entries are not shown, only the number of players waiting on each list. |
+| BR-08 | Game wishes exist only on the new-game list and are optional. The time between turns is a whole number of days from 1 to 28; empty means no preference. The early-evaluation opinion is yes, no or no preference. Stand-by entries have no game wishes, because the game they join already has its settings. |
+| BR-09 | Game wishes are advice for the game master, who decides the game's settings (UC-011 step 3). Only the game master of the game being set up sees them, next to the player's username; other players never see them (BR-07). |
 
 ---
 
@@ -129,6 +134,8 @@ The user clicks "Join a game" on the start page, which opens the waiting list pa
 - [x] Main Flow covered (steps 1–7)
 - [x] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6 covered
 - [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07 covered
+- [ ] Main Flow steps 4a, 6 and 7 with game wishes; AF-4 changing them
+- [ ] BR-08, BR-09 covered
 
 ---
 
@@ -138,6 +145,7 @@ The user clicks "Join a game" on the start page, which opens the waiting list pa
 - **Waiting list page (`/waiting-list`):** one section per list ("New game", "Stand-by") with the number of players waiting and either "Join" or the user's entry: position ("You are number 3 of 5"), ranked home planets for "New game", "Change preferences" and "Withdraw". "Back to start" and "Log out" at the bottom (UC-009 BR-03).
 - **Preference picker:** the eight home planets as a list with number and name; a checkbox per planet marks it as ranked, ranked planets come first and can be reordered by dragging or with up and down buttons (for touch and keyboard); a hint for unranked planets (AF-1).
 - **Preference picker:** dropping a planet onto a ranked planet gives it that rank; dropping it onto an unranked planet removes it from the ranking. The picker opens in a dialog: "Join the list for a new game" with "Join the list", or "Change preferences" with "Save"; both with "Cancel".
+- **Game wishes (in the same dialog, below the planets):** "Time between turns" as a number field in days (1–28, empty = "No preference") and "Early evaluation" as a choice of "Yes", "No" and "No preference", with the hint "If all players have sent their orders, the turn is evaluated one hour after the last change instead of waiting for the deadline." On the entry: "Wishes: 7 days between turns · early evaluation: yes" (left out when there are none).
 - **Stand-by confirmation:** "Join the stand-by list?" with the text from AF-2, "Join the list" and "Cancel".
 - **Withdraw confirmation:** "Withdraw from the list?" with "You lose your place. If you join again later, you start at the end.", "Withdraw" and "Cancel".
 

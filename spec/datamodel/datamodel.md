@@ -69,7 +69,7 @@ The rulebook uses German terms and abbreviations. The data model uses English na
 | **EmailConfirmation** | id, user_id, token_hash (SHA-256 of the link token; unique), created_at, expires_at (created_at + 24 h), used_at (nullable), invalidated_at (nullable; set when a newer link replaces it) | Belongs to User; deleted with it |
 | **PasswordReset** | id, user_id, token_hash (SHA-256 of the link token; unique), created_at, expires_at (created_at + 1 h), used_at (nullable), invalidated_at (nullable; set when a newer link replaces it or the password is reset) | Belongs to User; deleted with it (UC-030) |
 | **AppSetting** (table `app_setting`) | setting_key (PK), setting_value (text; booleans as `true`/`false`), updated_at, updated_by_user_id (nullable) | Optionally references the User who changed it |
-| **WaitingListEntry** | id, user_id, list_type (NEW_GAME \| STANDBY), position, created_at, status (WAITING \| ASSIGNED \| DECLINED \| WITHDRAWN) | Belongs to User; has many HomePlanetPreferences |
+| **WaitingListEntry** | id, user_id, list_type (NEW_GAME \| STANDBY), position, created_at, status (WAITING \| ASSIGNED \| DECLINED \| WITHDRAWN), turn_interval_wish (nullable, 1–28 days; NEW_GAME only, UC-010 BR-08), early_evaluation_wish (nullable boolean; NULL = no preference; NEW_GAME only) | Belongs to User; has many HomePlanetPreferences |
 | **HomePlanetPreference** | id, waiting_list_entry_id, rank (1–8), planet_number (1–8) | Belongs to WaitingListEntry |
 | **HallOfFameEntry** | id, user_id, game_id, final_rank, final_gnp, victory_type | Belongs to User and Game |
 
@@ -157,8 +157,8 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **Game** | id, game_number (unique, sequential), name, status (SETUP \| ACTIVE \| ENDED; created in SETUP by the admin), game_master_user_id (never NULL; assigned and replaced by the admin; never the admin and never a user with an Empire in this game), current_turn_number, planned_turn_count (secret), created_at, started_at, ended_at, end_reason (TURN_LIMIT \| PLANET_VICTORY \| MAJORITY_ABORT \| GM_ABORT), winner_empire_id, neutral_strategy (strategy key or RANDOM; default CLASSIC), random_seed | Has 8 Empires; has many Turns; belongs to User (its game master) |
-| **Turn** (table `game_turn`) | id, game_id, turn_number (0 = start setup), deadline (ZAT), status (OPEN \| EVALUATING \| EVALUATED), opened_at, evaluated_at, random_seed | Belongs to Game; has many OrderSheets and snapshots |
+| **Game** | id, game_number (unique, sequential), name, status (SETUP \| ACTIVE \| ENDED; created in SETUP by the admin), game_master_user_id (never NULL; assigned and replaced by the admin; never the admin and never a user with an Empire in this game), current_turn_number, planned_turn_count (secret), created_at, started_at, ended_at, end_reason (TURN_LIMIT \| PLANET_VICTORY \| MAJORITY_ABORT \| GM_ABORT), winner_empire_id, neutral_strategy (strategy key or RANDOM; default CLASSIC), turn_interval_days (1–28; days from the end of an evaluation to the next deadline, UC-011 BR-13), early_evaluation (boolean; evaluate one hour after the last change once all orders are in, UC-020 AF-2), random_seed | Has 8 Empires; has many Turns; belongs to User (its game master) |
+| **Turn** (table `game_turn`) | id, game_id, turn_number (0 = start setup), deadline (ZAT), early_start (nullable; planned early evaluation, UC-020 AF-2), status (OPEN \| EVALUATING \| EVALUATED), opened_at, evaluated_at, random_seed | Belongs to Game; has many OrderSheets and snapshots |
 | **RuleVariant** | id, game_id, key, value, decided_in_turn | Belongs to Game (results of votes on deviations from the official rules, §3.2, §6.3) |
 
 ### Empires and Diplomacy

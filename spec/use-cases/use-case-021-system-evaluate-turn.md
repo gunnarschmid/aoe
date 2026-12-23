@@ -7,26 +7,26 @@
 **Goal:** As a game master, I want the system to evaluate all orders of a turn by the rules so that every player gets a correct new turn report.
 
 **Status:** Pending
-**Date:** 2026-12-22
+**Date:** 2026-12-22 (additions 2026-12-23: automatic start, next deadline from the days between turns)
 
 ---
 
 ## Actors
 
-- **Primary actor:** Game Master (starts the evaluation)
-- **Secondary actors:** Evaluation engine (system)
+- **Primary actor:** Scheduler (system), which starts the evaluation at the deadline or the early start (UC-020 BR-05)
+- **Secondary actors:** Evaluation engine (system); Game Master (may start it by hand, UC-020 AF-2 step 4 and Main Flow step 5)
 
 ---
 
 ## Preconditions
 
-- Game is ACTIVE; the current Turn is OPEN and its deadline has passed (or all orders are in, UC-020 AF-2).
+- Game is ACTIVE; the current Turn is OPEN and its deadline has passed, or early evaluation applies (UC-020 AF-2), or the GM starts it by hand with all orders in.
 
 ---
 
 ## Trigger
 
-GM clicks "Evaluate turn".
+The deadline or the early start is reached (checked at least once a minute, UC-020 BR-07), or the GM clicks "Evaluate now" / "Evaluate turn".
 
 ---
 
@@ -44,7 +44,7 @@ GM clicks "Evaluate turn".
 10. **Cargo unloading (§7.9):** System unloads arrived cargo where the planet's owner has an own FI in orbit; goods go to the owner, the ships become the owner's TR, and surplus over storage is lost. Other cargo waits in D+0.
 11. **Scoring & end (§7.10, §7.11):** System computes the GNP table and checks the victory conditions (UC-023).
 12. System writes all snapshots for the new turn, publishes the Galactic Media, delivers secret messages and spy/ally reports, and sets the Turn to EVALUATED.
-13. If the game continues, System opens the next Turn with a new deadline (default: same interval as before).
+13. If the game continues, System opens the next Turn with the deadline = the time this evaluation finished + the game's days between turns (UC-011 BR-13, UC-020 BR-02), and emails every player that the new turn report is ready, with the new deadline.
 
 ---
 
@@ -55,7 +55,7 @@ GM clicks "Evaluate turn".
 **Branches from:** any step 2–12
 **Condition:** An unexpected error occurs.
 
-1. System rolls back all changes of this evaluation, sets the Turn back to OPEN with the sheets locked, and shows the error to the GM.
+1. System rolls back all changes of this evaluation, sets the Turn back to OPEN with the sheets locked, does not start it again by itself, and emails the GM about the error; the GM sees it on the turn management page and can retry with "Evaluate turn".
 2. Use case ends.
 
 ### AF-2: Game ends
@@ -102,7 +102,7 @@ GM clicks "Evaluate turn".
 
 ## UI Surface
 
-- "Evaluate turn" confirmation dialog listing the NMR empires.
+- "Evaluate now" / "Evaluate turn" confirmation dialog listing the NMR empires (only for a start by hand).
 - Progress and result page for the GM, with a summary: combats, ownership changes, revolts, shortages.
 
 | Page | Access |
