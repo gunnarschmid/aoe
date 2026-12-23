@@ -33,9 +33,11 @@ class FlightPlanner {
     private final FleetRepository fleets;
     private final PlanetTurnStateRepository planets;
     private final PlanetDistanceRepository distances;
+    private final CargoPlanner cargo;
 
     FlightPlanner(GameTurnRepository turns, FleetRepository fleets, PlanetTurnStateRepository planets,
-                  PlanetDistanceRepository distances) {
+                  PlanetDistanceRepository distances, CargoPlanner cargo) {
+        this.cargo = cargo;
         this.turns = turns;
         this.fleets = fleets;
         this.planets = planets;
@@ -43,6 +45,11 @@ class FlightPlanner {
     }
 
     Flights of(Empire empire, GameTurn turn, Optional<OrderSheet> sheet) {
+        return of(empire, turn, sheet, cargo.of(empire, turn, sheet));
+    }
+
+    /** Cargo is loaded first (UC-015 BR-04, UC-021 step 3): its TR are not left for flights. */
+    Flights of(Empire empire, GameTurn turn, Optional<OrderSheet> sheet, CargoPlan loading) {
         Optional<GameTurn> previous = turns.findByGameAndTurnNumber(empire.getGame(), turn.getTurnNumber() - 1);
         if (previous.isEmpty()) {
             return Flights.NONE;
@@ -72,7 +79,8 @@ class FlightPlanner {
                     .sorted(Comparator.comparingInt(FlightDestination::planet)).toList();
             return new FlightOrbit(origin, names.get(origin), e.getValue()[0], e.getValue()[1],
                     e.getValue()[0] - from.stream().mapToInt(FlightOrder::getFighters).sum(),
-                    e.getValue()[1] - from.stream().mapToInt(FlightOrder::getTransporters).sum(), destinations);
+                    Math.max(0, e.getValue()[1] - loading.transportersUsed(origin)
+                            - from.stream().mapToInt(FlightOrder::getTransporters).sum()), destinations);
         }).toList();
 
         List<FlightItem> items = orders.stream().sorted(Comparator.comparing(FlightOrder::getId)).map(o -> {

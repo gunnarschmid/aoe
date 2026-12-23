@@ -65,6 +65,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private TabSheet tabs;
     private ProductionSection production;
     private FlightSection flights;
+    private CargoSection cargo;
     private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
     private int gameNumber;
     private String title = "Orders | Ashes of Empire";
@@ -123,6 +124,11 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
                         flight.fighters(), flight.transporters())),
                 id -> act(() -> service.removeFlight(gameNumber, username(), id)));
         sectionTabs.put(OrderSection.FLIGHTS, tabs.add("Flights", flights));
+        cargo = new CargoSection(state.cargo(), state.editable(),
+                order -> act(() -> service.addCargo(gameNumber, username(), order.origin(), order.cargoType(),
+                        order.ships(), order.destination())),
+                id -> act(() -> service.removeCargo(gameNumber, username(), id)));
+        sectionTabs.put(OrderSection.CARGO, tabs.add("Cargo", cargo));
         sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", votes(state)));
         addContent(tabs);
 
@@ -171,6 +177,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
 
         production.update(state.production());
         flights.update(state.flights());
+        cargo.update(state.cargo());
         summary.removeAll();
         for (OrderSection section : OrderSection.values()) {
             summary.add(summarySection(section, state));
@@ -224,6 +231,12 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             }
             state.flights().orders().forEach(f -> block.add(row(f.route(),
                     f.ships() + " · turn " + f.arrivalTurn(), "order-ballot-value")));
+        } else if (section == OrderSection.CARGO) {
+            if (state.cargo().orders().isEmpty()) {
+                block.add(muted(CargoSection.NO_CARGO));
+            }
+            state.cargo().orders().forEach(c -> block.add(row(c.route(),
+                    c.load() + " · turn " + c.arrivalTurn(), "order-ballot-value")));
         }
         List<OrderIssue> issues = state.issues().stream().filter(i -> i.section() == section).toList();
         if (!issues.isEmpty()) {

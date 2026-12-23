@@ -245,7 +245,7 @@ class UC012PlayerViewTurnReport extends SpringBrowserlessTest {
             assertThat(c.type()).isEqualTo("C5");
             assertThat(c.ships()).isEqualTo(2);
             assertThat(c.origin()).isEqualTo("2 Crab");
-            assertThat(c.stage()).isEqualTo("D+1");
+            assertThat(c.stage()).as("arrives with the next evaluation, like a fleet in D").isEqualTo("D");
         });
     }
 

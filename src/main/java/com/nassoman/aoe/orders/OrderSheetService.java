@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.model.galaxy.CargoType;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireStatus;
 import com.nassoman.aoe.model.game.EmpireTurnState;
@@ -9,6 +10,7 @@ import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.game.TurnStatus;
 import com.nassoman.aoe.model.orders.OrderSheet;
 import com.nassoman.aoe.model.orders.OrderSheetStatus;
+import com.nassoman.aoe.model.orders.CargoOrder;
 import com.nassoman.aoe.model.orders.FlightOrder;
 import com.nassoman.aoe.turns.TurnSchedule;
 import com.nassoman.aoe.model.orders.ProductionOrder;
@@ -17,6 +19,7 @@ import com.nassoman.aoe.model.vote.Vote;
 import com.nassoman.aoe.model.vote.VoteBallot;
 import com.nassoman.aoe.model.vote.VoteStatus;
 import com.nassoman.aoe.model.vote.VoteType;
+import com.nassoman.aoe.repository.galaxy.CargoTypeRepository;
 import com.nassoman.aoe.repository.game.EmpireRepository;
 import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
@@ -49,20 +52,27 @@ public class OrderSheetService {
     static final String NOT_IN_ORBIT = "You have no ships in orbit at planet %d.";
     static final String SAME_PLANET = "Pick a destination other than the origin.";
     static final String TOO_MANY = "Only %d FI and %d TR are left in orbit at %s.";
+    static final String NO_CARGO_SHIPS = "Load at least one cargo ship.";
+    static final String NOT_AN_ORIGIN = "You cannot load cargo at planet %d: you need own FI and TR in orbit there.";
 
     private final OrderSheetRepository sheets;
     private final VoteRepository votes;
     private final AppUserRepository users;
     private final ProductionPlanets production;
     private final FlightPlanner flights;
+    private final CargoPlanner cargo;
+    private final CargoTypeRepository cargoTypes;
     private final TurnSchedule schedule;
     private final List<OrderCheck> checks;
     private final Clock clock;
 
     public OrderSheetService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                              EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, VoteRepository votes,
-                             AppUserRepository users, ProductionPlanets production, FlightPlanner flights, TurnSchedule schedule, List<OrderCheck> checks,
+                             AppUserRepository users, ProductionPlanets production, FlightPlanner flights, CargoPlanner cargo,
+                             CargoTypeRepository cargoTypes, TurnSchedule schedule, List<OrderCheck> checks,
                              Optional<Clock> clock) {
+        this.cargo = cargo;
+        this.cargoTypes = cargoTypes;
         this.production = production;
         this.flights = flights;
         this.schedule = schedule;
@@ -237,6 +247,58 @@ public class OrderSheetService {
     }
 
     /**
+     * UC-015 Main Flow steps 2–6: one more cargo order. An order that cannot be loaded in
+     * full is kept with a warning (AF-1); only planets with own FI and TR are origins (AF-2).
+     */
+    @Transactional
+    public OrderResult addCargo(int gameNumber, String username, int origin, String cargoType, int ships,
+                                int destination) {
+        return change(gameNumber, username, seat -> {
+            if (ships < 1) {
+                return new OrderResult.Rejected(NO_CARGO_SHIPS);
+            }
+            Optional<OrderSheet> existing = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+            Optional<CargoOrigin> from = cargo.of(seat.empire(), seat.turn(), existing).origin(origin);
+            if (from.isEmpty()) {
+                return new OrderResult.Rejected(NOT_AN_ORIGIN.formatted(origin));
+            }
+            if (destination == origin) {
+                return new OrderResult.Rejected(SAME_PLANET);
+            }
+            if (from.get().destinations().stream().noneMatch(d -> d.planet() == destination)) {
+                return new OrderResult.Rejected("There is no planet " + destination + ".");
+            }
+            Optional<CargoType> type = cargoTypes.findById(cargoType);
+            if (type.isEmpty()) {
+                return new OrderResult.Rejected("There is no cargo type " + cargoType + ".");
+            }
+            OrderSheet sheet = sheetFor(seat);
+            CargoOrder order = new CargoOrder();
+            order.setOriginPlanet(origin);
+            order.setCargoType(type.get());
+            order.setShipCount(ships);
+            order.setDestinationPlanet(destination);
+            sheet.addCargoOrder(order);
+            return changed(sheet);
+        });
+    }
+
+    /** UC-015: takes back one cargo order. */
+    @Transactional
+    public OrderResult removeCargo(int gameNumber, String username, long cargoId) {
+        return change(gameNumber, username, seat -> {
+            Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+            Optional<CargoOrder> order = sheet.stream().flatMap(s -> s.getCargoOrders().stream())
+                    .filter(o -> o.getId() == cargoId).findFirst();
+            if (order.isEmpty()) {
+                return new OrderResult.Rejected("This cargo order no longer exists.");
+            }
+            sheet.get().removeCargoOrder(order.get());
+            return changed(sheet.get());
+        });
+    }
+
+    /**
      * Any change to the sheet's orders (AF-2): a submitted sheet stays submitted and
      * submitted_at moves to the time of the change. Section use cases call this after
      * changing their orders.
@@ -299,6 +361,7 @@ public class OrderSheetService {
     private OrderSheetState state(Seat seat) {
         Game game = seat.empire().getGame();
         Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+        CargoPlan loading = cargo.of(seat.empire(), seat.turn(), sheet);
         List<BallotItem> ballots = votes.findByGameAndStatus(game, VoteStatus.OPEN).stream()
                 .sorted(Comparator.comparing((Vote v) -> v.getVoteType() != VoteType.GAME_LENGTH).thenComparing(Vote::getId))
                 .map(v -> new BallotItem(v.getId(), v.getVoteType(), v.getQuestion(), v.getMinValue(), v.getMaxValue(),
@@ -313,7 +376,7 @@ public class OrderSheetService {
                 seat.turn().getTurnNumber(), seat.turn().getDeadline(),
                 schedule.earlyStart(game, seat.turn()).orElse(null), sheet.map(OrderSheet::getStatus).orElse(null),
                 sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
-                production.of(seat.empire(), seat.turn(), sheet), flights.of(seat.empire(), seat.turn(), sheet), ballots,
-                issues(seat));
+                production.of(seat.empire(), seat.turn(), sheet, loading), flights.of(seat.empire(), seat.turn(), sheet, loading),
+                loading, ballots, issues(seat));
     }
 }

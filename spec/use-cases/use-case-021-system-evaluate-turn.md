@@ -96,7 +96,7 @@ Test class: `UC021SystemEvaluateTurn`; combat in `UC022SystemResolveCombat`.
 
 - [x] Main Flow step 1 covered (sheets PROCESSED, NMR counted and published; VACANT empires count as NMR without news)
 - [ ] Main Flow step 2 (relation orders, home planet changes, renames): comes with UC-016 and UC-017; relations, names and home planets carry over
-- [ ] Main Flow step 3 and 10 (cargo): comes with UC-015; shipments carry over unchanged
+- [x] Main Flow steps 3 and 10 covered in `UC015PlayerEnterCargoOrders`
 - [x] Main Flow step 4 covered for player flights; neutral flight plans come with UC-027
 - [x] Main Flow step 5 covered for player production (cut as in UC-013, "… runs short on …" news); neutral production plans come with UC-027
 - [x] Main Flow steps 6, 7 covered (revolts, revolutions, output, PM%, growth, HD, neutral PDU up to HD)

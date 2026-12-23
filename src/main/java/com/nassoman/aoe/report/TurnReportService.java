@@ -256,7 +256,7 @@ public class TurnReportService {
                 .map(c -> new TurnReport.Cargo(c.getCargoType().getCode(), StringUtils.capitalize(c.getCargoType().getGood().name().toLowerCase()),
                         c.getShipCount(), c.getOriginPlanet() + " " + planetNames.get(c.getOriginPlanet()),
                         c.getDestinationPlanet() + " " + planetNames.get(c.getDestinationPlanet()),
-                        "D+" + c.getTurnsRemaining())).toList();
+                        c.getTurnsRemaining() == 0 ? "D+0" : fleetStage(c.getTurnsRemaining()))).toList(); // D+0: waiting
     }
 
     private static TurnReport.Status status(List<PlanetTurnState> planets, Empire me, List<Fleet> ownFleets, EmpireTurnState state) {

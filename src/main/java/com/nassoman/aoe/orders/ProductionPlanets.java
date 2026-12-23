@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.model.galaxy.CargoGood;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.game.PlanetTurnState;
@@ -10,6 +11,7 @@ import com.nassoman.aoe.repository.game.PlanetTurnStateRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -22,15 +24,24 @@ class ProductionPlanets {
 
     private final GameTurnRepository turns;
     private final PlanetTurnStateRepository planets;
+    private final CargoPlanner cargo;
 
-    ProductionPlanets(GameTurnRepository turns, PlanetTurnStateRepository planets) {
+    ProductionPlanets(GameTurnRepository turns, PlanetTurnStateRepository planets, CargoPlanner cargo) {
         this.turns = turns;
         this.planets = planets;
+        this.cargo = cargo;
     }
 
     List<ProductionPlanet> of(Empire empire, GameTurn turn, Optional<OrderSheet> sheet) {
-        return owned(empire, turn).stream().map(p -> new ProductionPlanet(p.getPlanetNumber(), p.getName(), stock(p),
-                ProductionPlan.of(stock(p), ordered(sheet, p.getPlanetNumber())))).toList();
+        return of(empire, turn, sheet, cargo.of(empire, turn, sheet));
+    }
+
+    List<ProductionPlanet> of(Empire empire, GameTurn turn, Optional<OrderSheet> sheet, CargoPlan loading) {
+        return owned(empire, turn).stream().map(p -> {
+            PlanetStock stock = stock(p, loading.loadedAt(p.getPlanetNumber()));
+            return new ProductionPlanet(p.getPlanetNumber(), p.getName(), stock,
+                    ProductionPlan.of(stock, ordered(sheet, p.getPlanetNumber())));
+        }).toList();
     }
 
     List<PlanetTurnState> owned(Empire empire, GameTurn turn) {
@@ -39,10 +50,13 @@ class ProductionPlanets {
                 .orElse(List.of());
     }
 
-    /** BR-06 (goods loaded for cargo this turn) comes with UC-015. */
-    private static PlanetStock stock(PlanetTurnState p) {
-        return new PlanetStock(p.getWorkforce(), p.getFuel(), p.getOre(), p.getRare(), p.getFighterYards(),
-                p.getTransporterYards(), p.getPdu(), p.getHomeDefense());
+    /** BR-06: goods loaded onto cargo ships this turn (UC-015) are not available. */
+    private static PlanetStock stock(PlanetTurnState p, Map<CargoGood, Integer> loaded) {
+        return new PlanetStock(p.getWorkforce() - loaded.getOrDefault(CargoGood.WORKFORCE, 0),
+                p.getFuel() - loaded.getOrDefault(CargoGood.FUEL, 0), p.getOre() - loaded.getOrDefault(CargoGood.ORE, 0),
+                p.getRare() - loaded.getOrDefault(CargoGood.RARE, 0), p.getFighterYards() - loaded.getOrDefault(CargoGood.FY, 0),
+                p.getTransporterYards() - loaded.getOrDefault(CargoGood.TY, 0), p.getPdu() - loaded.getOrDefault(CargoGood.PDU, 0),
+                p.getHomeDefense());
     }
 
     static Production ordered(Optional<OrderSheet> sheet, int planetNumber) {

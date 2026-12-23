@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want to ship workforce, goods or facilities from one of my planets to another planet so that I can develop or supply it.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -86,9 +86,20 @@ Player opens the "Cargo" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–6)
-- [ ] AF-1, AF-2 covered
-- [ ] BR-01 … BR-09 covered
+Test class: `UC015PlayerEnterCargoOrders` (the order sheet, and loading and unloading in the evaluation, UC-021 steps 3 and 10).
+
+- [x] Main Flow covered (steps 1–6)
+- [x] AF-1, AF-2 covered
+- [x] BR-01 … BR-09 covered
+
+Decisions where the rules are silent (2026-12-23):
+
+- Orders load in the order they were entered, each from what the earlier ones left. The sheet shows for every order what it would load ("2 of 3 × C7 = 40 RARE") and keeps orders that cannot be loaded in full, with a warning (AF-1).
+- Every other planet is a destination, as for flights. Cargo travels like a fleet (distance table, D … D+3) and arrives with the evaluation of turn + distance.
+- Cargo is loaded first, so its TR are no longer free for flight orders; if flights were entered first and cargo takes their TR, the sheet warns that the flights will be cut.
+- Warnings, never errors: PDU below HD at the origin, too little room for FUEL/ORE/RARE at an own destination (as of the last report), no own FI at an own destination, and a destination that is not the empire's (BR-07).
+- Cargo that arrives where the owner has no FI waits in D+0 and is unloaded in a later evaluation once the owner has FI there. A neutral planet's cargo is unloaded if neutral FI are in orbit.
+- In the report, cargo one evaluation away shows "D" like a fleet; waiting cargo shows "D+0".
 
 ---
 
@@ -98,4 +109,4 @@ Player opens the "Cargo" section of the order sheet.
 
 | Page | Access |
 |------|--------|
-| Order sheet – Cargo | Authenticated player (own empire, open turn) |
+| Order sheet – Cargo (`/games/{gameNumber}/orders`, tab "Cargo") | Authenticated player (own empire, open turn) |

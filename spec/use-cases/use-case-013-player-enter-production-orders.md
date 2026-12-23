@@ -91,7 +91,7 @@ Test class: `UC013PlayerEnterProductionOrders`.
 - [x] Main Flow covered (steps 1–7)
 - [x] AF-1, AF-2 covered
 - [x] BR-01 … BR-05, BR-08 covered
-- [ ] BR-06 open until UC-015 (cargo loading): the stock does not yet subtract goods loaded this turn
+- [x] BR-06 covered in `UC015PlayerEnterCargoOrders` (the stock shown and checked is what is left after the cargo orders)
 - [ ] BR-07 open until UC-021 (evaluation), which builds the ships
 
 ---

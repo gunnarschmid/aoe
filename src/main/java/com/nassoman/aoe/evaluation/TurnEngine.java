@@ -5,6 +5,8 @@ import com.nassoman.aoe.model.communication.NewsItem;
 import com.nassoman.aoe.model.communication.NewsSource;
 import com.nassoman.aoe.model.communication.ReviewStatus;
 import com.nassoman.aoe.model.galaxy.PlanetDistance;
+import com.nassoman.aoe.model.galaxy.CargoGood;
+import com.nassoman.aoe.model.galaxy.CargoType;
 import com.nassoman.aoe.model.game.CargoShipment;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireStatus;
@@ -18,6 +20,7 @@ import com.nassoman.aoe.model.game.PlanetTurnState;
 import com.nassoman.aoe.model.game.PoliticalRelation;
 import com.nassoman.aoe.model.game.RuleVariant;
 import com.nassoman.aoe.model.game.TurnStatus;
+import com.nassoman.aoe.model.orders.CargoOrder;
 import com.nassoman.aoe.model.orders.FlightOrder;
 import com.nassoman.aoe.model.orders.OrderSheet;
 import com.nassoman.aoe.model.orders.OrderSheetStatus;
@@ -32,6 +35,7 @@ import com.nassoman.aoe.model.vote.VoteBallot;
 import com.nassoman.aoe.model.vote.VoteStatus;
 import com.nassoman.aoe.model.vote.VoteType;
 import com.nassoman.aoe.neutral.NeutralStrategies;
+import com.nassoman.aoe.orders.CargoLoading;
 import com.nassoman.aoe.orders.PlanetStock;
 import com.nassoman.aoe.orders.Production;
 import com.nassoman.aoe.orders.ProductionItem;
@@ -77,7 +81,7 @@ import java.util.stream.Collectors;
  * inside the caller's transaction, so an error leaves nothing behind (BR-02).
  * <p>
  * Not yet part of the evaluation, because their orders or rules come with their own use
- * cases: diplomacy, home planet changes and renames (UC-016, UC-017), cargo (UC-015), PP
+ * cases: diplomacy, home planet changes and renames (UC-016, UC-017), PP
  * spending (UC-017), neutral strategies' production and flights (UC-027). Their state is
  * carried over unchanged.
  */
@@ -148,14 +152,16 @@ public class TurnEngine {
         }
         Run run = new Run(turn);
         run.lockSheets();      // step 1
-        run.copySnapshot();    // steps 2 and 3: diplomacy, admin and cargo carry over for now
+        run.copySnapshot();    // step 2: diplomacy and admin carry over for now
+        run.loadCargo();       // step 3
         run.move();            // step 4
         run.produce();         // step 5
         run.revolts();         // step 6
         run.grow();            // step 7
         run.politicalPoints(); // step 8
         run.combat();          // step 9
-        run.save();            // step 10 (cargo unloading) comes with UC-015
+        run.unloadCargo();     // step 10
+        run.save();
         return run.finish();   // steps 11–13
     }
 
@@ -173,6 +179,7 @@ public class TurnEngine {
         private final Map<String, Integer> declared = new HashMap<>();
         private final List<PoliticalRelation> newRelations = new ArrayList<>();
         private final List<Fleet> fleetList = new ArrayList<>();
+        private final List<CargoShipment> shipments = new ArrayList<>();
         private final Map<Long, OrderSheet> orders = new LinkedHashMap<>();
         private final Map<Long, Integer> distance = new HashMap<>();
 
@@ -255,7 +262,43 @@ public class TurnEngine {
                 shipment.setOriginPlanet(old.getOriginPlanet());
                 shipment.setDestinationPlanet(old.getDestinationPlanet());
                 shipment.setTurnsRemaining(old.getTurnsRemaining());
-                cargo.save(shipment);
+                shipments.add(shipment);
+            }
+        }
+
+        /**
+         * Step 3, UC-015 BR-01 … BR-04: whole ships only, one TR each, with own FI in orbit;
+         * the goods and TR leave the origin before production and flights.
+         */
+        void loadCargo() {
+            for (OrderSheet sheet : orders.values()) {
+                Empire empire = sheet.getEmpire();
+                for (CargoOrder order : sheet.getCargoOrders().stream().sorted(Comparator.comparing(CargoOrder::getId)).toList()) {
+                    PlanetTurnState planet = planets.get(order.getOriginPlanet());
+                    Fleet orbit = orbit(empire, order.getOriginPlanet(), false);
+                    if (planet == null || !same(planet.getOwner(), empire) || orbit == null || orbit.getFighters() == 0
+                            || order.getOriginPlanet() == order.getDestinationPlanet()) {
+                        continue;
+                    }
+                    CargoType type = order.getCargoType();
+                    int available = CargoLoading.amount(planet, type.getGood());
+                    int ships = CargoLoading.ships(order.getShipCount(), orbit.getTransporters(), available,
+                            type.getQuantityPerShip());
+                    if (ships == 0) {
+                        continue;
+                    }
+                    CargoLoading.setAmount(planet, type.getGood(), available - ships * type.getQuantityPerShip());
+                    orbit.setTransporters(orbit.getTransporters() - ships);
+                    CargoShipment shipment = new CargoShipment();
+                    shipment.setGame(game);
+                    shipment.setTurn(turn);
+                    shipment.setCargoType(type);
+                    shipment.setShipCount(ships);
+                    shipment.setOriginPlanet(order.getOriginPlanet());
+                    shipment.setDestinationPlanet(order.getDestinationPlanet());
+                    shipment.setTurnsRemaining(distance(order.getOriginPlanet(), order.getDestinationPlanet()) + 1);
+                    shipments.add(shipment);
+                }
             }
         }
 
@@ -278,6 +321,9 @@ public class TurnEngine {
                     fleetList.add(fleet(empire, order.getOriginPlanet(), order.getDestinationPlanet(),
                             distance(order.getOriginPlanet(), order.getDestinationPlanet()) + 1, false, fighters, transporters));
                 }
+            }
+            for (CargoShipment shipment : shipments) {
+                shipment.setTurnsRemaining(Math.max(0, shipment.getTurnsRemaining() - 1));
             }
             for (Fleet fleet : fleetList) {
                 if (fleet.getTurnsRemaining() > 0) {
@@ -495,7 +541,35 @@ public class TurnEngine {
             }
         }
 
+        /**
+         * Step 10, UC-015 BR-03, BR-06 … BR-08: arrived cargo is unloaded where the planet's
+         * owner has own FI in orbit; goods and ships (as TR) go to that owner, FUEL/ORE/RARE
+         * only up to the storage. Other cargo waits in D+0.
+         */
+        void unloadCargo() {
+            for (CargoShipment shipment : List.copyOf(shipments)) {
+                PlanetTurnState planet = planets.get(shipment.getDestinationPlanet());
+                Fleet orbit = shipment.getTurnsRemaining() == 0 && planet != null
+                        ? orbit(planet.getOwner(), planet.getPlanetNumber(), false) : null;
+                if (orbit == null || orbit.getFighters() == 0) {
+                    continue;
+                }
+                CargoGood good = shipment.getCargoType().getGood();
+                int stock = CargoLoading.amount(planet, good);
+                int load = shipment.getShipCount() * shipment.getCargoType().getQuantityPerShip();
+                int after = stock + load;
+                if (CargoLoading.stored(good)) {
+                    int storage = CargoLoading.amount(planet, CargoLoading.plantsFor(good)) * Economy.STORAGE_PER_PLANT;
+                    after = Math.max(stock, Math.min(after, storage));
+                }
+                CargoLoading.setAmount(planet, good, after);
+                orbit.setTransporters(orbit.getTransporters() + shipment.getShipCount());
+                shipments.remove(shipment);
+            }
+        }
+
         void save() {
+            cargo.saveAll(shipments);
             planetStates.saveAll(planets.values());
             empireStates.saveAll(states.values());
             relations.saveAll(newRelations);
