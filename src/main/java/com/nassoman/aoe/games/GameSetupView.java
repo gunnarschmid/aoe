@@ -6,8 +6,10 @@ import com.nassoman.aoe.neutral.NeutralStrategies;
 import com.nassoman.aoe.neutral.NeutralStrategy;
 import com.nassoman.aoe.ui.BrowserTime;
 import com.nassoman.aoe.ui.PublicPage;
+import com.nassoman.aoe.waitinglist.GameWishes;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.datetimepicker.DateTimePicker;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.grid.GridMultiSelectionModel;
@@ -19,6 +21,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.router.BeforeEnterEvent;
@@ -52,15 +55,18 @@ import java.util.stream.Collectors;
 @PermitAll
 public class GameSetupView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    /** Main Flow step 3: the suggested first deadline is a week ahead, in the evening. */
-    static final int DEFAULT_DAYS_AHEAD = 7;
+    /** Main Flow step 3: the suggested first deadline is the days between turns ahead, in the evening. */
     static final LocalTime DEFAULT_DEADLINE_TIME = LocalTime.of(20, 0);
+    static final String EARLY_HINT = "One hour after the last change, if all players have submitted.";
 
     static final String LIST_CHANGED = "The waiting list has changed. Check the players again.";
     static final String ALREADY_STARTED = "The game has already been started.";
 
     final Grid<SetupCandidate> players = new Grid<>();
     final Paragraph chosen = new Paragraph();
+    final Div wishSummary = new Div();
+    final IntegerField turnInterval = new IntegerField("Days between turns");
+    final Checkbox earlyEvaluation = new Checkbox("Evaluate early when all orders are in");
     final DateTimePicker deadline = new DateTimePicker("First deadline");
     final RadioButtonGroup<String> strategy = new RadioButtonGroup<>("Neutral planets");
     final TextArea ruleQuestions = new TextArea("Rule questions");
@@ -73,6 +79,10 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
     private GameRole role;
     private boolean enoughPlayers;
     private ZoneId zone;
+    /** Main Flow step 3: proposals follow the chosen players until the game master changes the field. */
+    private boolean intervalTouched;
+    private boolean earlyTouched;
+    private boolean deadlineTouched;
     private String title = "Set up game | Ashes of Empire";
 
     public GameSetupView(GameSetupService service, NeutralStrategies strategies, AuthenticationContext authentication) {
@@ -123,6 +133,7 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         players.addColumn(SetupCandidate::username).setHeader("Player").setAutoWidth(true).setFlexGrow(0);
         players.addColumn(c -> c.preferences().isEmpty() ? "No wishes"
                 : c.preferences().stream().map(planet).collect(Collectors.joining(", "))).setHeader("Home planet wishes").setFlexGrow(1);
+        players.addColumn(c -> wishes(c.wishes())).setHeader("Game wishes").setAutoWidth(true).setFlexGrow(0);
         players.setAllRowsVisible(true);
         players.setEmptyStateText("Nobody is waiting for a new game.");
         players.addClassName("setup-players");
@@ -130,11 +141,30 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
                 ? "The first " + GameSetupService.EMPIRES + " players on the waiting list are proposed. Untick a player and tick another one to swap them."
                 : "The first " + GameSetupService.EMPIRES + " players on the waiting list are proposed.");
         chosen.addClassName("setup-chosen");
-        loadPlayers();
+        wishSummary.addClassName("setup-wishes");
 
         // Main Flow step 3
-        LocalDate day = LocalDate.now(zone).plusDays(DEFAULT_DAYS_AHEAD);
-        deadline.setValue(LocalDateTime.of(day, DEFAULT_DEADLINE_TIME));
+        intervalTouched = false;
+        earlyTouched = false;
+        deadlineTouched = false;
+        turnInterval.setMin(GameSettings.MIN_DAYS);
+        turnInterval.setMax(GameSettings.MAX_DAYS);
+        turnInterval.setSuffixComponent(new Span("days"));
+        turnInterval.setHelperText("1–28. Each new deadline is this many days after the previous evaluation.");
+        turnInterval.setRequiredIndicatorVisible(true);
+        turnInterval.setI18n(new IntegerField.IntegerFieldI18n().setBadInputErrorMessage(GameSetupService.BAD_INTERVAL)
+                .setMinErrorMessage(GameSetupService.BAD_INTERVAL).setMaxErrorMessage(GameSetupService.BAD_INTERVAL)
+                .setRequiredErrorMessage(GameSetupService.BAD_INTERVAL));
+        turnInterval.addClassName("setup-interval");
+        turnInterval.addValueChangeListener(e -> {
+            if (e.isFromClient()) {
+                intervalTouched = true;
+            }
+            proposeDeadline();
+        });
+        earlyEvaluation.setHelperText(EARLY_HINT);
+        earlyEvaluation.addValueChangeListener(e -> earlyTouched |= e.isFromClient());
+        deadline.addValueChangeListener(e -> deadlineTouched |= e.isFromClient());
         deadline.setMin(LocalDateTime.now(zone));
         deadline.setHelperText("Your time zone: " + zone.getId() + ". Orders for turn 1 are due then.");
         deadline.setRequiredIndicatorVisible(true);
@@ -151,14 +181,17 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         ruleQuestions.setMaxLength(GameSetupService.EMPIRES * GameSetupService.MAX_QUESTION_LENGTH);
         ruleQuestions.addClassName("setup-rule-questions");
 
-        Div form = new Div(deadline, strategy, ruleQuestions);
+        loadPlayers();
+        proposeDeadline();
+
+        Div form = new Div(turnInterval, earlyEvaluation, deadline, strategy, ruleQuestions);
         form.addClassName("setup-form");
 
         RouterLink cancel = new RouterLink("Back to the game", GameAdminView.class, GameAdminView.game(gameNumber));
         Div footer = new Div(cancel, new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
         footer.addClassName("public-page-footer");
 
-        addContent(new H2("Players"), playersIntro, players, chosen, new H2("Rules"), form);
+        addContent(new H2("Players"), playersIntro, players, chosen, wishSummary, new H2("Game settings"), form);
         if (role.canChange()) {
             start.addThemeVariants(ButtonVariant.PRIMARY);
             start.addClickListener(e -> start());
@@ -166,6 +199,8 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
             actions.addClassName("public-page-actions");
             addContent(actions);
         } else {
+            turnInterval.setReadOnly(true);
+            earlyEvaluation.setReadOnly(true);
             deadline.setReadOnly(true);
             strategy.setReadOnly(true);
             ruleQuestions.setReadOnly(true);
@@ -224,16 +259,62 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
             chosen.setText(count + " of " + GameSetupService.EMPIRES + " players chosen.");
         }
         start.setEnabled(enoughPlayers && count == GameSetupService.EMPIRES);
+        proposeSettings();
+    }
+
+    /** BR-12: the wishes of the chosen players, and step 3: the settings they suggest. */
+    private void proposeSettings() {
+        List<SetupCandidate> chosenPlayers = role.canChange() ? List.copyOf(players.getSelectedItems())
+                : players.getListDataView().getItems().limit(GameSetupService.EMPIRES).toList();
+        WishSummary summary = WishSummary.of(chosenPlayers.stream().map(SetupCandidate::wishes).toList());
+        wishSummary.removeAll();
+        Span heading = new Span("Wishes of the chosen players");
+        heading.addClassName("setup-wishes-heading");
+        wishSummary.add(heading, new Span(summary.describeDays()), new Span(summary.describeEarly()));
+        GameSettings proposal = summary.proposal();
+        if (!intervalTouched) {
+            turnInterval.setValue(proposal.turnIntervalDays());
+        }
+        if (!earlyTouched) {
+            earlyEvaluation.setValue(proposal.earlyEvaluation());
+        }
+    }
+
+    /** Step 3: the first deadline is the days between turns ahead at 20:00, until the game master sets it. */
+    private void proposeDeadline() {
+        Integer days = turnInterval.getValue();
+        if (deadlineTouched || days == null || days < GameSettings.MIN_DAYS || days > GameSettings.MAX_DAYS) {
+            return;
+        }
+        deadline.setValue(LocalDateTime.of(LocalDate.now(zone).plusDays(days), DEFAULT_DEADLINE_TIME));
+    }
+
+    /** "7 days · early: yes", or "–" without wishes. */
+    static String wishes(GameWishes wishes) {
+        if (wishes.isEmpty()) {
+            return "–";
+        }
+        List<String> parts = new ArrayList<>();
+        if (wishes.turnIntervalDays() != null) {
+            parts.add(wishes.turnIntervalDays() + (wishes.turnIntervalDays() == 1 ? " day" : " days"));
+        }
+        if (wishes.earlyEvaluation() != null) {
+            parts.add("early: " + (wishes.earlyEvaluation() ? "yes" : "no"));
+        }
+        return String.join(" · ", parts);
     }
 
     private void start() {
         deadline.setInvalid(false);
         ruleQuestions.setInvalid(false);
+        turnInterval.setInvalid(false);
+        Integer days = turnInterval.getValue();
         List<Long> entryIds = players.getSelectedItems().stream().map(SetupCandidate::entryId).toList();
         List<String> questions = Arrays.asList(ruleQuestions.getValue().split("\\R"));
         StartGameResult result = service.start(gameNumber, authentication.getPrincipalName().orElse(null), entryIds,
                 deadline.getValue() == null ? null : deadline.getValue().atZone(zone).toInstant(),
-                strategy.getValue(), questions);
+                strategy.getValue(), questions,
+                new GameSettings(days == null ? 0 : days, earlyEvaluation.getValue()));
         switch (result) {
             case StartGameResult.Started started -> {
                 getUI().ifPresent(ui -> ui.navigate(GameAdminView.class, GameAdminView.game(started.gameNumber())));
@@ -257,6 +338,10 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         if (errors.containsKey(Field.DEADLINE)) {
             deadline.setErrorMessage(errors.get(Field.DEADLINE));
             deadline.setInvalid(true);
+        }
+        if (errors.containsKey(Field.TURN_INTERVAL)) {
+            turnInterval.setErrorMessage(errors.get(Field.TURN_INTERVAL));
+            turnInterval.setInvalid(true);
         }
         if (errors.containsKey(Field.RULE_QUESTIONS)) {
             ruleQuestions.setErrorMessage(errors.get(Field.RULE_QUESTIONS));

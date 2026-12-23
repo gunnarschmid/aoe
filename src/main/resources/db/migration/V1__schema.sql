@@ -194,13 +194,18 @@ CREATE TABLE game (
     end_reason          VARCHAR(20),
     winner_empire_id    BIGINT,
     neutral_strategy    VARCHAR(30)  NOT NULL DEFAULT 'CLASSIC',
+    -- UC-011 BR-13: days from the end of an evaluation to the next deadline
+    turn_interval_days  INT          NOT NULL DEFAULT 7,
+    -- UC-020 AF-2: evaluate one hour after the last change once all orders are in
+    early_evaluation    BOOLEAN      NOT NULL DEFAULT FALSE,
     random_seed         BIGINT       NOT NULL,
     CONSTRAINT pk_game PRIMARY KEY (id),
     CONSTRAINT uq_game_number UNIQUE (game_number),
     CONSTRAINT fk_game_master FOREIGN KEY (game_master_user_id) REFERENCES app_user (id),
     CONSTRAINT ck_game_status CHECK (status IN ('SETUP', 'ACTIVE', 'ENDED')),
     CONSTRAINT ck_game_end_reason CHECK (end_reason IS NULL OR end_reason IN ('TURN_LIMIT', 'PLANET_VICTORY', 'MAJORITY_ABORT', 'GM_ABORT')),
-    CONSTRAINT ck_game_planned_turns CHECK (planned_turn_count IS NULL OR planned_turn_count BETWEEN 10 AND 30)
+    CONSTRAINT ck_game_planned_turns CHECK (planned_turn_count IS NULL OR planned_turn_count BETWEEN 10 AND 30),
+    CONSTRAINT ck_game_turn_interval CHECK (turn_interval_days BETWEEN 1 AND 28)
 );
 
 CREATE TABLE game_turn (

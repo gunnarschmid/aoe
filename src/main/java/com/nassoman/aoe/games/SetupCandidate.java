@@ -1,5 +1,7 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.waitinglist.GameWishes;
+
 import java.io.Serializable;
 import java.util.List;
 
@@ -9,6 +11,7 @@ import java.util.List;
  * @param position    1-based place among the candidates, in join order
  * @param preferences home planet numbers, most wanted first
  */
-public record SetupCandidate(long entryId, int position, String username, List<Integer> preferences)
+public record SetupCandidate(long entryId, int position, String username, List<Integer> preferences,
+                             GameWishes wishes)
         implements Serializable {
 }

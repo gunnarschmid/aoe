@@ -10,6 +10,7 @@ import com.nassoman.aoe.model.galaxy.PlanetTemplate;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.waitinglist.HomePlanetPreference;
 import com.nassoman.aoe.model.waitinglist.WaitingListEntry;
+import com.nassoman.aoe.waitinglist.GameWishes;
 import com.nassoman.aoe.model.waitinglist.WaitingListStatus;
 import com.nassoman.aoe.model.waitinglist.WaitingListType;
 import com.nassoman.aoe.neutral.NeutralStrategies;
@@ -57,6 +58,7 @@ public class GameSetupService {
     static final String CHOOSE_EIGHT = "Choose exactly " + EMPIRES + " players.";
     static final String NO_DEADLINE = "Enter the first deadline.";
     static final String DEADLINE_IN_PAST = "The deadline must be in the future.";
+    static final String BAD_INTERVAL = "Enter 1 to 28 days.";
     static final String QUESTION_TOO_LONG = "At most " + MAX_QUESTION_LENGTH + " characters per question.";
 
     private static final Logger log = LoggerFactory.getLogger(GameSetupService.class);
@@ -131,7 +133,8 @@ public class GameSetupService {
             String strategy = NeutralStrategies.RANDOM.equals(game.getNeutralStrategy()) ? "Random"
                     : strategies.find(game.getNeutralStrategy()).map(s -> s.label()).orElse(game.getNeutralStrategy());
             return new GameOverview(game.getGameNumber(), game.getName(), game.getStatus(), game.getCurrentTurnNumber(),
-                    game.getGameMaster().getUsername(), strategy, deadline, seats);
+                    game.getGameMaster().getUsername(), strategy, deadline, game.getTurnIntervalDays(),
+                    game.isEarlyEvaluation(), seats);
         });
     }
 
@@ -148,7 +151,8 @@ public class GameSetupService {
             candidates.add(new SetupCandidate(entry.getId(), candidates.size() + 1, entry.getUser().getUsername(),
                     entry.getPreferences().stream()
                             .sorted(Comparator.comparingInt(HomePlanetPreference::getPreferenceRank))
-                            .map(HomePlanetPreference::getPlanetNumber).toList()));
+                            .map(HomePlanetPreference::getPlanetNumber).toList(),
+                    new GameWishes(entry.getTurnIntervalWish(), entry.getEarlyEvaluationWish())));
         }
         return candidates;
     }
@@ -163,6 +167,12 @@ public class GameSetupService {
      */
     public StartGameResult start(int gameNumber, String username, List<Long> entryIds, Instant deadline,
                                  String strategy, List<String> ruleQuestions) {
+        return start(gameNumber, username, entryIds, deadline, strategy, ruleQuestions, GameSettings.DEFAULT);
+    }
+
+    /** Main Flow steps 3–12 with the game settings the game master decided (BR-13). */
+    public StartGameResult start(int gameNumber, String username, List<Long> entryIds, Instant deadline,
+                                 String strategy, List<String> ruleQuestions, GameSettings settings) {
         Map<Field, String> errors = new EnumMap<>(Field.class);
         Set<Long> chosen = new HashSet<>(entryIds == null ? List.of() : entryIds);
         if (chosen.size() != EMPIRES || entryIds.size() != EMPIRES) {
@@ -172,6 +182,9 @@ public class GameSetupService {
             errors.put(Field.DEADLINE, NO_DEADLINE);
         } else if (!deadline.isAfter(Instant.now(clock))) {
             errors.put(Field.DEADLINE, DEADLINE_IN_PAST); // AF-2
+        }
+        if (settings == null || !settings.validDays()) {
+            errors.put(Field.TURN_INTERVAL, BAD_INTERVAL); // AF-2
         }
         List<String> questions = (ruleQuestions == null ? List.<String>of() : ruleQuestions).stream()
                 .filter(Objects::nonNull).map(String::strip).filter(q -> !q.isEmpty()).toList();
@@ -199,6 +212,8 @@ public class GameSetupService {
                 if (seated.size() != EMPIRES) {
                     return new StartGameResult.ListChanged(); // withdrawn, assigned elsewhere, or BR-07
                 }
+                game.setTurnIntervalDays(settings.turnIntervalDays()); // step 5
+                game.setEarlyEvaluation(settings.earlyEvaluation());
                 turnZero.create(game, seated, deadline, strategy, questions);
                 log.info("Game {} started by its game master with {} empires", gameNumber, EMPIRES);
                 return new StartGameResult.Started(gameNumber);

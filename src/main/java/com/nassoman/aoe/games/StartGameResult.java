@@ -7,7 +7,7 @@ import java.util.Map;
  */
 public sealed interface StartGameResult {
 
-    enum Field { PLAYERS, DEADLINE, RULE_QUESTIONS }
+    enum Field { PLAYERS, DEADLINE, TURN_INTERVAL, RULE_QUESTIONS }
 
     /** Validation failed (AF-1, AF-2); nothing changed. */
     record Invalid(Map<Field, String> errors) implements StartGameResult {

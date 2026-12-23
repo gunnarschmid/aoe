@@ -64,6 +64,14 @@ public class Game extends AbstractEntity {
     @Column(name = "neutral_strategy", nullable = false, length = 30)
     private String neutralStrategy = "CLASSIC";
 
+    /** UC-011 BR-13: days from the end of an evaluation to the next deadline, 1–28. */
+    @Column(name = "turn_interval_days", nullable = false)
+    private int turnIntervalDays = 7;
+
+    /** UC-020 AF-2: evaluate one hour after the last change once all orders are in. */
+    @Column(name = "early_evaluation", nullable = false)
+    private boolean earlyEvaluation;
+
     @Column(name = "random_seed", nullable = false)
     private long randomSeed;
 
@@ -161,6 +169,22 @@ public class Game extends AbstractEntity {
 
     public String getNeutralStrategy() {
         return neutralStrategy;
+    }
+
+    public int getTurnIntervalDays() {
+        return turnIntervalDays;
+    }
+
+    public void setTurnIntervalDays(int turnIntervalDays) {
+        this.turnIntervalDays = turnIntervalDays;
+    }
+
+    public boolean isEarlyEvaluation() {
+        return earlyEvaluation;
+    }
+
+    public void setEarlyEvaluation(boolean earlyEvaluation) {
+        this.earlyEvaluation = earlyEvaluation;
     }
 
     public void setNeutralStrategy(String neutralStrategy) {

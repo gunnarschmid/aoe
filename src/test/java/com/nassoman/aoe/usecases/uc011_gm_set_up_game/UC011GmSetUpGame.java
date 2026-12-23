@@ -43,10 +43,19 @@ import com.nassoman.aoe.repository.user.AppUserRepository;
 import com.nassoman.aoe.repository.vote.VoteRepository;
 import com.nassoman.aoe.repository.waitinglist.WaitingListEntryRepository;
 import com.nassoman.aoe.usecases.uc028_visitor_register_account.RecordingMailer;
+import com.nassoman.aoe.waitinglist.GameWishes;
 import com.nassoman.aoe.waitinglist.WaitingListService;
+import com.nassoman.aoe.games.GameSettings;
+import com.nassoman.aoe.games.WishSummary;
+import com.nassoman.aoe.games.StartGameResult.Field;
 import com.vaadin.browserless.SpringBrowserlessTest;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
+import com.vaadin.flow.component.html.DescriptionList;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.textfield.IntegerField;
+import com.vaadin.flow.component.textfield.NumberFieldTester;
 import com.vaadin.flow.component.datetimepicker.DateTimePicker;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.Paragraph;
@@ -68,6 +77,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
@@ -76,6 +87,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -191,6 +203,147 @@ class UC011GmSetUpGame extends SpringBrowserlessTest {
         assertThat(seatedPlayers()).contains("India").doesNotContain("Charlie");
         assertThat(entryOf("Charlie").getStatus()).isEqualTo(WaitingListStatus.WAITING);
         assertThat(entryOf("India").getStatus()).isEqualTo(WaitingListStatus.ASSIGNED);
+    }
+
+    @Test
+    void mainFlow_step1_playersWithTheirGameWishes() {
+        wish("Alpha", 7, true);
+        wish("Bravo", null, false);
+
+        assertThat(service.candidates(gameNumber)).extracting(SetupCandidate::wishes).startsWith(
+                new GameWishes(7, true), new GameWishes(null, false), GameWishes.NONE);
+
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+        @SuppressWarnings("unchecked") Grid<SetupCandidate> grid = $(Grid.class).single();
+        assertThat(grid.getColumns().getLast().getHeaderText()).isEqualTo("Game wishes");
+        assertThat(List.of(0, 1, 2)).extracting(row -> test(grid).getCellText(row, 3))
+                .containsExactly("7 days · early: yes", "early: no", "–");
+    }
+
+    @Test
+    void mainFlow_step2_wishSummaryFollowsTheChosenPlayers() {
+        wish("Alpha", 5, true);
+        wish("Bravo", 14, true);
+        wish("Charlie", 7, false);
+        wish("India", 28, false);
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+        assertThat(wishLines()).containsExactly("Wishes of the chosen players",
+                "Days between turns: 5–14, median 7 (3 wishes)", "Early evaluation: 2 yes, 1 no, 5 no preference");
+
+        @SuppressWarnings("unchecked") Grid<SetupCandidate> grid = $(Grid.class).single();
+        test(grid).deselect(0); // Alpha
+        test(grid).select(8);   // India
+
+        assertThat(wishLines()).contains("Days between turns: 7–28, median 14 (3 wishes)",
+                "Early evaluation: 1 yes, 2 no, 5 no preference");
+    }
+
+    @Test
+    void mainFlow_step3_settingsProposedFromTheWishes() {
+        wish("Alpha", 10, true);
+        wish("Bravo", 14, true);
+        wish("Charlie", null, false);
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+
+        assertThat(intervalField().getValue()).as("median of 10 and 14").isEqualTo(12);
+        assertThat(earlyBox().getValue()).as("2 yes, 1 no").isTrue();
+        assertThat(deadlinePicker().getValue())
+                .isEqualTo(LocalDateTime.of(LocalDate.now(UTC).plusDays(12), LocalTime.of(20, 0)));
+    }
+
+    @Test
+    void mainFlow_step3_withoutWishesSevenDaysAndNoEarlyEvaluation() {
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+
+        assertThat(intervalField().getValue()).isEqualTo(7);
+        assertThat(earlyBox().getValue()).isFalse();
+        assertThat(wishLines()).contains("Days between turns: no wishes", "Early evaluation: 0 yes, 0 no, 8 no preference");
+        assertThat(deadlinePicker().getValue())
+                .isEqualTo(LocalDateTime.of(LocalDate.now(UTC).plusDays(7), LocalTime.of(20, 0)));
+    }
+
+    @Test
+    void mainFlow_step3_deadlineFollowsTheDaysUntilTheGameMasterSetsIt() {
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+
+        new NumberFieldTester<>(intervalField()).setValue(14);
+        assertThat(deadlinePicker().getValue().toLocalDate()).isEqualTo(LocalDate.now(UTC).plusDays(14));
+
+        LocalDateTime own = LocalDateTime.of(LocalDate.now(UTC).plusDays(3), LocalTime.of(18, 0));
+        test(deadlinePicker()).setValue(own);
+        new NumberFieldTester<>(intervalField()).setValue(21);
+        assertThat(deadlinePicker().getValue()).as("kept").isEqualTo(own);
+    }
+
+    @Test
+    void mainFlow_step3_choicesOfTheGameMasterSurviveSwaps() {
+        wish("India", 28, true);
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+        new NumberFieldTester<>(intervalField()).setValue(10);
+
+        @SuppressWarnings("unchecked") Grid<SetupCandidate> grid = $(Grid.class).single();
+        test(grid).deselect(0);
+        test(grid).select(8); // India: 28 days, yes
+
+        assertThat(intervalField().getValue()).isEqualTo(10);
+        assertThat(earlyBox().getValue()).as("not touched, so it follows").isTrue();
+    }
+
+    @Test
+    void mainFlow_step5_settingsAreStoredWithTheGame() {
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+        new NumberFieldTester<>(intervalField()).setValue(10);
+        test(earlyBox()).click();
+        test($(Button.class).withText("Start game").single()).click();
+
+        Game game = game();
+        assertThat(game.getTurnIntervalDays()).isEqualTo(10);
+        assertThat(game.isEarlyEvaluation()).isTrue();
+        assertThat(getCurrentView()).isInstanceOf(GameAdminView.class);
+        assertThat($(DescriptionList.class).withClassName("game-facts").single().getElement().getTextRecursively())
+                .contains("Days between turns10", "Early evaluationOn");
+    }
+
+    @Test
+    void af2_daysBetweenTurnsFrom1To28() {
+        assertThat(service.start(gameNumber, "Hydra", firstEight(), nextWeek(), NeutralStrategies.DEFAULT, List.of(),
+                new GameSettings(0, false)))
+                .isEqualTo(new StartGameResult.Invalid(Map.of(Field.TURN_INTERVAL, "Enter 1 to 28 days.")));
+        assertThat(service.start(gameNumber, "Hydra", firstEight(), nextWeek(), NeutralStrategies.DEFAULT, List.of(),
+                new GameSettings(29, false))).isInstanceOf(StartGameResult.Invalid.class);
+        assertThat(game().getStatus()).isEqualTo(GameStatus.SETUP);
+
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+        new NumberFieldTester<>(intervalField()).clear();
+        test($(Button.class).withText("Start game").single()).click();
+        assertThat(intervalField().isInvalid()).isTrue();
+        assertThat(intervalField().getErrorMessage()).isEqualTo("Enter 1 to 28 days.");
+        assertThat(game().getStatus()).isEqualTo(GameStatus.SETUP);
+    }
+
+    @Test
+    void br12_onlyTheChosenEightCountAndMissingWishesAreNoPreference() {
+        WishSummary summary = WishSummary.of(List.of(new GameWishes(5, null), new GameWishes(10, true), GameWishes.NONE));
+
+        assertThat(summary.median()).as("5 and 10, rounded down").isEqualTo(7);
+        assertThat(summary.describeDays()).isEqualTo("Days between turns: 5–10, median 7 (2 wishes)");
+        assertThat(summary.describeEarly()).isEqualTo("Early evaluation: 1 yes, 0 no, 2 no preference");
+        assertThat(WishSummary.of(List.of(new GameWishes(7, null))).describeDays()).isEqualTo("Days between turns: 7 (1 wish)");
+
+        wish("India", 1, false); // ninth, not chosen
+        navigate("games/" + gameNumber + "/setup", GameSetupView.class);
+        assertThat(wishLines()).contains("Days between turns: no wishes");
+    }
+
+    @Test
+    void br13_wishesAreOnlyAProposal() {
+        assertThat(WishSummary.of(List.of(new GameWishes(null, true), new GameWishes(null, false))).proposal())
+                .as("a tie proposes off").isEqualTo(new GameSettings(7, false));
+
+        wish("Alpha", 3, true);
+        start(firstEight(), NeutralStrategies.DEFAULT, List.of());
+        assertThat(game().getTurnIntervalDays()).as("the default of the plain start").isEqualTo(7);
+        assertThat(game().isEarlyEvaluation()).isFalse();
     }
 
     @Test
@@ -536,6 +689,8 @@ class UC011GmSetUpGame extends SpringBrowserlessTest {
         assertThat($(DateTimePicker.class).single().isReadOnly()).isTrue();
         assertThat($(RadioButtonGroup.class).single().isReadOnly()).isTrue();
         assertThat($(TextArea.class).single().isReadOnly()).isTrue();
+        assertThat(intervalField().isReadOnly()).isTrue();
+        assertThat(earlyBox().isReadOnly()).isTrue();
         assertThat($(Grid.class).single().getListDataView().getItemCount()).isEqualTo(8);
     }
 
@@ -567,6 +722,28 @@ class UC011GmSetUpGame extends SpringBrowserlessTest {
     private void start(List<Long> entryIds, String strategy, List<String> questions) {
         assertThat(service.start(gameNumber, "Hydra", entryIds, nextWeek(), strategy, questions))
                 .isInstanceOf(StartGameResult.Started.class);
+    }
+
+    private void wish(String username, Integer days, Boolean early) {
+        jdbc.update("UPDATE waiting_list_entry SET turn_interval_wish = ?, early_evaluation_wish = ? "
+                + "WHERE user_id = (SELECT id FROM app_user WHERE username = ?)", days, early, username);
+    }
+
+    private List<String> wishLines() {
+        return $(Div.class).withClassName("setup-wishes").single().getChildren()
+                .map(c -> c.getElement().getText()).toList();
+    }
+
+    private IntegerField intervalField() {
+        return $(IntegerField.class).withCaption("Days between turns").single();
+    }
+
+    private Checkbox earlyBox() {
+        return $(Checkbox.class).withCaption("Evaluate early when all orders are in").single();
+    }
+
+    private DateTimePicker deadlinePicker() {
+        return $(DateTimePicker.class).single();
     }
 
     private List<Long> firstEight() {

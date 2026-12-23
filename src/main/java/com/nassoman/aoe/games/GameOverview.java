@@ -12,6 +12,7 @@ import java.util.List;
  * @param deadline the deadline of the open turn, or null
  */
 public record GameOverview(int gameNumber, String name, GameStatus status, int currentTurn, String gameMaster,
-                           String neutralStrategy, Instant deadline, List<EmpireSummary> empires)
+                           String neutralStrategy, Instant deadline, int turnIntervalDays, boolean earlyEvaluation,
+                           List<EmpireSummary> empires)
         implements Serializable {
 }

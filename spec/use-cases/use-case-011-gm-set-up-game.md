@@ -6,10 +6,8 @@
 
 **Goal:** As the game master of a new game, I want to fill it with eight waiting players and start it so that each receives their starting position and can submit the first turn.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22 (additions 2026-12-23)
-
-> **Additions of 2026-12-23 (pending):** the players' game wishes on the set-up page, the days between turns and the early-evaluation switch (Main Flow steps 1–3 and 5, AF-2, BR-12, BR-13). Everything else is implemented and tested.
 
 ---
 
@@ -130,14 +128,14 @@ GM clicks "Set up game" on the administration page of the game.
 - [x] Main Flow covered (steps 1–13)
 - [x] AF-1, AF-2, AF-3, AF-4, AF-5 covered
 - [x] BR-01 … BR-11 covered
-- [ ] Main Flow steps 1–3 and 5 with game wishes and settings; AF-2 for the days between turns
-- [ ] BR-12, BR-13 covered
+- [x] Main Flow steps 1–3 and 5 with game wishes and settings; AF-2 for the days between turns
+- [x] BR-12, BR-13 covered (using the days and early evaluation during the game is UC-020 and UC-021)
 
 ---
 
 ## UI Surface
 
-- Game set-up page (`/games/N/setup`): the waiting players with number, username and home planet wishes, the first eight ticked; "N of 8 players chosen."; a wish column per player ("7 days · early: yes", or "–") and the wish summary for the chosen eight; "Days between turns" (number field, 1–28); "Evaluate early when all orders are in" (checkbox, with the hint "One hour after the last change, if all players have submitted."); first deadline (date and time, with the time zone shown); neutral planets as a choice of the registered strategies with a short description each, plus Random; optional rule questions; "Start game"; "Back to the game" and "Log out". After the start the GM lands on the game administration page with "Game N started."
+- Game set-up page (`/games/N/setup`): the waiting players with number, username and home planet wishes, the first eight ticked; "N of 8 players chosen."; a column "Game wishes" per player ("7 days · early: yes", or "–") and the box "Wishes of the chosen players" with the two summary lines; under "Game settings": "Days between turns" (number field, 1–28); "Evaluate early when all orders are in" (checkbox, with the hint "One hour after the last change, if all players have submitted."); a value the GM changed stays when players are swapped; first deadline (date and time, with the time zone shown); neutral planets as a choice of the registered strategies with a short description each, plus Random; optional rule questions; "Start game"; "Back to the game" and "Log out". After the start the GM lands on the game administration page with "Game N started."
 - Game administration page (`/games/N/admin`): number and name, status and game master; while in SETUP a hint and "Set up game"; once running also current turn, next deadline, days between turns, early evaluation on or off and neutral strategy, and the eight empires with player number, ruler, home planet and player (username, BR-06). "My games" (GM) or "All games" (admin) and "Log out". The admin also sees "You see this game read-only. Only its game master can change it."
 - "My games as game master" (`/games`): the games the user runs with number, name and status, each leading to its administration page. The start page offers "My games as game master" to users who run at least one game. The admin is sent to the Games page, whose game names link to the administration pages (BR-09).
 

@@ -411,6 +411,26 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     max-width: 100%;
 }
 
+/* Wishes of the chosen players on the set-up page (UC-011 BR-12) */
+.setup-wishes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-xs);
+    padding: var(--vaadin-padding-s) var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+    font-size: var(--aura-font-size-s);
+}
+
+.setup-wishes-heading {
+    font-weight: 600;
+}
+
+.setup-interval {
+    width: 24rem;
+    max-width: 100%;
+}
+
 /* Game wishes in the new-game dialog (UC-010 step 4a) */
 .game-wishes {
     display: flex;
