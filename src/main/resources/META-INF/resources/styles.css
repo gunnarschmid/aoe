@@ -252,6 +252,171 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     font-weight: 500;
 }
 
+.turn-report-bar-end {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--vaadin-gap-xs);
+}
+
+/* Order sheet (UC-006) */
+.order-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vaadin-gap-s) var(--vaadin-gap-m);
+    padding: var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-l);
+    border: 1px solid var(--vaadin-border-color-secondary);
+    background: var(--aura-surface-color);
+}
+
+.order-status p {
+    flex: 1 1 20rem;
+    margin: 0;
+}
+
+.order-status-label {
+    padding: 0.125rem 0.625rem;
+    border-radius: 999px;
+    font-size: var(--aura-font-size-s);
+    font-weight: 600;
+    background: var(--vaadin-background-container);
+}
+
+.order-status-submitted .order-status-label {
+    background: color-mix(in srgb, var(--aura-green) 18%, transparent);
+    color: var(--aura-green-text);
+}
+
+.order-status-draft .order-status-label {
+    background: var(--aura-accent-surface);
+    color: var(--aura-accent-text-color);
+}
+
+.order-status-locked .order-status-label {
+    color: var(--vaadin-text-color-secondary);
+}
+
+.order-summary {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+    padding-top: var(--vaadin-padding-m);
+}
+
+.order-summary-section {
+    padding: var(--vaadin-padding-s) var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+}
+
+.order-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.25rem;
+}
+
+.order-summary-section h3 {
+    margin: 0;
+    font-size: var(--aura-font-size-m);
+}
+
+.order-summary-section p {
+    margin: 0 0 var(--vaadin-gap-xs);
+}
+
+.order-summary-head .order-muted {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+/* Sections other use cases have not built yet: one quiet line each */
+.order-summary-section.order-summary-unavailable {
+    padding-top: var(--vaadin-padding-xs);
+    padding-bottom: var(--vaadin-padding-xs);
+    background: transparent;
+    border: 1px dashed var(--vaadin-border-color-secondary);
+}
+
+.order-summary-unavailable .order-summary-head {
+    min-height: 1.75rem;
+}
+
+.order-summary-unavailable h3 {
+    font-weight: 500;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.order-ballot {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--vaadin-gap-m);
+    padding: var(--vaadin-padding-xs) 0;
+    border-top: 1px solid var(--vaadin-border-color-secondary);
+}
+
+.order-ballot-value {
+    flex-shrink: 0;
+    font-weight: 600;
+}
+
+.order-ballot .order-muted {
+    flex-shrink: 0;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.public-page-column p.order-muted {
+    color: var(--vaadin-text-color-secondary);
+}
+
+.order-issues {
+    margin: var(--vaadin-gap-xs) 0;
+    padding-left: 1.25rem;
+}
+
+.order-issue-warning {
+    color: var(--aura-orange-text);
+}
+
+.order-issue-error,
+.public-page-column p.order-issue-error {
+    color: var(--aura-red-text);
+    font-weight: 500;
+}
+
+.order-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--vaadin-gap-m);
+    padding-top: var(--vaadin-padding-s);
+}
+
+.order-actions p {
+    margin: 0;
+}
+
+.order-vote {
+    padding: var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+    margin-bottom: var(--vaadin-gap-s);
+}
+
+.order-vote vaadin-integer-field {
+    width: 16rem;
+    max-width: 100%;
+}
+
+.order-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vaadin-gap-l);
+}
+
 .turn-report-tabs {
     width: 100%;
 }

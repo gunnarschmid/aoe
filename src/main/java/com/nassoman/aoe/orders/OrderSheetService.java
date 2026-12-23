@@ -1,0 +1,219 @@
+package com.nassoman.aoe.orders;
+
+import com.nassoman.aoe.model.game.Empire;
+import com.nassoman.aoe.model.game.EmpireStatus;
+import com.nassoman.aoe.model.game.EmpireTurnState;
+import com.nassoman.aoe.model.game.Game;
+import com.nassoman.aoe.model.game.GameStatus;
+import com.nassoman.aoe.model.game.GameTurn;
+import com.nassoman.aoe.model.game.TurnStatus;
+import com.nassoman.aoe.model.orders.OrderSheet;
+import com.nassoman.aoe.model.orders.OrderSheetStatus;
+import com.nassoman.aoe.model.user.AppUser;
+import com.nassoman.aoe.model.vote.Vote;
+import com.nassoman.aoe.model.vote.VoteBallot;
+import com.nassoman.aoe.model.vote.VoteStatus;
+import com.nassoman.aoe.model.vote.VoteType;
+import com.nassoman.aoe.repository.game.EmpireRepository;
+import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
+import com.nassoman.aoe.repository.game.GameRepository;
+import com.nassoman.aoe.repository.game.GameTurnRepository;
+import com.nassoman.aoe.repository.orders.OrderSheetRepository;
+import com.nassoman.aoe.repository.user.AppUserRepository;
+import com.nassoman.aoe.repository.vote.VoteRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+
+/**
+ * The order sheet of the current turn (UC-006): entering, submitting, revising and
+ * withdrawing. Every change checks the deadline against the server time (BR-01).
+ */
+@Service
+public class OrderSheetService {
+
+    private final GameRepository games;
+    private final GameTurnRepository turns;
+    private final EmpireRepository empires;
+    private final EmpireTurnStateRepository empireStates;
+    private final OrderSheetRepository sheets;
+    private final VoteRepository votes;
+    private final AppUserRepository users;
+    private final List<OrderCheck> checks;
+    private final Clock clock;
+
+    public OrderSheetService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
+                             EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, VoteRepository votes,
+                             AppUserRepository users, List<OrderCheck> checks, Optional<Clock> clock) {
+        this.games = games;
+        this.turns = turns;
+        this.empires = empires;
+        this.empireStates = empireStates;
+        this.sheets = sheets;
+        this.votes = votes;
+        this.users = users;
+        this.checks = checks;
+        this.clock = clock.orElseGet(Clock::systemUTC);
+    }
+
+    /** The empire and turn a change applies to: an ACTIVE empire of the user in an ACTIVE game (AF-5). */
+    private record Seat(Empire empire, GameTurn turn) {
+    }
+
+    /** The order sheet page; empty for anyone without an active empire in the running game (AF-5). */
+    @Transactional(readOnly = true)
+    public Optional<OrderSheetState> state(int gameNumber, String username) {
+        return seat(gameNumber, username).map(this::state);
+    }
+
+    /** Main Flow steps 2–5. */
+    @Transactional
+    public OrderResult submit(int gameNumber, String username) {
+        return change(gameNumber, username, seat -> {
+            List<OrderIssue> errors = issues(seat).stream().filter(OrderIssue::blocking).toList();
+            if (!errors.isEmpty()) {
+                return new OrderResult.Blocked(errors); // AF-1
+            }
+            OrderSheet sheet = sheetFor(seat);
+            sheet.setStatus(OrderSheetStatus.SUBMITTED);
+            sheet.setSubmittedAt(Instant.now(clock)); // BR-05
+            sheets.save(sheet);
+            seat.empire().setConsecutiveNmr(0); // step 5
+            empires.save(seat.empire());
+            return new OrderResult.Submitted();
+        });
+    }
+
+    /** AF-3: back to DRAFT; a draft at evaluation counts as NMR (BR-06). */
+    @Transactional
+    public OrderResult withdraw(int gameNumber, String username) {
+        return change(gameNumber, username, seat -> {
+            Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn())
+                    .filter(s -> s.getStatus() == OrderSheetStatus.SUBMITTED);
+            if (sheet.isEmpty()) {
+                return new OrderResult.Rejected("Your orders are not submitted.");
+            }
+            sheet.get().setStatus(OrderSheetStatus.DRAFT);
+            sheets.save(sheet.get());
+            return new OrderResult.Withdrawn();
+        });
+    }
+
+    /**
+     * UC-019 Main Flow steps 2–4: the ballot for one open vote; null removes it.
+     */
+    @Transactional
+    public OrderResult saveBallot(int gameNumber, String username, long voteId, Integer value) {
+        return change(gameNumber, username, seat -> {
+            Optional<Vote> vote = votes.findById(voteId)
+                    .filter(v -> v.getGame().getId().equals(seat.empire().getGame().getId()))
+                    .filter(v -> v.getStatus() == VoteStatus.OPEN);
+            if (vote.isEmpty()) {
+                return new OrderResult.Rejected("This vote is closed.");
+            }
+            if (value != null && (value < vote.get().getMinValue() || value > vote.get().getMaxValue())) {
+                return new OrderResult.Rejected("Enter a value from " + vote.get().getMinValue()
+                        + " to " + vote.get().getMaxValue() + ".");
+            }
+            OrderSheet sheet = sheetFor(seat);
+            Optional<VoteBallot> ballot = sheet.getVoteBallots().stream()
+                    .filter(b -> b.getVote().getId().equals(voteId)).findFirst();
+            if (value == null) {
+                ballot.ifPresent(sheet::removeVoteBallot);
+            } else if (ballot.isPresent()) {
+                ballot.get().setBallotValue(value);
+            } else {
+                VoteBallot created = new VoteBallot();
+                created.setVote(vote.get());
+                created.setBallotValue(value);
+                sheet.addVoteBallot(created);
+            }
+            return changed(sheet);
+        });
+    }
+
+    /**
+     * Any change to the sheet's orders (AF-2): a submitted sheet stays submitted and
+     * submitted_at moves to the time of the change. Section use cases call this after
+     * changing their orders.
+     */
+    OrderResult changed(OrderSheet sheet) {
+        boolean submitted = sheet.getStatus() == OrderSheetStatus.SUBMITTED;
+        if (submitted) {
+            sheet.setSubmittedAt(Instant.now(clock));
+        }
+        sheets.save(sheet);
+        return new OrderResult.Saved(submitted);
+    }
+
+    private OrderResult change(int gameNumber, String username, Function<Seat, OrderResult> action) {
+        Optional<Seat> seat = seat(gameNumber, username);
+        if (seat.isEmpty()) {
+            return new OrderResult.NotFound();
+        }
+        if (!editable(seat.get().turn())) {
+            return new OrderResult.Locked(seat.get().turn().getTurnNumber()); // AF-4
+        }
+        return action.apply(seat.get());
+    }
+
+    /** BR-01: the turn is OPEN and its deadline has not passed (server time). */
+    private boolean editable(GameTurn turn) {
+        return turn.getStatus() == TurnStatus.OPEN
+                && (turn.getDeadline() == null || Instant.now(clock).isBefore(turn.getDeadline()));
+    }
+
+    /** BR-04: one sheet per empire and turn, created with the first change. */
+    private OrderSheet sheetFor(Seat seat) {
+        return sheets.findByEmpireAndTurn(seat.empire(), seat.turn()).orElseGet(() -> {
+            OrderSheet sheet = new OrderSheet();
+            sheet.setEmpire(seat.empire());
+            sheet.setTurn(seat.turn());
+            sheet.setStatus(OrderSheetStatus.DRAFT);
+            return sheet;
+        });
+    }
+
+    private Optional<Seat> seat(int gameNumber, String username) {
+        Optional<AppUser> user = username == null ? Optional.empty()
+                : users.findByUsernameKey(AppUser.usernameKey(username));
+        Optional<Game> game = games.findByGameNumber(gameNumber).filter(g -> g.getStatus() == GameStatus.ACTIVE);
+        if (user.isEmpty() || game.isEmpty()) {
+            return Optional.empty();
+        }
+        return empires.findByGameAndUser(game.get(), user.get())
+                .filter(e -> e.getStatus() == EmpireStatus.ACTIVE)
+                .flatMap(empire -> turns.findTopByGameOrderByTurnNumberDesc(game.get())
+                        .filter(t -> t.getStatus() != TurnStatus.EVALUATED)
+                        .map(turn -> new Seat(empire, turn)));
+    }
+
+    private List<OrderIssue> issues(Seat seat) {
+        Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+        return checks.stream().flatMap(c -> c.check(seat.empire(), seat.turn(), sheet).stream()).toList();
+    }
+
+    private OrderSheetState state(Seat seat) {
+        Game game = seat.empire().getGame();
+        Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+        List<BallotItem> ballots = votes.findByGameAndStatus(game, VoteStatus.OPEN).stream()
+                .sorted(Comparator.comparing((Vote v) -> v.getVoteType() != VoteType.GAME_LENGTH).thenComparing(Vote::getId))
+                .map(v -> new BallotItem(v.getId(), v.getVoteType(), v.getQuestion(), v.getMinValue(), v.getMaxValue(),
+                        sheet.stream().flatMap(s -> s.getVoteBallots().stream())
+                                .filter(b -> b.getVote().getId().equals(v.getId()))
+                                .map(VoteBallot::getBallotValue).findFirst().orElse(null)))
+                .toList();
+        String ruler = turns.findByGameOrderByTurnNumber(game).reversed().stream()
+                .map(t -> empireStates.findByEmpireAndTurn(seat.empire(), t)).flatMap(Optional::stream)
+                .map(EmpireTurnState::getRulerName).findFirst().orElse("Ruler " + seat.empire().getPlayerNumber());
+        return new OrderSheetState(game.getGameNumber(), game.getName(), ruler, seat.empire().getPlayerNumber(),
+                seat.turn().getTurnNumber(), seat.turn().getDeadline(), sheet.map(OrderSheet::getStatus).orElse(null),
+                sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()), ballots, issues(seat));
+    }
+}

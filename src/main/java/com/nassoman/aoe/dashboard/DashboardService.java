@@ -18,6 +18,7 @@ import com.nassoman.aoe.repository.user.AppUserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -44,10 +45,12 @@ public class DashboardService {
     private final EmpireTurnStateRepository empireStates;
     private final OrderSheetRepository orderSheets;
     private final GnpEntryRepository gnp;
+    private final Clock clock;
 
     public DashboardService(AppUserRepository users, EmpireRepository empires, GameTurnRepository turns,
                             EmpireTurnStateRepository empireStates, OrderSheetRepository orderSheets,
-                            GnpEntryRepository gnp) {
+                            GnpEntryRepository gnp, Optional<Clock> clock) {
+        this.clock = clock.orElseGet(Clock::systemUTC);
         this.users = users;
         this.empires = empires;
         this.turns = turns;
@@ -80,8 +83,9 @@ public class DashboardService {
                 .findFirst();
         Integer position = last.flatMap(s -> gnp.findByTurnAndEmpire(s.getTurn(), empire))
                 .map(GnpEntry::getGnpPosition).orElse(null);
-        boolean open = game.getStatus() == GameStatus.ACTIVE
-                && current.map(t -> t.getStatus() == TurnStatus.OPEN).orElse(false);
+        // Orders can be given (UC-006 BR-01); after the deadline the turn waits for its evaluation.
+        boolean open = game.getStatus() == GameStatus.ACTIVE && current.filter(t -> t.getStatus() == TurnStatus.OPEN)
+                .filter(t -> t.getDeadline() == null || Instant.now(clock).isBefore(t.getDeadline())).isPresent();
         return new DashboardGame(game.getGameNumber(), game.getName(),
                 last.map(EmpireTurnState::getRulerName).orElse("Ruler " + empire.getPlayerNumber()),
                 empire.getPlayerNumber(), game.getStatus(), empire.getStatus(),

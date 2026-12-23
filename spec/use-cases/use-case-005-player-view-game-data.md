@@ -36,7 +36,7 @@ Player opens their dashboard (the start page after login).
 3. System sorts the games the player still rules by deadline (soonest first), followed by ended games and seats the player left, newest first.
 4. System also shows the player's waiting-list entries (UC-010) with their position, and a link to the waiting list page. Pending stand-by offers are added with UC-024.
 5. Actor clicks a game.
-6. System opens the latest turn report of that game (UC-012). The link to the order sheet is added with UC-006.
+6. System opens the latest turn report of that game (UC-012), with the link "Orders for turn N" to the order sheet (UC-006) while the player can give orders.
 
 ---
 
@@ -81,7 +81,7 @@ Player opens their dashboard (the start page after login).
 |----|------|
 | BR-01 | A player only sees games in which they hold an Empire, and only their own empire's data. |
 | BR-02 | A seat the player left (RESIGNED) or was removed from still appears, read-only, up to the last turn they played. |
-| BR-03 | Games whose current turn is open and has no SUBMITTED order sheet from the player are highlighted ("Orders due"); a DRAFT is still due. |
+| BR-03 | Games whose current turn is open, before its deadline, and has no SUBMITTED order sheet from the player are highlighted ("Orders due"); a DRAFT is still due. After the deadline the card says "Being evaluated". |
 | BR-04 | The planned game length is never shown (it is secret, UC-019 BR-01). |
 
 ---

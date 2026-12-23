@@ -9,6 +9,8 @@
 **Status:** Pending
 **Date:** 2026-12-22
 
+> Built so far with UC-006: the Votes section of the order sheet (Main Flow steps 1–4 and AF-3 for GAME_LENGTH and RULE_QUESTION votes; ballots are VoteBallot rows, the sheet's game_length_vote column is not used). Open: closing the votes at evaluation (steps 5–6), AF-1, AF-2 and BR-02 … BR-06.
+
 ---
 
 ## Actors
@@ -92,7 +94,7 @@ Player opens the "Votes" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–6)
+- [ ] Main Flow covered (steps 1–6) — steps 1–4 in `UC019PlayerVote`
 - [ ] AF-1, AF-2, AF-3 covered
 - [ ] BR-01 … BR-06 covered
 

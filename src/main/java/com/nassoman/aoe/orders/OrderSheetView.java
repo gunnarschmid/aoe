@@ -1,0 +1,334 @@
+package com.nassoman.aoe.orders;
+
+import com.nassoman.aoe.home.StartView;
+import com.nassoman.aoe.model.vote.VoteType;
+import com.nassoman.aoe.report.TurnReportView;
+import com.nassoman.aoe.ui.BrowserTime;
+import com.nassoman.aoe.ui.PublicPage;
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.H3;
+import com.vaadin.flow.component.html.ListItem;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.html.UnorderedList;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.tabs.Tab;
+import com.vaadin.flow.component.tabs.TabSheet;
+import com.vaadin.flow.component.textfield.IntegerField;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import com.vaadin.flow.router.BeforeEnterObserver;
+import com.vaadin.flow.router.HasDynamicTitle;
+import com.vaadin.flow.router.NotFoundException;
+import com.vaadin.flow.router.Route;
+import com.vaadin.flow.router.RouteParameters;
+import com.vaadin.flow.router.RouterLink;
+import com.vaadin.flow.spring.security.AuthenticationContext;
+import jakarta.annotation.security.PermitAll;
+import org.springframework.dao.DataAccessException;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+/**
+ * The order sheet of the current turn (UC-006): a summary of all sections with their
+ * warnings and errors, the status banner, submitting and withdrawing. Sections other use
+ * cases have not built yet say so in the summary; the Votes section is UC-019.
+ */
+@Route(value = "games/:gameNumber(\\d+)/orders", autoLayout = false)
+@PermitAll
+public class OrderSheetView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
+
+    public static final String LOCKED = "The deadline for turn %d has passed. Orders can no longer be changed.";
+    public static final String SUBMITTED = "Orders submitted. You can change them until %s.";
+    public static final String UPDATED = "Orders updated.";
+    public static final String AUTOSAVE = "Every change is saved at once.";
+    public static final String WITHDRAWN = "Submission withdrawn. Submit again before the deadline, or your empire counts as not having sent orders.";
+    public static final String SAVE_FAILED = "Failed to save orders. Please try again.";
+    public static final String HAS_ERRORS = "Your orders have errors. Correct them before submitting.";
+    public static final String NOT_AVAILABLE = "Not available yet";
+
+    private final OrderSheetService service;
+    private final AuthenticationContext authentication;
+    private final Div banner = new Div();
+    private final Div summary = new Div();
+    private TabSheet tabs;
+    private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
+    private int gameNumber;
+    private String title = "Orders | Ashes of Empire";
+
+    public OrderSheetView(OrderSheetService service, AuthenticationContext authentication) {
+        this.service = service;
+        this.authentication = authentication;
+        useWideColumn();
+        addClassName("turn-report-page");
+        banner.addClassName("order-status");
+        summary.addClassName("order-summary");
+    }
+
+    public static RouteParameters of(int gameNumber) {
+        return new RouteParameters("gameNumber", String.valueOf(gameNumber));
+    }
+
+    @Override
+    public void beforeEnter(BeforeEnterEvent event) {
+        Optional<OrderSheetState> state = event.getRouteParameters().getInteger("gameNumber")
+                .flatMap(n -> service.state(n, username()));
+        if (state.isEmpty()) {
+            event.rerouteToError(NotFoundException.class); // AF-5: nothing about the game is revealed
+            return;
+        }
+        show(state.get());
+    }
+
+    @Override
+    public String getPageTitle() {
+        return title;
+    }
+
+    private void show(OrderSheetState state) {
+        clearContent();
+        gameNumber = state.gameNumber();
+        title = "Orders, turn " + state.turnNumber() + " · Game " + state.gameNumber() + " | Ashes of Empire";
+
+        H1 heading = new H1("Orders for turn " + state.turnNumber());
+        Paragraph subtitle = new Paragraph("Game " + state.gameNumber() + ": " + state.gameName()
+                + " · " + state.rulerName() + " · Player " + state.playerNumber());
+        subtitle.addClassName("turn-report-subtitle");
+        Div header = new Div(heading, subtitle);
+        header.addClassName("turn-report-header");
+        addContent(header, banner);
+
+        tabs = new TabSheet(); // the view may be reused for another game
+        tabs.addClassName("turn-report-tabs");
+        sectionTabs.clear();
+        tabs.add("Summary", summary);
+        sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", votes(state)));
+        addContent(tabs);
+
+        Div links = new Div(new RouterLink("Turn report", TurnReportView.class, TurnReportView.latest(gameNumber)),
+                new RouterLink("Back to start", StartView.class));
+        links.addClassName("order-footer-links");
+        Div footer = new Div(links, new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
+        footer.addClassName("public-page-footer");
+        addContent(footer);
+        refresh(state);
+    }
+
+    private void refresh(OrderSheetState state) {
+        banner.removeAll();
+        banner.setClassName("order-status");
+        String deadline = BrowserTime.format(state.deadline());
+        Span label = new Span();
+        label.addClassName("order-status-label");
+        Paragraph text = new Paragraph();
+        if (!state.editable()) {
+            banner.addClassName("order-status-locked");
+            label.setText("Locked");
+            text.setText(LOCKED.formatted(state.turnNumber())
+                    + (state.submitted() ? " Your submitted orders count." : " Your orders were not submitted."));
+            banner.add(label, text);
+        } else if (state.submitted()) {
+            banner.addClassName("order-status-submitted");
+            label.setText("Submitted");
+            text.setText("Submitted at " + BrowserTime.format(state.submittedAt()) + ". You can change them until "
+                    + deadline + ".");
+            Button withdraw = new Button("Withdraw submission", e -> act(() -> service.withdraw(gameNumber, username())));
+            banner.add(label, text, withdraw);
+        } else {
+            banner.addClassName("order-status-draft");
+            label.setText("Draft");
+            text.setText("Not submitted yet. Submit your orders by " + deadline
+                    + ", or your empire counts as not having sent orders.");
+            banner.add(label, text);
+        }
+
+        summary.removeAll();
+        for (OrderSection section : OrderSection.values()) {
+            summary.add(summarySection(section, state));
+        }
+        if (state.editable() && !state.submitted()) {
+            Button submit = new Button("Submit orders", e -> act(() -> service.submit(gameNumber, username())));
+            submit.addThemeVariants(ButtonVariant.PRIMARY);
+            Div actions = new Div(submit);
+            actions.addClassName("order-actions");
+            if (state.blocked()) {
+                Paragraph hint = new Paragraph(HAS_ERRORS);
+                hint.addClassName("order-issue-error");
+                actions.addComponentAsFirst(hint);
+            }
+            summary.add(actions);
+        }
+    }
+
+    /** Main Flow step 1: one block per section with its orders and issues (AF-1: with a link). */
+    private Component summarySection(OrderSection section, OrderSheetState state) {
+        Div block = new Div();
+        block.addClassName("order-summary-section");
+        Div head = new Div(new H3(section.label()));
+        head.addClassName("order-summary-head");
+        block.add(head);
+        Tab tab = sectionTabs.get(section);
+        if (tab == null) {
+            block.addClassName("order-summary-unavailable");
+            Span note = new Span(NOT_AVAILABLE);
+            note.addClassName("order-muted");
+            head.add(note);
+        } else {
+            Button open = new Button(state.editable() ? "Edit" : "View", e -> tabs.setSelectedTab(tab));
+            open.addThemeVariants(ButtonVariant.TERTIARY);
+            head.add(open);
+        }
+        if (section == OrderSection.VOTES) {
+            if (state.ballots().isEmpty()) {
+                block.add(muted("No open votes."));
+            }
+            state.ballots().forEach(b -> block.add(ballotRow(b)));
+        }
+        List<OrderIssue> issues = state.issues().stream().filter(i -> i.section() == section).toList();
+        if (!issues.isEmpty()) {
+            UnorderedList list = new UnorderedList();
+            list.addClassName("order-issues");
+            issues.forEach(issue -> {
+                ListItem item = new ListItem((issue.blocking() ? "Error: " : "Warning: ") + issue.message());
+                item.addClassName(issue.blocking() ? "order-issue-error" : "order-issue-warning");
+                list.add(item);
+            });
+            block.add(list);
+        }
+        return block;
+    }
+
+    private static Component ballotRow(BallotItem ballot) {
+        Span question = new Span(ballot.type() == VoteType.GAME_LENGTH ? "Game length" : ballot.question());
+        Span answer = new Span(answer(ballot));
+        answer.addClassName(ballot.value() == null ? "order-muted" : "order-ballot-value");
+        Div row = new Div(question, answer);
+        row.addClassName("order-ballot");
+        return row;
+    }
+
+    static String answer(BallotItem ballot) {
+        if (ballot.value() == null) {
+            return "Not voted";
+        }
+        if (ballot.type() == VoteType.GAME_LENGTH) {
+            return ballot.value() + " turns";
+        }
+        return ballot.yesNo() ? (ballot.value() == 1 ? "Yes" : "No") : String.valueOf(ballot.value());
+    }
+
+    /** UC-019: one card per open vote; every change is saved at once. */
+    private Component votes(OrderSheetState state) {
+        Div section = new Div();
+        section.addClassName("turn-report-section");
+        if (state.editable()) {
+            section.add(muted(AUTOSAVE));
+        }
+        if (state.ballots().isEmpty()) {
+            section.add(muted("No open votes."));
+        }
+        for (BallotItem ballot : state.ballots()) {
+            Div card = new Div();
+            card.addClassName("order-vote");
+            if (ballot.yesNo()) {
+                RadioButtonGroup<Integer> choice = new RadioButtonGroup<>(ballot.question());
+                choice.setItems(1, 0);
+                choice.setItemLabelGenerator(v -> v == 1 ? "Yes" : "No");
+                choice.setValue(ballot.value());
+                choice.setReadOnly(!state.editable());
+                choice.addValueChangeListener(e -> {
+                    if (e.isFromClient()) {
+                        act(() -> service.saveBallot(gameNumber, username(), ballot.voteId(), e.getValue()));
+                    }
+                });
+                card.add(choice);
+            } else {
+                IntegerField number = new IntegerField(ballot.type() == VoteType.GAME_LENGTH
+                        ? "How many turns should the game last?" : ballot.question());
+                number.setMin(ballot.min());
+                number.setMax(ballot.max());
+                number.setStepButtonsVisible(true);
+                number.setHelperText(ballot.type() == VoteType.GAME_LENGTH
+                        ? ballot.min() + " to " + ballot.max() + " turns. The result stays secret."
+                        : ballot.min() + " to " + ballot.max() + ".");
+                number.setErrorMessage("Enter a value from " + ballot.min() + " to " + ballot.max() + ".");
+                number.setValue(ballot.value());
+                number.setReadOnly(!state.editable());
+                number.addValueChangeListener(e -> {
+                    if (e.isFromClient() && !number.isInvalid()) {
+                        act(() -> service.saveBallot(gameNumber, username(), ballot.voteId(), e.getValue()));
+                    }
+                });
+                card.add(number);
+            }
+            section.add(card);
+        }
+        return section;
+    }
+
+    /** Runs a change and reports its outcome; AF-6 when it cannot be stored. */
+    private void act(Supplier<OrderResult> action) {
+        OrderResult result;
+        try {
+            result = action.get();
+        } catch (DataAccessException e) {
+            notify(SAVE_FAILED, true);
+            reload();
+            return;
+        }
+        switch (result) {
+            case OrderResult.Saved saved -> {
+                if (saved.stillSubmitted()) {
+                    notify(UPDATED, false); // AF-2; drafts are saved silently (AUTOSAVE)
+                }
+            }
+            case OrderResult.Submitted ignored -> notify(SUBMITTED.formatted(
+                    BrowserTime.format(service.state(gameNumber, username()).map(OrderSheetState::deadline).orElse(null))),
+                    false);
+            case OrderResult.Withdrawn ignored -> notify(WITHDRAWN, false);
+            case OrderResult.Blocked ignored -> notify(HAS_ERRORS, true);
+            case OrderResult.Locked locked -> {
+                notify(LOCKED.formatted(locked.turnNumber()), true);
+                getUI().ifPresent(ui -> ui.refreshCurrentRoute(false)); // AF-4: the sheet becomes read-only
+                return;
+            }
+            case OrderResult.Rejected rejected -> notify(rejected.message(), true);
+            case OrderResult.NotFound ignored -> {
+                getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
+                return;
+            }
+        }
+        reload();
+    }
+
+    private void reload() {
+        service.state(gameNumber, username()).ifPresentOrElse(this::refresh,
+                () -> getUI().ifPresent(ui -> ui.refreshCurrentRoute(false)));
+    }
+
+    private static void notify(String text, boolean error) {
+        Notification notification = Notification.show(text, error ? 6000 : 3000, Notification.Position.BOTTOM_START);
+        if (error) {
+            notification.addThemeVariants(NotificationVariant.ERROR);
+        }
+    }
+
+    private static Paragraph muted(String text) {
+        Paragraph paragraph = new Paragraph(text);
+        paragraph.addClassName("order-muted");
+        return paragraph;
+    }
+
+    private String username() {
+        return authentication.getPrincipalName().orElse(null);
+    }
+}

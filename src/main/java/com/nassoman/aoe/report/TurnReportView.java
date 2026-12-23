@@ -1,6 +1,8 @@
 package com.nassoman.aoe.report;
 
 import com.nassoman.aoe.home.StartView;
+import com.nassoman.aoe.orders.OrderSheetService;
+import com.nassoman.aoe.orders.OrderSheetView;
 import com.nassoman.aoe.ui.BrowserTime;
 import com.nassoman.aoe.ui.PublicPage;
 import com.vaadin.flow.component.Component;
@@ -75,11 +77,13 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
     static final String NOT_PARTICIPATING = "Your empire was no longer in the game in this turn. Only the Galactic Media is shown.";
 
     private final TurnReportService service;
+    private final OrderSheetService orders;
     private final AuthenticationContext authentication;
     private String title = "Turn report | Ashes of Empire";
 
-    public TurnReportView(TurnReportService service, AuthenticationContext authentication) {
+    public TurnReportView(TurnReportService service, OrderSheetService orders, AuthenticationContext authentication) {
         this.service = service;
+        this.orders = orders;
         this.authentication = authentication;
         useWideColumn();
         addClassName("turn-report-page");
@@ -137,6 +141,15 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         deadline.addClassName("turn-report-deadline");
         Div bar = new Div(turnSelect, deadline);
         bar.addClassName("turn-report-bar");
+        // UC-005 step 6: the way to the order sheet while the player can give orders
+        orders.state(report.gameNumber(), authentication.getPrincipalName().orElse(null)).ifPresent(sheet -> {
+            RouterLink link = new RouterLink("Orders for turn " + sheet.turnNumber(), OrderSheetView.class,
+                    OrderSheetView.of(report.gameNumber()));
+            link.addClassName("turn-report-orders");
+            Div right = new Div(deadline, link);
+            right.addClassName("turn-report-bar-end");
+            bar.add(right);
+        });
         addContent(header, bar);
 
         TabSheet tabs = new TabSheet();

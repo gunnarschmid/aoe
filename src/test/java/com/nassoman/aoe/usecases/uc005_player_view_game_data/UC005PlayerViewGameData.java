@@ -274,6 +274,18 @@ class UC005PlayerViewGameData extends SpringBrowserlessTest {
     }
 
     @Test
+    void br03_noLongerDueAfterTheDeadline() {
+        GameTurn turn = turns.findByGameAndTurnNumber(game(gameNumber), 1).orElseThrow();
+        turn.setDeadline(Instant.now().minusSeconds(60));
+        turns.save(turn);
+
+        DashboardGame row = service.gamesOf("Alpha").getFirst();
+        assertThat(row.ordersDue()).isFalse();
+        openStartPage();
+        assertThat(cardText()).contains("Being evaluated").doesNotContain(PlayerDashboard.ORDERS_DUE);
+    }
+
+    @Test
     void br03_draftOrdersAreStillDue() {
         orderSheet(OrderSheetStatus.DRAFT);
 
