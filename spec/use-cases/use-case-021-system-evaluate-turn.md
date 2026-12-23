@@ -103,7 +103,7 @@ Test class: `UC021SystemEvaluateTurn`; combat in `UC022SystemResolveCombat`.
 - [x] Main Flow step 8 covered: PP from PV here, PP spending in `UC017PlayerSpecialOrders`
 - [x] Main Flow step 9 covered (UC-022)
 - [x] Main Flow step 11 covered (UC-023: GNP, elimination, planet victory, turn limit, last empire standing); also UC-019 steps 5–6 for GAME_LENGTH and RULE_QUESTION
-- [x] Main Flow steps 12–13 covered for snapshots, Galactic Media, the next turn and the emails; secret messages and spy reports come with UC-017 and UC-018
+- [x] Main Flow steps 12–13 covered for snapshots, Galactic Media, the next turn and the emails; spy reports in `UC017PlayerSpecialOrders`, player press and secret messages in `UC018PlayerSendPressAndMessages`
 - [x] AF-1 covered (rollback, turn OPEN with sheets locked, error on the page and by email to the GM, no automatic restart, retry with "Evaluate turn")
 - [x] AF-2 covered
 - [x] BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08, BR-09 covered; BR-01 by the fixed order in `TurnEngine`

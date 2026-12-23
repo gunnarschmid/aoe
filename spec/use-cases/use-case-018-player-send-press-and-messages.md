@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want to publish press and send secret messages to other rulers so that I can negotiate, bluff and coordinate without revealing my identity.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -90,9 +90,19 @@ Player opens the "Press & Messages" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–7)
-- [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-05 covered
+Test class: `UC018PlayerSendPressAndMessages` (the order sheet, and publishing and delivery in the evaluation, UC-021 step 12).
+
+- [x] Main Flow covered (steps 1–7)
+- [x] AF-1, AF-2, AF-3 covered
+- [x] BR-01 … BR-05 covered (BR-05: press the GM rejected is not published; the GM's review page is UC-025)
+
+Decisions where the rules are silent (2026-12-23):
+
+- One press text per empire and turn. A line holds up to 80 characters; a longer line counts as several, and empty lines at the end do not count. An empty text removes the press.
+- The signature defaults to the ruler's name. It may be at most 50 characters and must not be another empire's ruler name or another player's user name (case ignored). An empty signature shows as "Anonymous".
+- Press and messages are not part of the order sheet: writing them leaves a submitted sheet submitted, and they do not count as sent orders.
+- Messages have at most 2000 characters and go to one empire each. A queued message can be removed until the deadline; an express message cannot, since it is already delivered. The recipient sees express messages at once in the Press & messages tab and again in the next turn report.
+- At evaluation, press still PENDING is published (UC-025 BR-04) and all undelivered messages are delivered.
 
 ---
 
@@ -104,4 +114,4 @@ Player opens the "Press & Messages" section of the order sheet.
 
 | Page | Access |
 |------|--------|
-| Order sheet – Press & Messages | Authenticated player (own empire, open turn) |
+| Order sheet – Press & messages (`/games/{gameNumber}/orders`, tab "Press & messages") | Authenticated player (own empire, open turn) |

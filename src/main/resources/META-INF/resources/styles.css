@@ -646,6 +646,72 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     }
 }
 
+/* UC-018: Press & messages section */
+.press-text {
+    width: 100%;
+    max-width: 48rem;
+}
+
+.press-text > textarea {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.press-text::part(input-field) {
+    min-height: calc(8lh + var(--vaadin-padding-m));
+}
+
+.press-section .special-block > vaadin-text-field {
+    max-width: 20rem;
+}
+
+.press-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vaadin-gap-s);
+}
+
+.special-form.press-form {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.press-form > vaadin-combo-box {
+    max-width: 20rem;
+}
+
+.press-message::part(input-field) {
+    min-height: calc(4lh + var(--vaadin-padding-m));
+}
+
+.press-toggles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vaadin-gap-m);
+}
+
+.press-toggles > vaadin-button {
+    margin-left: auto;
+}
+
+.press-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+}
+
+.press-message-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--vaadin-gap-s);
+}
+
+.press-section p.press-message-body {
+    margin-top: var(--vaadin-gap-xs);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
 /* UC-017: Special orders section */
 .special-section {
     display: flex;

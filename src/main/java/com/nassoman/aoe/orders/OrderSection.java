@@ -9,7 +9,7 @@ public enum OrderSection {
     CARGO("Cargo"),                  // UC-015
     DIPLOMACY("Diplomacy"),          // UC-016
     SPECIAL("Special orders"),       // UC-017
-    PRESS("Press and messages"),     // UC-018
+    PRESS("Press & messages"),     // UC-018
     VOTES("Votes");                  // UC-019
 
     private final String label;

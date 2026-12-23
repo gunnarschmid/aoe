@@ -1,5 +1,16 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.model.communication.NewsCategory;
+import com.nassoman.aoe.model.communication.NewsItem;
+import com.nassoman.aoe.model.communication.NewsSource;
+import com.nassoman.aoe.model.communication.ReviewStatus;
+import com.nassoman.aoe.model.communication.SecretMessage;
+import com.nassoman.aoe.repository.communication.NewsItemRepository;
+import com.nassoman.aoe.repository.communication.SecretMessageRepository;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import com.nassoman.aoe.evaluation.Economy;
 import com.nassoman.aoe.model.galaxy.CargoType;
 import com.nassoman.aoe.model.game.Empire;
@@ -62,6 +73,13 @@ public class OrderSheetService {
     static final String TOO_MANY = "Only %d FI and %d TR are left in orbit at %s.";
     static final String NAME_TOO_LONG = "Names have at most " + SpecialOrders.MAX_NAME + " characters.";
     static final String NOT_ENOUGH_PP = "Not enough PP: %d of %d left.";
+    static final String PRESS_TOO_LONG = "Press has at most " + PressOrders.MAX_LINES + " lines; this text has %d.";
+    static final String SIGNATURE_TOO_LONG = "Signatures have at most " + PressOrders.MAX_SIGNATURE + " characters.";
+    static final String OTHER_PLAYERS_NAME = "You cannot sign with another player's name.";
+    static final String EMPTY_MESSAGE = "Write a message first.";
+    static final String MESSAGE_TOO_LONG = "Messages have at most " + PressOrders.MAX_MESSAGE + " characters.";
+    static final String NO_RECIPIENT = "Pick an empire that is still in the game.";
+    static final String ALREADY_DELIVERED = "This message was already delivered.";
     static final String ONE_STEP = "PV can only change by 1 per turn.";
     static final String NO_CARGO_SHIPS = "Load at least one cargo ship.";
     static final String NOT_AN_ORIGIN = "You cannot load cargo at planet %d: you need own FI and TR in orbit there.";
@@ -75,6 +93,9 @@ public class OrderSheetService {
     private final CargoTypeRepository cargoTypes;
     private final DiplomacyPlanner diplomacy;
     private final SpecialPlanner special;
+    private final PressPlanner press;
+    private final NewsItemRepository news;
+    private final SecretMessageRepository messages;
     private final TurnSchedule schedule;
     private final List<OrderCheck> checks;
     private final Clock clock;
@@ -83,8 +104,12 @@ public class OrderSheetService {
                              EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, VoteRepository votes,
                              AppUserRepository users, ProductionPlanets production, FlightPlanner flights, CargoPlanner cargo,
                              CargoTypeRepository cargoTypes, DiplomacyPlanner diplomacy, SpecialPlanner special,
+                             PressPlanner press, NewsItemRepository news, SecretMessageRepository messages,
                              TurnSchedule schedule, List<OrderCheck> checks, Optional<Clock> clock) {
         this.special = special;
+        this.press = press;
+        this.news = news;
+        this.messages = messages;
         this.diplomacy = diplomacy;
         this.cargo = cargo;
         this.cargoTypes = cargoTypes;
@@ -476,6 +501,116 @@ public class OrderSheetService {
         return new OrderResult.Saved(submitted);
     }
 
+    /**
+     * UC-018 Main Flow steps 1, 2, 5 and 6: the press of this turn, stored unpublished. An empty
+     * text removes it; more than 8 lines is rejected (AF-1); the signature is the player's own
+     * name or a pseudonym, never another player's name (BR-02). Press is not part of the order
+     * sheet, so a submitted sheet stays submitted.
+     */
+    @Transactional
+    public OrderResult savePress(int gameNumber, String username, String body, String signature) {
+        return change(gameNumber, username, seat -> {
+            String text = body == null ? "" : body.stripTrailing();
+            String sign = signature == null ? "" : signature.strip();
+            int lines = PressOrders.lines(text);
+            if (lines > PressOrders.MAX_LINES) {
+                return new OrderResult.Rejected(PRESS_TOO_LONG.formatted(lines));
+            }
+            if (sign.length() > PressOrders.MAX_SIGNATURE) {
+                return new OrderResult.Rejected(SIGNATURE_TOO_LONG);
+            }
+            if (othersNames(seat).contains(sign.toLowerCase(Locale.ROOT))) {
+                return new OrderResult.Rejected(OTHER_PLAYERS_NAME);
+            }
+            Optional<NewsItem> existing = press.press(seat.empire(), seat.turn());
+            if (text.isBlank()) {
+                existing.ifPresent(news::delete);
+                return new OrderResult.Saved(false);
+            }
+            NewsItem item = existing.orElseGet(() -> {
+                NewsItem created = new NewsItem();
+                created.setGame(seat.empire().getGame());
+                created.setTurn(seat.turn());
+                created.setSource(NewsSource.PLAYER);
+                created.setCategory(NewsCategory.PRESS);
+                created.setAuthorEmpire(seat.empire());
+                created.setReviewStatus(ReviewStatus.PENDING);
+                return created;
+            });
+            item.setBody(text);
+            item.setSignature(sign.isEmpty() ? null : sign);
+            news.save(item);
+            return new OrderResult.Saved(false);
+        });
+    }
+
+    /** BR-02: the rulers' names and user names of the other players, in lower case. */
+    private Set<String> othersNames(Seat seat) {
+        Set<String> names = new HashSet<>();
+        Map<Integer, String> rulers = press.rulers(seat.empire(), seat.turn());
+        for (Empire other : empires.findByGameOrderByPlayerNumber(seat.empire().getGame())) {
+            if (!other.getId().equals(seat.empire().getId())) {
+                names.add(PressPlanner.ruler(rulers, other).toLowerCase(Locale.ROOT));
+                if (other.getUser() != null) {
+                    names.add(other.getUser().getUsername().toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        return names;
+    }
+
+    /**
+     * UC-018 Main Flow steps 3–6: a secret message to another empire still in the game (AF-3),
+     * queued for the next report or, if express, delivered at once (AF-2, BR-04).
+     */
+    @Transactional
+    public OrderResult sendMessage(int gameNumber, String username, int recipient, String body, boolean showSender,
+                                   boolean express) {
+        return change(gameNumber, username, seat -> {
+            String text = body == null ? "" : body.strip();
+            if (text.isEmpty()) {
+                return new OrderResult.Rejected(EMPTY_MESSAGE);
+            }
+            if (text.length() > PressOrders.MAX_MESSAGE) {
+                return new OrderResult.Rejected(MESSAGE_TOO_LONG);
+            }
+            Optional<Empire> to = empires.findByGameAndPlayerNumber(seat.empire().getGame(), recipient)
+                    .filter(e -> e.getStatus() == EmpireStatus.ACTIVE && !e.getId().equals(seat.empire().getId()));
+            if (to.isEmpty()) {
+                return new OrderResult.Rejected(NO_RECIPIENT);
+            }
+            SecretMessage message = new SecretMessage();
+            message.setGame(seat.empire().getGame());
+            message.setTurn(seat.turn());
+            message.setSenderEmpire(seat.empire());
+            message.setRecipientEmpire(to.get());
+            message.setBody(text);
+            message.setShowSender(showSender);
+            message.setExpress(express);
+            message.setDeliveredAt(express ? Instant.now(clock) : null);
+            messages.save(message);
+            return new OrderResult.Saved(false);
+        });
+    }
+
+    /** A queued message can be taken back until the deadline; an express one is already delivered. */
+    @Transactional
+    public OrderResult removeMessage(int gameNumber, String username, long messageId) {
+        return change(gameNumber, username, seat -> {
+            Optional<SecretMessage> message = messages.findById(messageId)
+                    .filter(m -> m.getSenderEmpire().getId().equals(seat.empire().getId())
+                            && m.getTurn().getId().equals(seat.turn().getId()));
+            if (message.isEmpty()) {
+                return new OrderResult.NotFound();
+            }
+            if (message.get().getDeliveredAt() != null) {
+                return new OrderResult.Rejected(ALREADY_DELIVERED);
+            }
+            messages.delete(message.get());
+            return new OrderResult.Saved(false);
+        });
+    }
+
     private OrderResult change(int gameNumber, String username, Function<Seat, OrderResult> action) {
         Optional<Seat> seat = seat(gameNumber, username);
         if (seat.isEmpty()) {
@@ -542,6 +677,6 @@ public class OrderSheetService {
                 sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
                 production.of(seat.empire(), seat.turn(), sheet, loading), flights.of(seat.empire(), seat.turn(), sheet, loading),
                 loading, diplomacy.of(seat.empire(), seat.turn(), sheet), special.of(seat.empire(), seat.turn(), sheet),
-                ballots, issues(seat));
+                press.of(seat.empire(), seat.turn()), ballots, issues(seat));
     }
 }

@@ -70,6 +70,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private CargoSection cargo;
     private DiplomacySection diplomacy;
     private SpecialSection special;
+    private PressSection press;
     private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
     private int gameNumber;
     private String title = "Orders | Ashes of Empire";
@@ -158,6 +159,23 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             }
         });
         sectionTabs.put(OrderSection.SPECIAL, tabs.add("Special orders", special));
+        press = new PressSection(state.press(), state.editable(), new PressSection.Actions() {
+            @Override
+            public void savePress(String body, String signature) {
+                act(() -> service.savePress(gameNumber, username(), body, signature));
+            }
+
+            @Override
+            public void send(int recipient, String body, boolean showSender, boolean express) {
+                act(() -> service.sendMessage(gameNumber, username(), recipient, body, showSender, express));
+            }
+
+            @Override
+            public void remove(long messageId) {
+                act(() -> service.removeMessage(gameNumber, username(), messageId));
+            }
+        });
+        sectionTabs.put(OrderSection.PRESS, tabs.add("Press & messages", press));
         sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", votes(state)));
         addContent(tabs);
 
@@ -209,6 +227,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         cargo.update(state.cargo());
         diplomacy.update(state.diplomacy());
         special.update(state.special());
+        press.update(state.press());
         summary.removeAll();
         for (OrderSection section : OrderSection.values()) {
             summary.add(summarySection(section, state));
@@ -269,6 +288,17 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             }
             changed.forEach(d -> block.add(row(d.label(), "PV " + d.declared() + " → " + d.ordered() + " "
                     + DiplomacyRow.name(d.ordered()), "order-ballot-value")));
+        } else if (section == OrderSection.PRESS) {
+            PressOrders p = state.press();
+            if (!p.hasPress() && p.sent().isEmpty()) {
+                block.add(muted("No press or messages."));
+            }
+            if (p.hasPress()) {
+                block.add(row("Press", PressOrders.lines(p.body()) + " of " + PressOrders.MAX_LINES + " lines, signed "
+                        + (p.signature() == null || p.signature().isBlank() ? "Anonymous" : p.signature()), "order-ballot-value"));
+            }
+            p.sent().forEach(m -> block.add(row("To " + m.other(), m.express() ? "Express, delivered" : "Queued",
+                    "order-ballot-value")));
         } else if (section == OrderSection.SPECIAL) {
             SpecialOrders s = state.special();
             if (!s.hasOrders()) {

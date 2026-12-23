@@ -48,6 +48,7 @@ import com.nassoman.aoe.orders.ProductionItem;
 import com.nassoman.aoe.orders.ProductionPlan;
 import com.nassoman.aoe.report.GnpTable;
 import com.nassoman.aoe.repository.communication.NewsItemRepository;
+import com.nassoman.aoe.repository.communication.SecretMessageRepository;
 import com.nassoman.aoe.repository.galaxy.PlanetDistanceRepository;
 import com.nassoman.aoe.repository.game.CargoShipmentRepository;
 import com.nassoman.aoe.repository.game.EmpireRepository;
@@ -113,6 +114,7 @@ public class TurnEngine {
     private final GnpEntryRepository gnpEntries;
     private final HallOfFameEntryRepository hallOfFame;
     private final SpyReportRepository spies;
+    private final SecretMessageRepository messages;
     private final PlanetDistanceRepository distances;
     private final NeutralStrategies strategies;
     private final Clock clock;
@@ -122,9 +124,10 @@ public class TurnEngine {
                CargoShipmentRepository cargo, OrderSheetRepository sheets, NewsItemRepository news,
                CombatReportRepository combats, VoteRepository votes, RuleVariantRepository ruleVariants,
                GnpTable gnpTable, GnpEntryRepository gnpEntries, HallOfFameEntryRepository hallOfFame,
-               SpyReportRepository spies, PlanetDistanceRepository distances, NeutralStrategies strategies,
+               SpyReportRepository spies, SecretMessageRepository messages, PlanetDistanceRepository distances, NeutralStrategies strategies,
                Optional<Clock> clock) {
         this.spies = spies;
+        this.messages = messages;
         this.turns = turns;
         this.empires = empires;
         this.empireStates = empireStates;
@@ -174,6 +177,7 @@ public class TurnEngine {
         run.rehome();
         run.unloadCargo();     // step 10
         run.save();
+        run.communicate();     // step 12: player press and secret messages (UC-018)
         return run.finish();   // steps 11–13
     }
 
@@ -1021,6 +1025,21 @@ public class TurnEngine {
         private String ruler(Empire empire) {
             EmpireTurnState state = states.get(empire.getId());
             return state != null ? state.getRulerName() : "Ruler " + empire.getPlayerNumber();
+        }
+
+        /**
+         * UC-018 Main Flow step 7: press the GM did not reject goes into the Galactic Media of
+         * this turn (UC-025 BR-04), and the queued secret messages come with this report.
+         */
+        void communicate() {
+            news.findByTurnAndSourceAndReviewStatus(turn, NewsSource.PLAYER, ReviewStatus.PENDING).forEach(item -> {
+                item.setReviewStatus(ReviewStatus.PUBLISHED);
+                news.save(item);
+            });
+            messages.findByTurnAndDeliveredAtIsNull(turn).forEach(message -> {
+                message.setDeliveredAt(now);
+                messages.save(message);
+            });
         }
 
         private void publish(NewsCategory category, String body) {
