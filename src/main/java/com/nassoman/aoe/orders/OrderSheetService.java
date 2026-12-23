@@ -485,6 +485,9 @@ public class OrderSheetService {
             if (value.isEmpty() || value.equals(current)) {
                 order.ifPresent(sheet::removeRenameOrder);
             } else if (order.isPresent()) {
+                if (!value.equals(order.get().getNewName())) {
+                    order.get().setRejected(false); // UC-025 AF-2: a new name is reviewed again
+                }
                 order.get().setNewName(value);
             } else {
                 RenameOrder created = new RenameOrder();
@@ -610,8 +613,14 @@ public class OrderSheetService {
                 created.setReviewStatus(ReviewStatus.PENDING);
                 return created;
             });
+            String signed = sign.isEmpty() ? null : sign;
+            if (item.getReviewStatus() == ReviewStatus.REJECTED
+                    && (!text.equals(item.getBody()) || !Objects.equals(signed, item.getSignature()))) {
+                item.setReviewStatus(ReviewStatus.PENDING); // UC-025 AF-1: a changed text is reviewed again
+                item.setRejectionReason(null);
+            }
             item.setBody(text);
-            item.setSignature(sign.isEmpty() ? null : sign);
+            item.setSignature(signed);
             news.save(item);
             return new OrderResult.Saved(false);
         });

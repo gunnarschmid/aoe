@@ -498,6 +498,8 @@ CREATE TABLE rename_order (
     target         VARCHAR(10) NOT NULL,
     planet_number  INT,
     new_name       VARCHAR(15) NOT NULL,
+    -- UC-025 AF-2: rejected by the game master; the previous name stays
+    rejected       BOOLEAN     NOT NULL DEFAULT FALSE,
     CONSTRAINT pk_rename_order PRIMARY KEY (id),
     CONSTRAINT fk_rename_order_sheet  FOREIGN KEY (order_sheet_id) REFERENCES order_sheet (id) ON DELETE CASCADE,
     CONSTRAINT fk_rename_order_planet FOREIGN KEY (planet_number) REFERENCES planet_template (planet_number),

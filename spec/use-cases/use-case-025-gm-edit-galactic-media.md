@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want to review and add to the Galactic Media before it is published so that the game's public news is complete and appropriate.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -80,9 +80,19 @@ GM opens the Galactic Media editor of the current or the upcoming turn.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–5)
-- [ ] AF-1, AF-2 covered
-- [ ] BR-01 … BR-04 covered
+Test class: `UC025GmEditGalacticMedia`.
+
+- [x] Main Flow covered (steps 1–5)
+- [x] AF-1, AF-2 covered
+- [x] BR-01 … BR-04 covered
+
+Decisions where the rules are silent (2026-12-23):
+
+- Reports are published as soon as a turn is evaluated, so the editor works on the open turn: its editorials and the GM's review of press and names go out with that turn's report. System news of the open turn only arise at its evaluation; the editor shows the items published with the last report instead, each with "Comment", which starts an editorial quoting it (BR-01). System news can't be removed.
+- Editorials (at most 2000 characters) are queued as PENDING NewsItems with source GAME_MASTER and an optional recipient empire (BR-02). The GM can remove them until the evaluation, which publishes them with the player press.
+- Rejecting press needs a reason (at most 255 characters). The author gets an email and a warning on the order sheet; the other players see nothing. If the author changes the text or signature, the press is reviewed again (PENDING). The GM can also accept it again.
+- Rejecting a name (RenameOrder.rejected) needs no reason. The evaluation skips it, so the previous name stays, and the player sees a warning on the order sheet. Ordering a different name clears the rejection.
+- Nothing can be changed while the turn is being evaluated. The admin sees the editor read-only (UC-011 BR-09).
 
 ---
 
@@ -92,4 +102,4 @@ GM opens the Galactic Media editor of the current or the upcoming turn.
 
 | Page | Access |
 |------|--------|
-| Galactic Media editor | Game master of the game |
+| Galactic Media editor (`/games/{gameNumber}/media`, linked from the game page) | Game master of the game (the admin reads only) |

@@ -34,6 +34,10 @@ public class RenameOrder extends AbstractEntity {
     @Column(name = "new_name", nullable = false, length = 15)
     private String newName;
 
+    /** UC-025 AF-2: the game master rejected the name; the previous one stays. */
+    @Column(name = "rejected", nullable = false)
+    private boolean rejected;
+
     public RenameOrder() {
         // id is assigned by the database on persist
     }
@@ -60,6 +64,14 @@ public class RenameOrder extends AbstractEntity {
 
     public void setPlanetNumber(Integer planetNumber) {
         this.planetNumber = planetNumber;
+    }
+
+    public boolean isRejected() {
+        return rejected;
+    }
+
+    public void setRejected(boolean rejected) {
+        this.rejected = rejected;
     }
 
     public String getNewName() {

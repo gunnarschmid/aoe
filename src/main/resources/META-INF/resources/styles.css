@@ -418,6 +418,131 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     max-width: 100%;
 }
 
+/* UC-025: Galactic Media editor */
+.media-composer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--vaadin-gap-s);
+    max-width: 48rem;
+    margin-bottom: var(--vaadin-gap-m);
+}
+
+.media-composer > .media-editorial {
+    width: 100%;
+}
+
+.media-editorial::part(input-field) {
+    min-height: calc(5lh + var(--vaadin-padding-m));
+}
+
+.media-recipient {
+    min-width: 16rem;
+}
+
+.media-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+}
+
+.media-card,
+.media-published,
+.media-name {
+    padding: var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+}
+
+.media-card,
+.media-published {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-xs);
+}
+
+.media-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--vaadin-gap-s);
+}
+
+.media-head > div,
+.media-published > div:first-child,
+.media-name > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--vaadin-gap-s);
+}
+
+.media-author,
+.media-category,
+.media-name-change {
+    font-weight: 600;
+}
+
+.media-meta,
+.media-empty {
+    color: var(--vaadin-text-color-secondary);
+    font-size: var(--aura-font-size-s);
+}
+
+.media-list p {
+    margin: 0;
+}
+
+.media-body {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.media-press .media-body {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: var(--aura-font-size-s);
+}
+
+.media-reason {
+    color: var(--aura-red-text, var(--vaadin-text-color-secondary));
+}
+
+.media-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--vaadin-gap-xs);
+}
+
+.media-name {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--vaadin-gap-s);
+}
+
+.media-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vaadin-gap-l);
+}
+
+.media-badge {
+    flex-shrink: 0;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: var(--aura-font-size-s);
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--aura-accent-surface);
+    color: var(--aura-accent-text-color);
+}
+
+.media-badge-rejected {
+    background: color-mix(in srgb, var(--aura-red) 12%, var(--aura-surface-color));
+    color: var(--aura-red-text, var(--vaadin-text-color));
+}
+
 /* UC-024: seats changing hands */
 .seat-offer {
     display: flex;

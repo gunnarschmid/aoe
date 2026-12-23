@@ -7,6 +7,7 @@ import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.seats.SeatResult;
 import com.nassoman.aoe.model.game.GameStatus;
+import com.nassoman.aoe.media.GalacticMediaView;
 import com.nassoman.aoe.turns.TurnManagementView;
 import com.nassoman.aoe.ui.BrowserTime;
 import com.nassoman.aoe.ui.PublicPage;
@@ -117,7 +118,9 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                 Button manage = new Button("Manage turn", e -> getUI().ifPresent(ui ->
                         ui.navigate(TurnManagementView.class, TurnManagementView.game(game.gameNumber())))); // UC-020
                 manage.addThemeVariants(ButtonVariant.PRIMARY);
-                Div actions = new Div(manage);
+                Button media = new Button("Galactic Media", e -> getUI().ifPresent(ui ->
+                        ui.navigate(GalacticMediaView.class, GalacticMediaView.game(game.gameNumber())))); // UC-025
+                Div actions = new Div(manage, media);
                 actions.addClassName("public-page-actions");
                 addContent(actions);
             }

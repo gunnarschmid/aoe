@@ -328,6 +328,9 @@ public class TurnEngine {
                     }
                 }
                 for (RenameOrder rename : sheet.getRenameOrders()) {
+                    if (rename.isRejected()) {
+                        continue; // UC-025 AF-2: the previous name stays
+                    }
                     if (rename.getTarget() == RenameTarget.RULER) {
                         state.setRulerName(rename.getNewName());
                     } else if (rename.getTarget() == RenameTarget.EMPIRE) {
@@ -1095,7 +1098,8 @@ public class TurnEngine {
          * this turn (UC-025 BR-04), and the queued secret messages come with this report.
          */
         void communicate() {
-            news.findByTurnAndSourceAndReviewStatus(turn, NewsSource.PLAYER, ReviewStatus.PENDING).forEach(item -> {
+            // UC-018 and UC-025: press and editorials the game master did not reject (UC-025 BR-04)
+            news.findByTurnAndReviewStatusOrderById(turn, ReviewStatus.PENDING).forEach(item -> {
                 item.setReviewStatus(ReviewStatus.PUBLISHED);
                 news.save(item);
             });

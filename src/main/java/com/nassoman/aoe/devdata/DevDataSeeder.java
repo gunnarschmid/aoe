@@ -15,6 +15,7 @@ import com.nassoman.aoe.model.waitinglist.WaitingListType;
 import com.nassoman.aoe.neutral.NeutralStrategies;
 import com.nassoman.aoe.orders.BallotItem;
 import com.nassoman.aoe.orders.OrderSheetService;
+import com.nassoman.aoe.model.orders.RenameTarget;
 import com.nassoman.aoe.repository.game.EmpireRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
 import com.nassoman.aoe.repository.user.AppUserRepository;
@@ -113,6 +114,11 @@ public class DevDataSeeder implements ApplicationRunner {
         voteGameLength(dawn, "Bravo", 15);                  // Bravo: draft
         voteGameLength(dawn, "Charlie", 22);
         orders.submit(dawn, "Charlie");                     // Charlie: submitted
+        // UC-025: something for the game master to review in the Galactic Media
+        orders.savePress(dawn, "Bravo", "The Crab Federation greets its neighbours.\nOur fleets come in peace. Mostly.",
+                "A friend");
+        orders.saveName(dawn, "Bravo", RenameTarget.EMPIRE, null, "Crab Federation");
+        orders.savePress(dawn, "Delta", "Who is hoarding all the fighters near Lenin? We are watching.", "");
 
         // Game 2, running, GM Medusa: Alpha plays a second game, Hydra is a player here.
         start("Iron Tide", "Medusa", List.of("India", "Alpha", "Juliett", "Kilo", "Lima", "Mike", "Hydra", "November"),

@@ -188,7 +188,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 | **CargoOrder** | id, order_sheet_id, origin_planet, cargo_type, ship_count, destination_planet | Belongs to OrderSheet (notation `37/C2/3/25`, §6.35) |
 | **RelationOrder** | id, order_sheet_id, target_empire_id, new_value (0–2) | Belongs to OrderSheet |
 | **HomePlanetOrder** | id, order_sheet_id, planet_number | Belongs to OrderSheet (0..1 per sheet) |
-| **RenameOrder** | id, order_sheet_id, target (RULER \| EMPIRE \| PLANET), planet_number, new_name (≤ 15 chars) | Belongs to OrderSheet |
+| **RenameOrder** | id, order_sheet_id, target (RULER \| EMPIRE \| PLANET), planet_number, new_name (≤ 15 chars), rejected (UC-025 AF-2: the game master refused the name; not applied) | Belongs to OrderSheet |
 | **PoliticalPointsOrder** | id, order_sheet_id, action (SPY \| RESEARCH_PR \| RESEARCH_FM \| RESEARCH_TM), planet_number, points | Belongs to OrderSheet |
 | **VoteBallot** | id, order_sheet_id, vote_id, value | Belongs to OrderSheet and Vote |
 
