@@ -220,6 +220,18 @@ public class TurnManagementView extends PublicPage implements BeforeEnterObserve
             last.news().forEach(text -> list.add(new ListItem(text)));
             section.add(new Paragraph("Galactic Media"), list);
         }
+        if (!last.neutral().isEmpty()) { // UC-027: launches and AF-1 warnings, for the GM only
+            UnorderedList list = new UnorderedList();
+            list.addClassName("turn-last-neutral");
+            last.neutral().forEach(text -> {
+                ListItem item = new ListItem(text);
+                if (text.startsWith("Warning: ")) {
+                    item.addClassName("turn-last-warning");
+                }
+                list.add(item);
+            });
+            section.add(new Paragraph("Neutral planets"), list);
+        }
         return section;
     }
 

@@ -52,6 +52,10 @@ public class GameTurn extends AbstractEntity {
     @Column(name = "evaluation_error", nullable = true, length = 500)
     private String evaluationError;
 
+    /** UC-027: for the GM only: neutral fleet launches and plan warnings, one per line. */
+    @Column(name = "neutral_notes", nullable = true, columnDefinition = "TEXT")
+    private String neutralNotes;
+
     public Instant getEvaluationFailedAt() {
         return evaluationFailedAt;
     }
@@ -66,6 +70,14 @@ public class GameTurn extends AbstractEntity {
 
     public void setEvaluationError(String evaluationError) {
         this.evaluationError = evaluationError;
+    }
+
+    public String getNeutralNotes() {
+        return neutralNotes;
+    }
+
+    public void setNeutralNotes(String neutralNotes) {
+        this.neutralNotes = neutralNotes;
     }
 
     public GameTurn() {

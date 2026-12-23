@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want the system to evaluate all orders of a turn by the rules so that every player gets a correct new turn report.
 
-**Status:** Pending (implemented 2026-12-23 for all player orders, combat and the game end; the neutral planets' flight and production plans in steps 4–5 come with UC-027)
+**Status:** Implemented
 **Date:** 2026-12-22 (additions 2026-12-23: automatic start, next deadline from the days between turns)
 
 ---
@@ -97,8 +97,8 @@ Test class: `UC021SystemEvaluateTurn`; combat in `UC022SystemResolveCombat`.
 - [x] Main Flow step 1 covered (sheets PROCESSED, NMR counted and published; VACANT empires count as NMR without news)
 - [x] Main Flow step 2 covered: relation orders in `UC016PlayerChangePoliticalRelation`, home planet changes and renames in `UC017PlayerSpecialOrders`
 - [x] Main Flow steps 3 and 10 covered in `UC015PlayerEnterCargoOrders`
-- [x] Main Flow step 4 covered for player flights; neutral flight plans come with UC-027
-- [x] Main Flow step 5 covered for player production (cut as in UC-013, "… runs short on …" news); neutral production plans come with UC-027
+- [x] Main Flow step 4 covered for player flights; neutral flight plans in `UC027SystemPlayNeutralPlanets`
+- [x] Main Flow step 5 covered for player production (cut as in UC-013, "… runs short on …" news); neutral production plans in `UC027SystemPlayNeutralPlanets`
 - [x] Main Flow steps 6, 7 covered (revolts, revolutions, output, PM%, growth, HD, neutral PDU up to HD)
 - [x] Main Flow step 8 covered: PP from PV here, PP spending in `UC017PlayerSpecialOrders`
 - [x] Main Flow step 9 covered (UC-022)

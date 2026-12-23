@@ -177,7 +177,8 @@ public class TurnManagementService {
         return new TurnOverview.LastEvaluation(turn.getTurnNumber(), turn.getEvaluatedAt(),
                 (int) combats.findByTurnOrderByPlanetNumber(turn).stream().filter(c -> c.getAttackStrength() != null).count(),
                 count(items, NewsCategory.OWNERSHIP_CHANGE), count(items, NewsCategory.REVOLT) + count(items, NewsCategory.REVOLUTION),
-                count(items, NewsCategory.SHORTAGE), count(items, NewsCategory.NMR), items.stream().map(NewsItem::getBody).toList());
+                count(items, NewsCategory.SHORTAGE), count(items, NewsCategory.NMR), items.stream().map(NewsItem::getBody).toList(),
+                turn.getNeutralNotes() == null ? List.of() : List.of(turn.getNeutralNotes().split("\n"))); // UC-027
     }
 
     private static int count(List<NewsItem> items, NewsCategory category) {

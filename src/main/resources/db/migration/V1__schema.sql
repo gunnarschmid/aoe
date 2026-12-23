@@ -220,6 +220,8 @@ CREATE TABLE game_turn (
     -- UC-021 AF-1: the last evaluation failed; the sheets stay locked until the GM retries
     evaluation_failed_at DATETIME(6),
     evaluation_error     VARCHAR(500),
+    -- UC-027: for the GM only: neutral fleet launches and warnings about strategy plans, one per line
+    neutral_notes        TEXT,
     CONSTRAINT pk_game_turn PRIMARY KEY (id),
     CONSTRAINT fk_game_turn_game FOREIGN KEY (game_id) REFERENCES game (id),
     CONSTRAINT uq_game_turn_number UNIQUE (game_id, turn_number),

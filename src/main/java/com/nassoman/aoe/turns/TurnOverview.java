@@ -66,7 +66,7 @@ public record TurnOverview(int gameNumber, String gameName, int turnNumber, Turn
      * @param news the system's Galactic Media items of that turn
      */
     public record LastEvaluation(int turnNumber, Instant evaluatedAt, int combats, int conquests, int revolts,
-                                 int shortages, int nmr, List<String> news) implements Serializable {
+                                 int shortages, int nmr, List<String> news, List<String> neutral) implements Serializable {
     }
 
     /** One empire and its order sheet for the turn. */

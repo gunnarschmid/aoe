@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want neutral planets to act by a known, consistent behaviour so that they are a predictable part of the game's challenge.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -107,11 +107,24 @@ UC-021 reaches the movement phase (step 4) or the production phase (step 5).
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–5)
-- [ ] AF-1 covered
-- [ ] BR-01 … BR-07 covered
-- [ ] Each strategy covered: CLASSIC (BR-10, BR-11), DEFENSIVE (BR-20 … BR-22), AGGRESSIVE (BR-30 … BR-33), CHAOTIC (BR-40, BR-41)
-- [ ] Same seed → same neutral decisions (reproducibility)
+Test class: `UC027SystemPlayNeutralPlanets`. The evaluation is tested with a scripted test strategy (which also shows BR-07); the four strategies on hand-made planets.
+
+- [x] Main Flow covered (steps 1–5)
+- [x] AF-1 covered
+- [x] BR-01, BR-02, BR-04, BR-06, BR-07 covered; BR-03 and BR-05 hold by construction (neutral planets have no empire state, cargo or relations; a strategy only gets its own planet's context)
+- [x] Each strategy covered: CLASSIC (BR-10, BR-11), DEFENSIVE (BR-20, BR-21; BR-22 is this deviation itself), AGGRESSIVE (BR-30 … BR-33), CHAOTIC (BR-40, BR-41)
+- [x] Same seed → same neutral decisions (reproducibility)
+
+Decisions where the rules are silent (2026-12-23):
+
+- Neutral flights are launched after the players' flights in the movement phase and see the orbits as they are then; neutral production runs after the players' production. A flight takes distance + 1 turns, like a player's.
+- Strategies plan within the planet's budget (A, stock, the yards there are now), so their plans are built in full despite the fixed build order of UC-013 BR-05.
+- The neutral planets draw from their own stream, seeded from the turn's seed, so their choices don't change the dice of combat and revolts (BR-06).
+- CLASSIC (BR-10) spends the remaining A one item at a time in the order FY, FP, OP, RP, round after round.
+- DEFENSIVE (BR-20) builds PDU only beyond HD, since PDU up to HD come free (BR-04). Its factories come in groups of 1 FP, 1 OP and 3 RP, so the rest of the A goes on FY.
+- AGGRESSIVE: TY up to one per three FY (rounded up). Factories come in groups of 5 FP, 6 OP and 10 RP, the fuel, ore and rare elements that 3 FI and 1 TR need. D is the distance to the nearest empire planet. The garrison is a quarter of the FI, rounded up, at least 1; all TR fly. "Best chance" is attack ÷ defence, then the nearer planet, then the lower number. Defence counts the FI × FM% of the owner (× PM% above 100) and of every empire that would defend the planet in combat (PV 2).
+- CHAOTIC (BR-40) draws only among the items it can still afford, which gives the same choices as drawing from all and skipping the others.
+- AF-1: an unknown strategy key plays CLASSIC. The GM sees each neutral launch and every warning in "Last evaluation" on the turn page (`GameTurn.neutral_notes`). Players only see the fleets when they arrive.
 
 ---
 

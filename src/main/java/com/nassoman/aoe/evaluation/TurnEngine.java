@@ -40,7 +40,11 @@ import com.nassoman.aoe.model.vote.Vote;
 import com.nassoman.aoe.model.vote.VoteBallot;
 import com.nassoman.aoe.model.vote.VoteStatus;
 import com.nassoman.aoe.model.vote.VoteType;
+import com.nassoman.aoe.neutral.NeutralContext;
+import com.nassoman.aoe.neutral.NeutralFlight;
+import com.nassoman.aoe.neutral.NeutralPlanet;
 import com.nassoman.aoe.neutral.NeutralStrategies;
+import com.nassoman.aoe.neutral.NeutralStrategy;
 import com.nassoman.aoe.orders.CargoLoading;
 import com.nassoman.aoe.orders.PlanetStock;
 import com.nassoman.aoe.orders.Production;
@@ -80,6 +84,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Random;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -88,9 +94,8 @@ import java.util.stream.Collectors;
  * Works on a copy of the last snapshot and writes the snapshot of the evaluated turn; runs
  * inside the caller's transaction, so an error leaves nothing behind (BR-02).
  * <p>
- * Not yet part of the evaluation, because their orders or rules come with their own use
- * cases: neutral strategies' production and flights (UC-027). Their state is
- * carried over unchanged.
+ * Neutral planets play by their strategies (UC-027): they launch flights in step 4 and build
+ * in step 5, like a player's orders.
  */
 @Component
 public class TurnEngine {
@@ -204,12 +209,22 @@ public class TurnEngine {
         /** UC-019 BR-04: the remaining empires voted to end the game. */
         private boolean abortVoted;
         private final Map<Long, Integer> distance = new HashMap<>();
+        /**
+         * UC-027 BR-06: the neutral planets' own stream from the turn's seed, so their choices
+         * do not shift the dice of combat and revolts.
+         */
+        private final Random neutralRandom;
+        /** UC-027: for the GM's evaluation summary. */
+        private final List<String> neutralNotes = new ArrayList<>();
+        /** AF-1: planets whose unknown strategy has been reported this evaluation. */
+        private final Set<Integer> unknownStrategies = new HashSet<>();
 
         Run(GameTurn turn) {
             this.turn = turn;
             this.game = turn.getGame();
             this.previous = turns.findByGameAndTurnNumber(game, turn.getTurnNumber() - 1).orElseThrow();
             this.random = new Random(turn.getRandomSeed()); // BR-04
+            this.neutralRandom = new Random(turn.getRandomSeed() ^ NEUTRAL_SALT);
             for (PlanetDistance d : distances.findAll()) {
                 distance.put(key(d.getFromPlanet(), d.getToPlanet()), d.getDistance());
             }
@@ -459,6 +474,7 @@ public class TurnEngine {
 
         /** Step 4: launch the ordered flights, then every fleet moves one stage. */
         void move() {
+            normalizeFleets(); // one orbit row per owner and planet before anyone launches
             for (OrderSheet sheet : orders.values()) {
                 Empire empire = sheet.getEmpire();
                 for (FlightOrder order : sheet.getFlightOrders()) {
@@ -477,6 +493,7 @@ public class TurnEngine {
                             distance(order.getOriginPlanet(), order.getDestinationPlanet()) + 1, false, fighters, transporters));
                 }
             }
+            neutralFlights();
             for (CargoShipment shipment : shipments) {
                 shipment.setTurnsRemaining(Math.max(0, shipment.getTurnsRemaining() - 1));
             }
@@ -500,32 +517,144 @@ public class TurnEngine {
                     if (planet == null || !same(planet.getOwner(), empire)) {
                         continue; // BR-08
                     }
-                    ProductionPlan plan = ProductionPlan.of(new PlanetStock(planet.getWorkforce(), planet.getFuel(),
-                                    planet.getOre(), planet.getRare(), planet.getFighterYards(), planet.getTransporterYards(),
-                                    planet.getPdu(), planet.getHomeDefense()),
-                            Production.of(order));
-                    Production built = plan.built();
-                    planet.setPdu(planet.getPdu() + built.get(ProductionItem.PDU));
-                    planet.setFuelPlants(planet.getFuelPlants() + built.get(ProductionItem.FP));
-                    planet.setOrePlants(planet.getOrePlants() + built.get(ProductionItem.OP));
-                    planet.setRarePlants(planet.getRarePlants() + built.get(ProductionItem.RP));
-                    planet.setFighterYards(planet.getFighterYards() + built.get(ProductionItem.FY));
-                    planet.setTransporterYards(planet.getTransporterYards() + built.get(ProductionItem.TY));
-                    planet.setFuel(plan.fuelLeft());
-                    planet.setOre(plan.oreLeft());
-                    planet.setRare(plan.rareLeft());
-                    int fighters = built.get(ProductionItem.FI);
-                    int transporters = built.get(ProductionItem.TR);
-                    if (fighters + transporters > 0) { // UC-022 BR-02: they defend their planet at once
-                        Fleet orbit = orbit(empire, planet.getPlanetNumber(), true);
-                        orbit.setFighters(orbit.getFighters() + fighters);
-                        orbit.setTransporters(orbit.getTransporters() + transporters);
-                    }
+                    ProductionPlan plan = build(planet, empire, Production.of(order));
                     if (plan.overBudget()) {
                         publish(NewsCategory.SHORTAGE, ruler(empire) + " runs short on " + planet.getName() + ".");
                     }
                 }
             }
+            neutralProduction();
+        }
+
+        /** UC-013 BR-01 … BR-05 for an empire's order or a neutral strategy's plan. */
+        private ProductionPlan build(PlanetTurnState planet, Empire owner, Production ordered) {
+            ProductionPlan plan = ProductionPlan.of(new PlanetStock(planet.getWorkforce(), planet.getFuel(),
+                            planet.getOre(), planet.getRare(), planet.getFighterYards(), planet.getTransporterYards(),
+                            planet.getPdu(), planet.getHomeDefense()),
+                    ordered);
+            Production built = plan.built();
+            planet.setPdu(planet.getPdu() + built.get(ProductionItem.PDU));
+            planet.setFuelPlants(planet.getFuelPlants() + built.get(ProductionItem.FP));
+            planet.setOrePlants(planet.getOrePlants() + built.get(ProductionItem.OP));
+            planet.setRarePlants(planet.getRarePlants() + built.get(ProductionItem.RP));
+            planet.setFighterYards(planet.getFighterYards() + built.get(ProductionItem.FY));
+            planet.setTransporterYards(planet.getTransporterYards() + built.get(ProductionItem.TY));
+            planet.setFuel(plan.fuelLeft());
+            planet.setOre(plan.oreLeft());
+            planet.setRare(plan.rareLeft());
+            int fighters = built.get(ProductionItem.FI);
+            int transporters = built.get(ProductionItem.TR);
+            if (fighters + transporters > 0) { // UC-022 BR-02: they defend their planet at once
+                Fleet orbit = orbit(owner, planet.getPlanetNumber(), true);
+                orbit.setFighters(orbit.getFighters() + fighters);
+                orbit.setTransporters(orbit.getTransporters() + transporters);
+            }
+            return plan;
+        }
+
+        /** UC-027 Main Flow steps 1–2, AF-1: after the players' launches, before every fleet moves. */
+        private void neutralFlights() {
+            List<NeutralPlanet> views = neutralViews();
+            for (PlanetTurnState planet : planets.values()) {
+                Fleet orbit = orbit(null, planet.getPlanetNumber(), false);
+                if (planet.getOwner() != null || orbit == null || orbit.getFighters() + orbit.getTransporters() == 0) {
+                    continue;
+                }
+                NeutralStrategy strategy = strategyOf(planet);
+                String who = who(planet, strategy);
+                for (NeutralFlight flight : strategy.flights(context(planet, views))) {
+                    PlanetTurnState target = planets.get(flight.destination());
+                    if (target == null || target == planet) {
+                        neutralNotes.add("Warning: " + who + " cannot fly to planet " + flight.destination() + ".");
+                        continue;
+                    }
+                    int fighters = Math.min(Math.max(0, flight.fighters()), orbit.getFighters());
+                    int transporters = Math.min(Math.max(0, flight.transporters()), orbit.getTransporters());
+                    if (fighters != flight.fighters() || transporters != flight.transporters()) {
+                        neutralNotes.add("Warning: " + who + " planned " + flight.fighters() + " FI, " + flight.transporters()
+                                + " TR to " + label(target) + "; cut to " + fighters + " FI, " + transporters + " TR.");
+                    }
+                    if (fighters + transporters == 0) {
+                        continue;
+                    }
+                    orbit.setFighters(orbit.getFighters() - fighters);
+                    orbit.setTransporters(orbit.getTransporters() - transporters);
+                    fleetList.add(fleet(null, planet.getPlanetNumber(), target.getPlanetNumber(),
+                            distance(planet.getPlanetNumber(), target.getPlanetNumber()) + 1, false, fighters, transporters));
+                    neutralNotes.add(who + " sends " + fighters + " FI, " + transporters + " TR to " + label(target) + ".");
+                }
+            }
+        }
+
+        /** UC-027 Main Flow steps 3–4, AF-1; BR-04: the same costs as for players. */
+        private void neutralProduction() {
+            List<NeutralPlanet> views = neutralViews();
+            for (PlanetTurnState planet : planets.values()) {
+                if (planet.getOwner() != null) {
+                    continue;
+                }
+                NeutralStrategy strategy = strategyOf(planet);
+                Production ordered = strategy.production(context(planet, views));
+                if (ordered.hasNegative()) {
+                    neutralNotes.add("Warning: " + who(planet, strategy) + " planned negative amounts; they count as 0.");
+                    for (ProductionItem item : ProductionItem.values()) {
+                        ordered = ordered.with(item, Math.max(0, ordered.get(item)));
+                    }
+                }
+                ProductionPlan plan = build(planet, null, ordered);
+                if (plan.overBudget()) {
+                    neutralNotes.add("Warning: " + who(planet, strategy) + " could not afford " + plan.describeCut() + ".");
+                }
+            }
+        }
+
+        /** UC-027 BR-06: every planet as the strategies see it at this point of the evaluation. */
+        private List<NeutralPlanet> neutralViews() {
+            List<NeutralPlanet> views = new ArrayList<>();
+            for (PlanetTurnState p : planets.values()) {
+                Fleet own = orbit(p.getOwner(), p.getPlanetNumber(), false);
+                long defence = 0;
+                for (Fleet f : fleetList) {
+                    if (f.getTurnsRemaining() != 0 || f.getDestinationPlanet() != p.getPlanetNumber() || f.getFighters() <= 0
+                            || stance(f.getOwner(), p.getOwner()) != CombatStance.DEFENDS) {
+                        continue;
+                    }
+                    long strength = (long) f.getFighters() * fighterMorale(f.getOwner());
+                    if (same(f.getOwner(), p.getOwner()) && p.getMorale() > 100) {
+                        strength = strength * p.getMorale() / 100; // BR-31: × PM% if PM% > 100
+                    }
+                    defence += strength;
+                }
+                views.add(new NeutralPlanet(p.getPlanetNumber(), p.getName(),
+                        p.getOwner() == null ? null : p.getOwner().getPlayerNumber(), p.getWorkforce(), p.getFuel(), p.getOre(),
+                        p.getRare(), p.getFighterYards(), p.getTransporterYards(), p.getPdu(), p.getHomeDefense(), p.getMorale(),
+                        own == null ? 0 : own.getFighters(), own == null ? 0 : own.getTransporters(), defence));
+            }
+            return views;
+        }
+
+        private NeutralContext context(PlanetTurnState planet, List<NeutralPlanet> views) {
+            NeutralPlanet self = views.stream().filter(v -> v.number() == planet.getPlanetNumber()).findFirst().orElseThrow();
+            return new NeutralContext(self, views, this::distance, neutralRandom);
+        }
+
+        /** AF-1: an unknown key falls back to the default, with a warning. */
+        private NeutralStrategy strategyOf(PlanetTurnState planet) {
+            return strategies.find(planet.getNeutralStrategy()).orElseGet(() -> {
+                if (unknownStrategies.add(planet.getPlanetNumber())) {
+                    neutralNotes.add("Warning: " + label(planet) + " has the unknown strategy \"" + planet.getNeutralStrategy()
+                            + "\"; it plays " + NeutralStrategies.DEFAULT + ".");
+                }
+                return strategies.find(NeutralStrategies.DEFAULT).orElseThrow();
+            });
+        }
+
+        private static String who(PlanetTurnState planet, NeutralStrategy strategy) {
+            return label(planet) + " (" + strategy.label() + ")";
+        }
+
+        private static String label(PlanetTurnState planet) {
+            return planet.getPlanetNumber() + " " + planet.getName();
         }
 
         /** Step 6, BR-05: HD from before the growth. */
@@ -735,6 +864,7 @@ public class TurnEngine {
             relations.saveAll(newRelations);
             normalizeFleets();
             fleets.saveAll(fleetList);
+            turn.setNeutralNotes(neutralNotes.isEmpty() ? null : String.join("\n", neutralNotes));
         }
 
         /** Steps 11–13, UC-023, UC-019 steps 5–6. */
@@ -1120,6 +1250,8 @@ public class TurnEngine {
             news.save(item);
         }
     }
+
+    private static final long NEUTRAL_SALT = 0x4E65757472616CL;
 
     private static long key(int from, int to) {
         return from * 100L + to;

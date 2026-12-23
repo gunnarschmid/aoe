@@ -418,6 +418,11 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     max-width: 100%;
 }
 
+/* UC-027: the GM's notes on the neutral planets */
+.turn-last-warning {
+    color: var(--aura-red-text, var(--vaadin-text-color));
+}
+
 /* UC-025: Galactic Media editor */
 .media-composer {
     display: flex;
@@ -1343,7 +1348,8 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     font-weight: 600;
 }
 
-.turn-last-news {
+.turn-last-news,
+.turn-last-neutral {
     margin: 0;
     padding-inline-start: 1.25rem;
     display: flex;
