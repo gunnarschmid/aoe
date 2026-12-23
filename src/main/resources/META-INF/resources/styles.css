@@ -1591,3 +1591,27 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 .game-seat-link {
     white-space: nowrap;
 }
+
+/* Hall of Fame and final standings (UC-023) */
+.fame-explanation,
+.fame-subtitle {
+    margin-top: 0;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.fame-victory {
+    font-weight: 600;
+}
+
+.fame-grid::part(fame-winner) {
+    font-weight: 600;
+}
+
+.fame-footer-links {
+    display: flex;
+    gap: var(--vaadin-gap-l);
+}
+
+.game-standings-link {
+    align-self: flex-start;
+}

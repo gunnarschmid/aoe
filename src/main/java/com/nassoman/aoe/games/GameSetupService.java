@@ -119,6 +119,11 @@ public class GameSetupService {
     }
 
     /** UC-023 AF-4: how an ended game ended, e.g. "Turn limit reached. Winner: Ruler 3 (Charlie)". */
+    /** UC-023 AF-4 for an ended game, e.g. "Turn limit reached. Winner: Ruler 3 (Charlie)"; else null. */
+    public String result(Game game) {
+        return result(game, Optional.empty());
+    }
+
     private String result(Game game, Optional<GameTurn> turn0) {
         if (game.getStatus() != GameStatus.ENDED || game.getEndReason() == null) {
             return null;

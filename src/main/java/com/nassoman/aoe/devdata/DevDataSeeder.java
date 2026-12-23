@@ -4,10 +4,10 @@ import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.account.DatabaseInfo;
 import com.nassoman.aoe.games.CreateGameResult;
 import com.nassoman.aoe.games.GameCreationService;
+import com.nassoman.aoe.games.GameEndService;
 import com.nassoman.aoe.games.GameSetupService;
 import com.nassoman.aoe.games.SetupCandidate;
 import com.nassoman.aoe.model.game.Game;
-import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.user.Role;
 import com.nassoman.aoe.model.vote.VoteType;
@@ -63,13 +63,15 @@ public class DevDataSeeder implements ApplicationRunner {
     private final GameSetupService setup;
     private final OrderSheetService orders;
     private final SeatService seats;
+    private final GameEndService ending;
     private final DatabaseInfo database;
     private final Clock clock;
 
     public DevDataSeeder(AppUserRepository users, GameRepository games, EmpireRepository empires, PasswordEncoder encoder,
                          WaitingListService waiting, GameCreationService creation, GameSetupService setup,
-                         OrderSheetService orders, SeatService seats, DatabaseInfo database, Optional<Clock> clock) {
+                         OrderSheetService orders, SeatService seats, GameEndService ending, DatabaseInfo database, Optional<Clock> clock) {
         this.seats = seats;
+        this.ending = ending;
         this.users = users;
         this.games = games;
         this.empires = empires;
@@ -128,10 +130,8 @@ public class DevDataSeeder implements ApplicationRunner {
         int over = start("First Light", "Hydra",
                 List.of("Bravo", "Charlie", "Delta", "Echo", "India", "Juliett", "Kilo", "Lima"),
                 hour.plus(1, ChronoUnit.DAYS), List.of());
-        Game ended = games.findByGameNumber(over).orElseThrow();
-        ended.setStatus(GameStatus.ENDED);
-        ended.setEndedAt(hour);
-        games.save(ended);
+        // UC-003 "End with result", so the Hall of Fame and the final standings have an entry (UC-023)
+        ending.end(over, "Hydra", GameEndService.Choice.WITH_RESULT, "The galaxy has seen enough of this war.");
 
         // Game 4, in setup, GM Hydra: nine wait on the new-game list, one more than needed,
         // most of them with game wishes (UC-010 BR-08).

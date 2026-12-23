@@ -1,5 +1,6 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.fame.FinalStandingsView;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.grid.ColumnTextAlign;
@@ -151,6 +152,12 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                 addContent(new H2("Empires"), empires(game, role.canChange(), standings(game, role)));
                 setting.filter(n -> !n.draws().isEmpty()).ifPresent(n -> addContent(new H2("Neutral planets"), draws(n)));
             } else {
+                if (game.status() == GameStatus.ENDED) { // UC-023 UI Surface
+                    RouterLink standingsLink = new RouterLink("Final standings", FinalStandingsView.class,
+                            FinalStandingsView.of(game.gameNumber()));
+                    standingsLink.addClassName("game-standings-link");
+                    addContent(standingsLink);
+                }
                 addContent(new H2("Empires"), empires(game, false, standings(game, role)));
             }
         }

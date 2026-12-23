@@ -91,7 +91,7 @@ On a database without games, `DevDataSeeder` creates 28 users and 4 games throug
 | `Xray`, `Yankee` | On the stand-by list |
 | `Zulu` | No games and no waiting-list entries |
 
-Games: 1 "Dawn of Ashes" (running, with a rule question), 2 "Iron Tide" (running), 3 "First Light" (ended), 4 "Silent Stars" (in setup).
+Games: 1 "Dawn of Ashes" (running, with a rule question), 2 "Iron Tide" (running), 3 "First Light" (ended by Hydra with a result, so the Hall of Fame has entries), 4 "Silent Stars" (in setup).
 
 ## Registration and Email
 

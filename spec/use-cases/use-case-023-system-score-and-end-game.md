@@ -115,5 +115,12 @@ The final standings are a Galactic Media item of the new category GAME_END. The 
 
 | Page | Access |
 |------|--------|
-| Final standings | Authenticated |
-| Hall of Fame | Authenticated |
+| Final standings (`/games/{n}/standings`) | Authenticated |
+| Hall of Fame (`/hall-of-fame`) | Authenticated |
+
+The pages were built on 2026-12-23 (test class `UC023HallOfFameAndStandings`):
+
+- **Hall of Fame:** one row per Hall of Fame entry of every ended game, best final GNP first, then by place and game. Columns: Player, Final GNP, Place, Ruler, Game (linked to its final standings) and Victory, shown for the winner only, e.g. "Winner (turn limit)". The ruler is the empire's name in the last turn it took part in.
+- **Final standings:** only for an ended game; anything else gets "not found". It shows how the game ended (as on the game page), the number of evaluated turns and when it ended, then the entries by place with ruler, empire, player, final GNP and victory; the winner's row is bold. A game cancelled by the game master (UC-003) shows "The game was cancelled without a result. It has no final standings."
+- **Links:** "Hall of Fame" on the start page for every logged-in user. "Final standings" on the turn report of an ended game, which says "The game has ended." in place of the next deadline, and on the game page of an ended game.
+- Seats without a player at the end have no Hall of Fame entry (UC-023 AF-4), so they appear on neither page.

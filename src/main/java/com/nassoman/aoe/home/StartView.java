@@ -1,5 +1,6 @@
 package com.nassoman.aoe.home;
 
+import com.nassoman.aoe.fame.HallOfFameView;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.notification.Notification;
 import com.nassoman.aoe.seats.SeatService;
@@ -79,6 +80,8 @@ public class StartView extends PublicPage {
                     actions.add(new Button("My games as game master", e -> getUI().ifPresent(ui -> ui.navigate(MyGamesView.class))));
                 }
             }
+            // UC-023: the results of all ended games
+            actions.add(new Button("Hall of Fame", e -> getUI().ifPresent(ui -> ui.navigate(HallOfFameView.class))));
             actions.add(new Button("Log out", e -> authentication.logout()));
         } else {
             addContent(new Paragraph("Rule an empire among forty worlds: read your turn reports and send your orders online."));

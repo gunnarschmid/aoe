@@ -55,6 +55,7 @@ class DevDataSeederTest {
     @Autowired GameSetupService setup;
     @Autowired OrderSheetService orders;
     @Autowired SeatService seats;
+    @Autowired com.nassoman.aoe.games.GameEndService ending;
     @Autowired DatabaseInfo database;
     @Autowired DashboardService dashboard;
     @Autowired JdbcTemplate jdbc;
@@ -64,12 +65,14 @@ class DevDataSeederTest {
     @BeforeEach
     void setUp() {
         cleanUp();
-        seeder = new DevDataSeeder(users, games, empires, encoder, waiting, creation, setup, orders, seats, database,
-                Optional.empty());
+        seeder = new DevDataSeeder(users, games, empires, encoder, waiting, creation, setup, orders, seats, ending,
+                database, Optional.empty());
     }
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM hall_of_fame_entry");
+        jdbc.update("UPDATE game SET winner_empire_id = NULL");
         for (String table : List.of("vote_ballot", "order_sheet", "gnp_entry", "news_item", "vote", "fleet",
                 "political_relation", "empire_turn_state", "planet_turn_state", "game_turn", "seat_departure", "empire", "game",
                 "home_planet_preference", "waiting_list_entry", "password_reset", "email_confirmation", "app_user")) {
@@ -85,6 +88,8 @@ class DevDataSeederTest {
         assertThat(encoder.matches(DevDataSeeder.PASSWORD, users.findAll().getFirst().getPasswordHash())).isTrue();
         assertThat(games.findAll()).extracting(g -> g.getStatus())
                 .containsExactlyInAnyOrder(GameStatus.ACTIVE, GameStatus.ACTIVE, GameStatus.ENDED, GameStatus.SETUP);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM hall_of_fame_entry", Integer.class))
+                .as("game 3 ended with a result (UC-023)").isEqualTo(8);
         assertThat(dashboard.gamesOf("Alpha")).hasSize(2).allMatch(DashboardGame::ordersDue);
         assertThat(dashboard.gamesOf("Bravo").getFirst().orders()).isEqualTo(OrderSheetStatus.DRAFT);
         assertThat(dashboard.gamesOf("Charlie").getFirst().orders()).isEqualTo(OrderSheetStatus.SUBMITTED);

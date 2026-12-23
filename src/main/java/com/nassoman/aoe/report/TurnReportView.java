@@ -1,5 +1,7 @@
 package com.nassoman.aoe.report;
 
+import com.nassoman.aoe.fame.HallOfFameService;
+import com.nassoman.aoe.fame.FinalStandingsView;
 import com.nassoman.aoe.home.StartView;
 import com.nassoman.aoe.orders.OrderSheetService;
 import com.nassoman.aoe.orders.OrderSheetView;
@@ -78,10 +80,13 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     private final TurnReportService service;
     private final OrderSheetService orders;
+    private final HallOfFameService fame;
     private final AuthenticationContext authentication;
     private String title = "Turn report | Ashes of Empire";
 
-    public TurnReportView(TurnReportService service, OrderSheetService orders, AuthenticationContext authentication) {
+    public TurnReportView(TurnReportService service, OrderSheetService orders, HallOfFameService fame,
+                          AuthenticationContext authentication) {
+        this.fame = fame;
         this.service = service;
         this.orders = orders;
         this.authentication = authentication;
@@ -150,6 +155,15 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
             right.addClassName("turn-report-bar-end");
             bar.add(right);
         });
+        if (fame.hasEnded(report.gameNumber())) { // UC-023 UI Surface
+            deadline.setText("The game has ended.");
+            RouterLink standings = new RouterLink("Final standings", FinalStandingsView.class,
+                    FinalStandingsView.of(report.gameNumber()));
+            standings.addClassName("turn-report-orders");
+            Div right = new Div(deadline, standings);
+            right.addClassName("turn-report-bar-end");
+            bar.add(right);
+        }
         addContent(header, bar);
 
         if (!report.participating()) {
@@ -350,7 +364,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         return section(new Paragraph("Rank of every empire in each category; 1 is best. The values behind the ranks stay secret."), grid);
     }
 
-    static String gnpText(BigDecimal gnp) {
+    public static String gnpText(BigDecimal gnp) {
         return gnp.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
