@@ -123,17 +123,46 @@ public class TurnReportService {
         GameTurn latest = empire.getStatus() == EmpireStatus.ACTIVE ? evaluated.getLast() : active.getLast();
         Optional<GameTurn> selected = turnNumber == null ? Optional.of(latest)
                 : evaluated.stream().filter(t -> t.getTurnNumber() == turnNumber).findFirst();
-        return selected.map(turn -> build(game.get(), empire, turn, evaluated, active.getLast()));
+        return selected.map(turn -> build(game.get(), empire, turn, evaluated, active.getLast(), false));
     }
 
-    private TurnReport build(Game game, Empire me, GameTurn turn, List<GameTurn> evaluated, GameTurn lastActive) {
+    /**
+     * UC-007 Main Flow step 4: an empire's report as its player sees it, for the game's own game
+     * master (BR-01), with the hidden authors of press and senders of messages (BR-04). Empty
+     * for anyone else, for a game that has not started, and before the empire's first turn.
+     *
+     * @param turnNumber the selected turn, or null for the latest one the empire took part in
+     */
+    @Transactional(readOnly = true)
+    public Optional<TurnReport> reportForGameMaster(int gameNumber, String username, int playerNumber, Integer turnNumber) {
+        Optional<Game> game = games.findByGameNumber(gameNumber)
+                .filter(g -> g.getStatus() != com.nassoman.aoe.model.game.GameStatus.SETUP) // BR-03
+                .filter(g -> username != null && g.getGameMaster().getUsernameKey().equals(AppUser.usernameKey(username)));
+        Optional<Empire> empire = game.flatMap(g -> empires.findByGameOrderByPlayerNumber(g).stream()
+                .filter(e -> e.getPlayerNumber() == playerNumber).findFirst());
+        if (empire.isEmpty()) {
+            return Optional.empty();
+        }
+        List<GameTurn> evaluated = turns.findByGameOrderByTurnNumber(game.get()).stream()
+                .filter(t -> t.getStatus() == TurnStatus.EVALUATED).toList();
+        List<GameTurn> active = evaluated.stream()
+                .filter(t -> empireStates.findByEmpireAndTurn(empire.get(), t).isPresent()).toList();
+        if (active.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<GameTurn> selected = turnNumber == null ? Optional.of(active.getLast())
+                : evaluated.stream().filter(t -> t.getTurnNumber() == turnNumber).findFirst();
+        return selected.map(turn -> build(game.get(), empire.get(), turn, evaluated, active.getLast(), true));
+    }
+
+    private TurnReport build(Game game, Empire me, GameTurn turn, List<GameTurn> evaluated, GameTurn lastActive, boolean gm) {
         List<Integer> turnNumbers = evaluated.stream().map(GameTurn::getTurnNumber).toList();
         Optional<EmpireTurnState> state = empireStates.findByEmpireAndTurn(me, turn);
         EmpireTurnState named = state.orElseGet(() -> empireStates.findByEmpireAndTurn(me, lastActive).orElseThrow());
         Map<Integer, String> rulers = rulers(turn);
         java.time.Instant deadline = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.OPEN)
                 .map(GameTurn::getDeadline).orElse(null);
-        List<TurnReport.News> media = media(turn, me);
+        List<TurnReport.News> media = media(turn, me, gm ? rulers : null);
         if (state.isEmpty()) {
             return new TurnReport(game.getGameNumber(), game.getName(), turn.getTurnNumber(), turnNumbers, false,
                     me.getPlayerNumber(), named.getRulerName(), named.getEmpireName(), deadline, List.of(), List.of(),
@@ -171,7 +200,8 @@ public class TurnReportService {
 
         List<TurnReport.Message> received = messages.findByTurnAndRecipientEmpireOrderById(turn, me).stream()
                 .filter(m -> m.getDeliveredAt() != null)
-                .map(m -> new TurnReport.Message(sender(m, rulers), m.getBody(), m.isExpress())).toList();
+                .map(m -> new TurnReport.Message(sender(m, rulers), m.getBody(), m.isExpress(),
+                        gm ? identity(m.getSenderEmpire(), rulers) : null)).toList();
 
         return new TurnReport(game.getGameNumber(), game.getName(), turn.getTurnNumber(), turnNumbers, true,
                 me.getPlayerNumber(), named.getRulerName(), named.getEmpireName(), deadline,
@@ -308,10 +338,21 @@ public class TurnReportService {
     }
 
     /** Main Flow step 11: published items for everyone or for this empire; BR-06. */
-    private List<TurnReport.News> media(GameTurn turn, Empire me) {
+    private List<TurnReport.News> media(GameTurn turn, Empire me, Map<Integer, String> gmRulers) {
         return news.findByTurnAndReviewStatusOrderById(turn, ReviewStatus.PUBLISHED).stream()
                 .filter(item -> item.getRecipientEmpire() == null || owns(me, item.getRecipientEmpire()))
-                .map(item -> new TurnReport.News(source(item), item.getBody())).toList();
+                .map(item -> new TurnReport.News(source(item), item.getBody(),
+                        gmRulers == null || item.getAuthorEmpire() == null ? null : identity(item.getAuthorEmpire(), gmRulers)))
+                .toList();
+    }
+
+    /** UC-007 BR-04: "Ruler 2 (Bravo)", the empire and the player behind it. */
+    private static String identity(Empire empire, Map<Integer, String> rulers) {
+        if (empire == null) {
+            return null;
+        }
+        String ruler = rulers.getOrDefault(empire.getPlayerNumber(), "Ruler " + empire.getPlayerNumber());
+        return empire.getUser() == null ? ruler : ruler + " (" + empire.getUser().getUsername() + ")";
     }
 
     static String source(NewsItem item) {

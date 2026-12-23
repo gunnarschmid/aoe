@@ -282,6 +282,48 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             open.addThemeVariants(ButtonVariant.TERTIARY);
             head.add(open);
         }
+        addOrders(block, section, state);
+        return block;
+    }
+
+    /**
+     * The whole sheet as the summary shows it, without links and buttons: for the game master
+     * (UC-007 Main Flow step 5, BR-02).
+     */
+    public static Component readOnlySummary(OrderSheetState state) {
+        Div summary = new Div();
+        summary.addClassName("order-summary");
+        for (OrderSection section : OrderSection.values()) {
+            Div block = new Div();
+            block.addClassName("order-summary-section");
+            Div head = new Div(new H3(section.label()));
+            head.addClassName("order-summary-head");
+            block.add(head);
+            addOrders(block, section, state);
+            if (section == OrderSection.PRESS) { // the texts themselves, which the summary only counts
+                PressOrders p = state.press();
+                if (p.hasPress()) {
+                    block.add(quote("Press", p.body()));
+                }
+                p.sent().forEach(m -> block.add(quote("To " + m.other() + (m.showSender() ? ", signed" : ", unsigned"),
+                        m.body())));
+            }
+            summary.add(block);
+        }
+        return summary;
+    }
+
+    private static Component quote(String label, String text) {
+        Span heading = new Span(label);
+        heading.addClassName("order-quote-label");
+        Paragraph body = new Paragraph(text);
+        body.addClassName("order-quote-text");
+        Div quote = new Div(heading, body);
+        quote.addClassName("order-quote");
+        return quote;
+    }
+
+    private static void addOrders(Div block, OrderSection section, OrderSheetState state) {
         if (section == OrderSection.VOTES) {
             if (state.ballots().isEmpty()) {
                 block.add(muted("No open votes."));
@@ -351,7 +393,6 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             });
             block.add(list);
         }
-        return block;
     }
 
     private static Component ballotRow(BallotItem ballot) {

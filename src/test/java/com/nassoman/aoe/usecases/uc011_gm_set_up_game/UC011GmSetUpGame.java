@@ -643,7 +643,7 @@ class UC011GmSetUpGame extends SpringBrowserlessTest {
         navigate("games/" + gameNumber + "/admin", GameAdminView.class);
 
         @SuppressWarnings("unchecked") Grid<?> grid = $(Grid.class).single();
-        List<String> shown = java.util.stream.IntStream.range(0, 8).mapToObj(row -> test(grid).getCellText(row, 3)).toList();
+        List<String> shown = java.util.stream.IntStream.range(0, 8).mapToObj(row -> test(grid).getCellText(row, 4)).toList();
         assertThat(shown).containsExactlyInAnyOrderElementsOf(PLAYERS.subList(0, 8));
     }
 

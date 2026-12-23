@@ -152,13 +152,24 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         });
         addContent(header, bar);
 
-        TabSheet tabs = new TabSheet();
-        tabs.addClassName("turn-report-tabs");
         if (!report.participating()) {
             Paragraph note = new Paragraph(NOT_PARTICIPATING);
             note.addClassName("game-read-only-note");
             addContent(note);
-        } else {
+        }
+        addContent(tabs(report));
+
+        Div footer = new Div(new RouterLink("Back to start", StartView.class),
+                new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
+        footer.addClassName("public-page-footer");
+        addContent(footer);
+    }
+
+    /** The report's tabs, also for the game master's view of an empire (UC-007 Main Flow step 4). */
+    public static TabSheet tabs(TurnReport report) {
+        TabSheet tabs = new TabSheet();
+        tabs.addClassName("turn-report-tabs");
+        if (report.participating()) {
             tabs.add("Overview", overview(report));
             tabs.add("Planets", section(planetGrid(report.planets())));
             tabs.add("Fleets", fleets(report));
@@ -171,17 +182,12 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
             }
         }
         tabs.add("Galactic Media", media(report));
-        addContent(tabs);
-
-        Div footer = new Div(new RouterLink("Back to start", StartView.class),
-                new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
-        footer.addClassName("public-page-footer");
-        addContent(footer);
+        return tabs;
     }
 
     // --- Overview: PV and status (Main Flow steps 3 and 7) ----------------------------------
 
-    private Component overview(TurnReport report) {
+    private static Component overview(TurnReport report) {
         TurnReport.Status s = report.status();
         Div status = new Div();
         status.addClassName("turn-report-status");
@@ -283,7 +289,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
     record FleetRow(String destination, String stage, int fighters, int transporters) {
     }
 
-    private Component fleets(TurnReport report) {
+    private static Component fleets(TurnReport report) {
         Component cargo;
         if (report.cargo().isEmpty()) {
             cargo = new Paragraph("No cargo ships are in transit.");
@@ -326,7 +332,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     // --- GNP (Main Flow step 5, BR-02) ------------------------------------------------------
 
-    private Component gnp(TurnReport report) {
+    private static Component gnp(TurnReport report) {
         Grid<TurnReport.Gnp> grid = new Grid<>();
         grid.addColumn(TurnReport.Gnp::position).setHeader("Pos.").setAutoWidth(true).setFlexGrow(0).setFrozen(true);
         grid.addColumn(g -> g.playerNumber() + " " + g.rulerName()).setHeader("Empire").setAutoWidth(true).setFlexGrow(1).setFrozen(true);
@@ -350,7 +356,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     // --- Combat (Main Flow step 8) ----------------------------------------------------------
 
-    private Component combat(TurnReport report) {
+    private static Component combat(TurnReport report) {
         Div content = section();
         for (TurnReport.Combat combat : report.combats()) {
             Grid<TurnReport.Participant> grid = new Grid<>();
@@ -371,7 +377,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     // --- Intelligence (Main Flow steps 9 and 10) --------------------------------------------
 
-    private Component intelligence(TurnReport report) {
+    private static Component intelligence(TurnReport report) {
         Div content = section();
         if (!report.allies().isEmpty()) {
             content.add(new H2("Ally reports"));
@@ -394,6 +400,9 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
                 Article article = new Article(new H3((message.express() ? "Express · " : "") + "From " + message.sender()),
                         new Paragraph(message.body()));
                 article.addClassName("turn-report-message");
+                if (message.realSender() != null) { // UC-007 BR-04
+                    article.addComponentAtIndex(1, hiddenIdentity("Sent by " + message.realSender()));
+                }
                 content.add(article);
             }
         }
@@ -402,7 +411,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     // --- Galactic Media (Main Flow step 11, BR-06) ------------------------------------------
 
-    private Component media(TurnReport report) {
+    private static Component media(TurnReport report) {
         Div content = section();
         if (report.news().isEmpty()) {
             content.add(new Paragraph("No news this turn."));
@@ -413,12 +422,22 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
             Paragraph body = new Paragraph(item.body());
             Article article = new Article(source, body);
             article.addClassName("turn-report-news");
+            if (item.author() != null) { // UC-007 BR-04
+                article.addComponentAtIndex(1, hiddenIdentity("Written by " + item.author()));
+            }
             content.add(article);
         }
         return content;
     }
 
     // --- Helpers ----------------------------------------------------------------------------
+
+    /** What only the game master sees (UC-007 BR-04). */
+    private static Span hiddenIdentity(String text) {
+        Span span = new Span(text + " · only you see this");
+        span.addClassName("turn-report-gm-identity");
+        return span;
+    }
 
     /** An abbreviation with its glossary text as tooltip (UI Surface). */
     static Span abbr(String abbreviation) {

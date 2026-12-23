@@ -740,6 +740,40 @@ public class OrderSheetService {
     }
 
     private OrderSheetState state(Seat seat) {
+        return state(seat, editable(seat.turn()), issues(seat));
+    }
+
+    /**
+     * UC-007 Main Flow step 5: an empire's order sheet as its player sees it, read-only, for the
+     * game's own game master (BR-01, BR-02). Drafts are included. Issues are checked for the
+     * current turn only. Empty for anyone else, a game in set-up, or a turn without orders yet.
+     *
+     * @param turnNumber the turn; null for the current (latest) one
+     */
+    @Transactional(readOnly = true)
+    public Optional<OrderSheetState> stateForGameMaster(int gameNumber, String username, int playerNumber, Integer turnNumber) {
+        Optional<Game> game = games.findByGameNumber(gameNumber).filter(g -> g.getStatus() != GameStatus.SETUP)
+                .filter(g -> username != null && g.getGameMaster().getUsernameKey().equals(AppUser.usernameKey(username)));
+        Optional<Empire> empire = game.flatMap(g -> empires.findByGameOrderByPlayerNumber(g).stream()
+                .filter(e -> e.getPlayerNumber() == playerNumber).findFirst());
+        Optional<GameTurn> turn = game.flatMap(g -> turnNumber == null ? turns.findTopByGameOrderByTurnNumberDesc(g)
+                : turns.findByGameAndTurnNumber(g, turnNumber)).filter(t -> t.getTurnNumber() > 0);
+        if (empire.isEmpty() || turn.isEmpty()) {
+            return Optional.empty();
+        }
+        Seat seat = new Seat(empire.get(), turn.get());
+        boolean current = turn.get().getStatus() == TurnStatus.OPEN || turn.get().getStatus() == TurnStatus.EVALUATING;
+        return Optional.of(state(seat, false, current ? issues(seat) : List.of()));
+    }
+
+    /** UC-007 Main Flow step 5: the turns with orders to look at, newest first (turn 0 has none). */
+    @Transactional(readOnly = true)
+    public List<Integer> orderTurns(int gameNumber) {
+        return games.findByGameNumber(gameNumber).map(g -> turns.findByGameOrderByTurnNumber(g).stream()
+                .map(GameTurn::getTurnNumber).filter(n -> n > 0).sorted(Comparator.reverseOrder()).toList()).orElse(List.of());
+    }
+
+    private OrderSheetState state(Seat seat, boolean editable, List<OrderIssue> issues) {
         Game game = seat.empire().getGame();
         Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
         CargoPlan loading = cargo.of(seat.empire(), seat.turn(), sheet);
@@ -757,10 +791,10 @@ public class OrderSheetService {
         return new OrderSheetState(game.getGameNumber(), game.getName(), ruler, seat.empire().getPlayerNumber(),
                 seat.turn().getTurnNumber(), seat.turn().getDeadline(),
                 schedule.earlyStart(game, seat.turn()).orElse(null), sheet.map(OrderSheet::getStatus).orElse(null),
-                sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
+                sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable,
                 production.of(seat.empire(), seat.turn(), sheet, loading), flights.of(seat.empire(), seat.turn(), sheet, loading),
                 loading, diplomacy.of(seat.empire(), seat.turn(), sheet), special.of(seat.empire(), seat.turn(), sheet),
-                press.of(seat.empire(), seat.turn()), ballots, requests(seat), issues(seat));
+                press.of(seat.empire(), seat.turn()), ballots, requests(seat), issues);
     }
 
     /** A vote asked in a turn is voted on in the next one (AF-1, AF-2). */

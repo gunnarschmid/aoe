@@ -226,7 +226,8 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     align-items: flex-start;
 }
 
-.turn-report-page .public-page-column-wide {
+.turn-report-page .public-page-column-wide,
+.game-admin-page .public-page-column-wide {
     max-width: 76rem;
 }
 
@@ -1543,4 +1544,50 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     margin: var(--vaadin-gap-s) 0 0;
     font-size: var(--aura-font-size-s);
     color: var(--vaadin-text-color-secondary);
+}
+
+/* The game master's view of an empire (UC-007) */
+.turn-report-gm-identity {
+    display: block;
+    font-size: var(--aura-font-size-s);
+    font-weight: 600;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.gm-empire-page .turn-report-bar {
+    justify-content: flex-start;
+}
+
+.gm-empire-select {
+    min-width: 16rem;
+}
+
+.gm-orders-select {
+    min-width: 12rem;
+}
+
+.order-quote {
+    margin-top: var(--vaadin-gap-s);
+    padding-left: var(--vaadin-gap-m);
+    border-left: 3px solid var(--vaadin-border-color-secondary);
+}
+
+.order-quote-label {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.order-quote-text {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.gm-orders-status {
+    margin: var(--vaadin-gap-s) 0;
+    color: var(--vaadin-text-color-secondary);
+}
+
+.game-seat-link {
+    white-space: nowrap;
 }

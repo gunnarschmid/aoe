@@ -70,11 +70,25 @@ public record TurnReport(int gameNumber, String gameName, int turnNumber, List<I
     }
 
     /** Main Flow step 10 */
-    public record Message(String sender, String body, boolean express) implements Serializable {
+    /** @param realSender who really sent it, for the game master only (UC-007 BR-04); else null */
+    public record Message(String sender, String body, boolean express, String realSender) implements Serializable {
+
+        public Message(String sender, String body, boolean express) {
+            this(sender, body, express, null);
+        }
     }
 
-    /** Main Flow step 11, BR-06: the author of player press is never part of it. */
-    public record News(String source, String body) implements Serializable {
+    /**
+     * Main Flow step 11, BR-06: players never see the author of player press.
+     *
+     * @param author the authoring empire, for the game master only (UC-007 BR-04); else null
+     */
+    public record News(String source, String body, String author) implements Serializable {
+
+        /** For players: without the author. */
+        public News(String source, String body) {
+            this(source, body, null);
+        }
     }
 
     public boolean hasCombat() {

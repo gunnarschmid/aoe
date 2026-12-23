@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want to see all empires, their players and their orders in my game so that I can monitor progress, answer rule questions and prepare the evaluation.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -20,7 +20,6 @@
 ## Preconditions
 
 - User is the game master of the game (Game.game_master_user_id).
-- User is the GM of the game.
 
 ---
 
@@ -88,9 +87,21 @@ GM opens "Empires" on the game administration page.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–5)
-- [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-04 covered
+Test class: `UC007GmViewAllEmpires`.
+
+- [x] Main Flow covered (steps 1–5)
+- [x] AF-1, AF-2, AF-3 covered
+- [x] BR-01 … BR-04 covered
+
+Decisions where the spec is silent (2026-12-23):
+
+- The overview is the Empires table on the game administration page. For the game's own GM it gains the columns Empire, Email, Orders (Draft, or Submitted with the time; only while the game is running), Planets and GNP, and the ruler's name links to the empire. The admin keeps the read-only table of UC-011 BR-09, without contact details or links (BR-01).
+- The empire detail is its own page, `games/{n}/admin/empires/{player}/{turn}`. It shows the empire's report in the UC-012 layout with a report turn selector, an empire selector to switch empires, and an "Orders" tab. That tab has its own turn selector, from the current turn back to turn 1, and shows the sheet like the order summary of UC-006, without buttons. It adds the full press text and the text of every message.
+- Without a turn number the detail page shows the latest turn the empire took part in.
+- BR-04: in the GM's view, player press shows "Written by Ruler N (username)", and every message shows "Sent by Ruler N (username)", marked "only you see this". The players' own reports are unchanged.
+- Order issues (warnings and errors) are shown for the current turn only; earlier sheets show their orders as entered.
+- AF-1 and AF-2 apply to the detail page. The administration page keeps UC-011 BR-09: anyone else gets "not found".
+- A game in set-up has no empires to view yet (BR-03).
 
 ---
 

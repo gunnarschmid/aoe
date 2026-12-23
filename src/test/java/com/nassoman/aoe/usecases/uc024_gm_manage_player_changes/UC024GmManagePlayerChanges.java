@@ -166,8 +166,8 @@ class UC024GmManagePlayerChanges extends SpringBrowserlessTest {
         mailer.reset();
         openGamePage();
         Grid<EmpireSummary> grid = seatGrid();
-        assertThat(test(grid).getCellText(0, 4)).isEqualTo("Active");
-        assertThat(test(grid).getCellText(0, 5)).isEqualTo("2");
+        assertThat(test(grid).getCellText(0, 6)).isEqualTo("Active");
+        assertThat(test(grid).getCellText(0, 7)).isEqualTo("2");
 
         assertThat(seatService.remove(gameNumber, "Hydra", 2)).as("not a candidate")
                 .isInstanceOf(SeatResult.Rejected.class);
@@ -182,7 +182,7 @@ class UC024GmManagePlayerChanges extends SpringBrowserlessTest {
         assertThat(mailer.sent()).extracting(RecordingMailer.Mail::to).containsExactly("xray@example.org");
 
         openGamePage();
-        assertThat(test(seatGrid()).getCellText(0, 4)).isEqualTo("Vacant · offered to Xray");
+        assertThat(test(seatGrid()).getCellText(0, 6)).isEqualTo("Vacant · offered to Xray");
     }
 
     @Test

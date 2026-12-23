@@ -37,6 +37,7 @@ import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import jakarta.annotation.security.PermitAll;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -55,12 +56,15 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
     private final NeutralStrategyService neutral;
     private final NeutralStrategies strategies;
     private final GameEndService ending;
+    private final GameEmpiresService empireService;
     private final AuthenticationContext authentication;
     private String title = "Game | Ashes of Empire";
     private int gameNumberShown;
 
     public GameAdminView(GameSetupService service, SeatService seats, NeutralStrategyService neutral,
-                         NeutralStrategies strategies, GameEndService ending, AuthenticationContext authentication) {
+                         NeutralStrategies strategies, GameEndService ending, GameEmpiresService empireService,
+                         AuthenticationContext authentication) {
+        this.empireService = empireService;
         this.ending = ending;
         this.service = service;
         this.seats = seats;
@@ -68,6 +72,7 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         this.strategies = strategies;
         this.authentication = authentication;
         useWideColumn();
+        addClassName("game-admin-page"); // UC-007: room for all columns of the empires
     }
 
     @Override
@@ -143,10 +148,10 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                 }
                 actions.addClassName("public-page-actions");
                 addContent(actions);
-                addContent(new H2("Empires"), empires(game, role.canChange()));
+                addContent(new H2("Empires"), empires(game, role.canChange(), standings(game, role)));
                 setting.filter(n -> !n.draws().isEmpty()).ifPresent(n -> addContent(new H2("Neutral planets"), draws(n)));
             } else {
-                addContent(new H2("Empires"), empires(game, false));
+                addContent(new H2("Empires"), empires(game, false, standings(game, role)));
             }
         }
         addContent(footer(role));
@@ -286,18 +291,47 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
     }
 
     /** UC-011 BR-06; UC-024 UI Surface: status, missed turns and the GM's seat actions. */
-    private Grid<EmpireSummary> empires(GameOverview game, boolean manage) {
+    /** UC-007 Main Flow steps 1–2: what only the game's own game master sees (BR-01). */
+    private Map<Integer, EmpireStanding> standings(GameOverview game, GameRole role) {
+        return role.canChange() ? empireService.standings(game.gameNumber(), username()).orElse(Map.of()) : Map.of();
+    }
+
+    private Grid<EmpireSummary> empires(GameOverview game, boolean manage, Map<Integer, EmpireStanding> standings) {
         Grid<EmpireSummary> grid = new Grid<>();
         grid.addClassName("game-seats");
+        boolean gm = !standings.isEmpty();
         grid.addColumn(EmpireSummary::playerNumber).setHeader("No.").setAutoWidth(true).setFlexGrow(0);
-        grid.addColumn(EmpireSummary::rulerName).setHeader("Ruler").setFlexGrow(1);
+        if (gm) { // UC-007 Main Flow step 3: open the empire
+            grid.addComponentColumn(e -> {
+                RouterLink link = new RouterLink(e.rulerName(), GmEmpireView.class, GmEmpireView.of(game.gameNumber(), e.playerNumber()));
+                link.addClassName("game-seat-link");
+                return link;
+            }).setHeader("Ruler").setAutoWidth(true).setFlexGrow(1);
+            grid.addColumn(e -> standings.get(e.playerNumber()).empireName()).setHeader("Empire").setAutoWidth(true).setFlexGrow(1);
+        } else {
+            grid.addColumn(EmpireSummary::rulerName).setHeader("Ruler").setFlexGrow(1);
+        }
         grid.addColumn(EmpireSummary::homePlanet).setHeader("Home planet").setAutoWidth(true).setFlexGrow(0);
         grid.addColumn(e -> e.username().isEmpty() ? "—" : e.username()).setHeader("Player").setAutoWidth(true)
                 .setFlexGrow(0); // BR-06
+        if (gm) {
+            grid.addColumn(e -> Optional.ofNullable(standings.get(e.playerNumber()).email()).orElse("—"))
+                    .setHeader("Email").setAutoWidth(true).setFlexGrow(0);
+        }
         if (game.status() != GameStatus.SETUP) {
             grid.addColumn(GameAdminView::seatStatus).setHeader("Status").setAutoWidth(true).setFlexGrow(0);
             grid.addColumn(EmpireSummary::missedTurns).setHeader("Missed turns").setAutoWidth(true).setFlexGrow(0)
                     .setTextAlign(ColumnTextAlign.END);
+        }
+        if (gm) {
+            if (game.status() == GameStatus.ACTIVE) {
+                grid.addColumn(e -> orderStatus(standings.get(e.playerNumber()))).setHeader("Orders")
+                        .setAutoWidth(true).setFlexGrow(0);
+            }
+            grid.addColumn(e -> standings.get(e.playerNumber()).planets()).setHeader("Planets").setAutoWidth(true)
+                    .setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
+            grid.addColumn(e -> Optional.ofNullable(standings.get(e.playerNumber()).gnpPosition()).map(String::valueOf)
+                    .orElse("—")).setHeader("GNP").setAutoWidth(true).setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
         }
         if (manage) {
             grid.addComponentColumn(this::seatActions).setHeader("").setAutoWidth(true).setFlexGrow(0);
@@ -305,6 +339,17 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         grid.setItems(game.empires());
         grid.setAllRowsVisible(true);
         return grid;
+    }
+
+    /** UC-007 Main Flow step 2: the order sheet of the current turn. */
+    static String orderStatus(EmpireStanding standing) {
+        if (standing.sheetStatus() == null) {
+            return "—";
+        }
+        return switch (standing.sheetStatus()) {
+            case DRAFT -> "Draft";
+            case SUBMITTED, PROCESSED -> "Submitted " + BrowserTime.format(standing.submittedAt());
+        };
     }
 
     static String seatStatus(EmpireSummary seat) {
