@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want to choose a behaviour for the neutral planets of each game so that games can be more peaceful, more dangerous or more unpredictable.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -82,9 +82,19 @@ GM picks a neutral strategy while setting up the game (UC-011 step 3), or clicks
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–5)
-- [ ] AF-1, AF-2 covered
-- [ ] BR-01 … BR-06 covered
+Test classes: `UC026GmSelectNeutralStrategy` (the change in a running game, the GM's list of draws, the players' view); the choice at the start in `UC011GmSetUpGame`; BR-04 for revolutions also in `UC021SystemEvaluateTurn`.
+
+- [x] Main Flow covered (steps 1–5)
+- [x] AF-1, AF-2 covered
+- [x] BR-01 … BR-06 covered
+
+Decisions where the rules are silent (2026-12-23):
+
+- During set-up the strategy is part of the start form (UC-011); "Neutral strategy" on the game page appears once the game is ACTIVE. It is disabled, with a tooltip, while a turn is being evaluated (AF-2).
+- A change rewrites the neutral planets of the last evaluated turn, which the next evaluation copies into its own turn (BR-06). Earlier turns keep their strategies.
+- RANDOM after a change draws from a source seeded by the game's seed, the open turn's seed and the time of the change, so changing to Random again draws anew (AF-1 step 3). The draws at the start use the game's seed only.
+- The GM's list of draws is shown below the Empires table on the game page, for RANDOM only. Players see the setting in the Overview tab of their turn report ("Neutral planets: Random").
+- The strategies only differ in behaviour once UC-027 is implemented; until then they are stored and shown.
 
 ---
 
@@ -96,5 +106,5 @@ GM picks a neutral strategy while setting up the game (UC-011 step 3), or clicks
 
 | Page | Access |
 |------|--------|
-| Game administration – Neutral strategy | Game master of the game |
-| Game information | Authenticated players of the game |
+| Game administration – Neutral strategy (`/games/{gameNumber}/admin`, dialog) | Game master of the game (the admin reads only) |
+| Game information (turn report Overview tab, `/games/{gameNumber}/report/{turn}`) | Authenticated players of the game |

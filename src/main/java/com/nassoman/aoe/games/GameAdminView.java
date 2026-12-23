@@ -8,6 +8,10 @@ import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.seats.SeatResult;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.media.GalacticMediaView;
+import com.nassoman.aoe.neutral.NeutralStrategies;
+import com.vaadin.flow.data.renderer.ComponentRenderer;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.nassoman.aoe.turns.TurnManagementView;
 import com.nassoman.aoe.ui.BrowserTime;
 import com.nassoman.aoe.ui.PublicPage;
@@ -44,13 +48,18 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
 
     private final GameSetupService service;
     private final SeatService seats;
+    private final NeutralStrategyService neutral;
+    private final NeutralStrategies strategies;
     private final AuthenticationContext authentication;
     private String title = "Game | Ashes of Empire";
     private int gameNumberShown;
 
-    public GameAdminView(GameSetupService service, SeatService seats, AuthenticationContext authentication) {
+    public GameAdminView(GameSetupService service, SeatService seats, NeutralStrategyService neutral,
+                         NeutralStrategies strategies, AuthenticationContext authentication) {
         this.service = service;
         this.seats = seats;
+        this.neutral = neutral;
+        this.strategies = strategies;
         this.authentication = authentication;
         useWideColumn();
     }
@@ -121,12 +130,72 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                 Button media = new Button("Galactic Media", e -> getUI().ifPresent(ui ->
                         ui.navigate(GalacticMediaView.class, GalacticMediaView.game(game.gameNumber())))); // UC-025
                 Div actions = new Div(manage, media);
+                Optional<NeutralSetting> setting = neutral.setting(game.gameNumber(), username(), authentication.hasRole("ADMIN"));
+                if (role.canChange()) {
+                    setting.ifPresent(n -> actions.add(strategyButton(n))); // UC-026
+                }
                 actions.addClassName("public-page-actions");
                 addContent(actions);
+                addContent(new H2("Empires"), empires(game, role.canChange()));
+                setting.filter(n -> !n.draws().isEmpty()).ifPresent(n -> addContent(new H2("Neutral planets"), draws(n)));
+            } else {
+                addContent(new H2("Empires"), empires(game, false));
             }
-            addContent(new H2("Empires"), empires(game, role.canChange() && game.status() == GameStatus.ACTIVE));
         }
         addContent(footer(role));
+    }
+
+    /** UC-026 trigger; AF-2: disabled while the turn is being evaluated. */
+    private Button strategyButton(NeutralSetting setting) {
+        Button button = new Button("Neutral strategy", e -> strategyDialog(setting));
+        if (setting.evaluating()) {
+            button.setEnabled(false);
+            button.setTooltipText(NeutralStrategyService.EVALUATING_HINT);
+        }
+        return button;
+    }
+
+    /** Main Flow steps 1–2, AF-1. */
+    private void strategyDialog(NeutralSetting setting) {
+        Dialog dialog = new Dialog("Neutral strategy");
+        dialog.addClassName("game-strategy-dialog");
+        RadioButtonGroup<String> choice = new RadioButtonGroup<>("Neutral planets");
+        choice.setItems(strategies.options());
+        choice.setRenderer(new ComponentRenderer<>(key -> GameSetupView.strategyOption(strategies, key)));
+        choice.setValue(setting.key());
+        choice.addClassName("setup-strategies");
+        Paragraph warning = new Paragraph(NeutralStrategyService.APPLIES_NEXT);
+        warning.addClassName("game-strategy-warning");
+        dialog.add(choice, warning);
+        Button save = new Button("Save", e -> {
+            dialog.close();
+            NeutralStrategyService.Result result = neutral.change(gameNumber(), username(), choice.getValue());
+            switch (result) {
+                case NeutralStrategyService.Result.Done done -> Notification.show(done.message(), 5000,
+                        Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.SUCCESS);
+                case NeutralStrategyService.Result.Rejected rejected -> Notification.show(rejected.message(), 6000,
+                        Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.ERROR);
+                case NeutralStrategyService.Result.NotFound ignored -> { }
+            }
+            getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
+        });
+        save.addThemeVariants(ButtonVariant.PRIMARY);
+        dialog.getFooter().add(new Button("Cancel", e -> dialog.close()), save);
+        dialog.open();
+    }
+
+    /** Main Flow step 5 for RANDOM: GM only (BR-05). */
+    private Component draws(NeutralSetting setting) {
+        Paragraph note = new Paragraph("Each neutral planet drew its own strategy. Players only see \"Random\".");
+        note.addClassName("game-strategy-note");
+        Grid<NeutralSetting.Draw> grid = new Grid<>();
+        grid.addClassName("game-neutral-draws");
+        grid.addColumn(NeutralSetting.Draw::planetNumber).setHeader("No.").setAutoWidth(true).setFlexGrow(0);
+        grid.addColumn(NeutralSetting.Draw::planetName).setHeader("Planet").setFlexGrow(1);
+        grid.addColumn(NeutralSetting.Draw::strategy).setHeader("Strategy").setAutoWidth(true).setFlexGrow(0);
+        grid.setItems(setting.draws());
+        grid.setAllRowsVisible(true);
+        return new Div(note, grid);
     }
 
     private static void fact(DescriptionList list, String term, String value) {

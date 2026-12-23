@@ -17,7 +17,8 @@ public record TurnReport(int gameNumber, String gameName, int turnNumber, List<I
                          int playerNumber, String rulerName, String empireName, Instant nextDeadline,
                          List<Relation> relations, List<Planet> planets, List<Gnp> gnp, List<FleetGroup> fleets,
                          List<Cargo> cargo, Status status, List<Combat> combats, List<Ally> allies,
-                         List<Planet> spyReports, List<Message> messages, List<News> news) implements Serializable {
+                         List<Planet> spyReports, List<Message> messages, List<News> news, String neutralStrategy)
+        implements Serializable {
 
     /** Main Flow step 3: effective PV to one player (1 to oneself). */
     public record Relation(int playerNumber, String rulerName, int pv) implements Serializable {

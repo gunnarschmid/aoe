@@ -158,8 +158,7 @@ public class GameSetupService {
             }).toList();
             Instant deadline = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.OPEN)
                     .map(GameTurn::getDeadline).orElse(null);
-            String strategy = NeutralStrategies.RANDOM.equals(game.getNeutralStrategy()) ? "Random"
-                    : strategies.find(game.getNeutralStrategy()).map(s -> s.label()).orElse(game.getNeutralStrategy());
+            String strategy = strategies.label(game.getNeutralStrategy());
             return new GameOverview(game.getGameNumber(), game.getName(), game.getStatus(), game.getCurrentTurnNumber(),
                     game.getGameMaster().getUsername(), strategy, deadline, game.getTurnIntervalDays(),
                     game.isEarlyEvaluation(), result(game, turn0), seats);

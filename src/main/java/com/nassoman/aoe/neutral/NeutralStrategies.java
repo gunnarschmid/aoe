@@ -2,6 +2,7 @@ package com.nassoman.aoe.neutral;
 
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.random.RandomGenerator;
@@ -19,6 +20,9 @@ public class NeutralStrategies {
     /** Option, not a strategy: one random draw per neutral planet (UC-026 BR-03). */
     public static final String RANDOM = "RANDOM";
 
+    static final String RANDOM_LABEL = "Random";
+    static final String RANDOM_DESCRIPTION = "Every neutral planet draws one of the strategies above. Players do not see which.";
+
     private final List<NeutralStrategy> strategies;
 
     public NeutralStrategies(List<NeutralStrategy> strategies) {
@@ -31,6 +35,21 @@ public class NeutralStrategies {
 
     public Optional<NeutralStrategy> find(String key) {
         return strategies.stream().filter(s -> s.key().equals(key)).findFirst();
+    }
+
+    /** Main Flow step 1: the registered strategies in their order, then {@link #RANDOM}. */
+    public List<String> options() {
+        List<String> options = new ArrayList<>(strategies.stream().map(NeutralStrategy::key).toList());
+        options.add(RANDOM);
+        return options;
+    }
+
+    public String label(String option) {
+        return RANDOM.equals(option) ? RANDOM_LABEL : find(option).map(NeutralStrategy::label).orElse(option);
+    }
+
+    public String description(String option) {
+        return RANDOM.equals(option) ? RANDOM_DESCRIPTION : find(option).map(NeutralStrategy::description).orElse("");
     }
 
     /** True for a registered key or {@link #RANDOM}. */

@@ -201,7 +201,10 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         stat(status, "TM%", s.transporterMorale());
         stat(status, "PP", s.politicalPoints()); // BR-02: only here
 
-        return section(new H2("Status"), status, new H2("Political relations"), relationGrid(report.relations(), report.playerNumber()));
+        Paragraph neutral = new Paragraph("Neutral planets: " + report.neutralStrategy()); // UC-026 BR-05
+        neutral.addClassName("turn-report-neutral");
+        return section(new H2("Status"), status, new H2("Political relations"), relationGrid(report.relations(), report.playerNumber()),
+                new H2("Game"), neutral);
     }
 
     private static void stat(Div status, String abbreviation, int value) {

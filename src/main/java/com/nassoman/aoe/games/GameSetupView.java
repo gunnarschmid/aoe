@@ -3,7 +3,6 @@ package com.nassoman.aoe.games;
 import com.nassoman.aoe.games.StartGameResult.Field;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.neutral.NeutralStrategies;
-import com.nassoman.aoe.neutral.NeutralStrategy;
 import com.nassoman.aoe.ui.BrowserTime;
 import com.nassoman.aoe.ui.PublicPage;
 import com.nassoman.aoe.waitinglist.GameWishes;
@@ -170,10 +169,8 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         deadline.setRequiredIndicatorVisible(true);
         deadline.setStep(Duration.ofMinutes(30));
 
-        List<String> options = new ArrayList<>(strategies.all().stream().map(NeutralStrategy::key).toList());
-        options.add(NeutralStrategies.RANDOM);
-        strategy.setItems(options);
-        strategy.setRenderer(new ComponentRenderer<>(this::strategyOption));
+        strategy.setItems(strategies.options());
+        strategy.setRenderer(new ComponentRenderer<>(key -> strategyOption(strategies, key)));
         strategy.setValue(NeutralStrategies.DEFAULT);
         strategy.addClassName("setup-strategies");
 
@@ -208,13 +205,11 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         addContent(footer);
     }
 
-    private Div strategyOption(String key) {
-        Span name = new Span(NeutralStrategies.RANDOM.equals(key) ? "Random"
-                : strategies.find(key).map(NeutralStrategy::label).orElse(key));
+    /** UC-026 Main Flow step 1: a strategy with its description; also used on the game page. */
+    static Div strategyOption(NeutralStrategies strategies, String key) {
+        Span name = new Span(strategies.label(key));
         name.addClassName("setup-strategy-name");
-        Span description = new Span(NeutralStrategies.RANDOM.equals(key)
-                ? "Every neutral planet draws one of the strategies above. Players do not see which."
-                : strategies.find(key).map(NeutralStrategy::description).orElse(""));
+        Span description = new Span(strategies.description(key));
         description.addClassName("setup-strategy-description");
         Div option = new Div(name, description);
         option.addClassName("setup-strategy");

@@ -17,6 +17,7 @@ import com.nassoman.aoe.model.report.CombatParticipant;
 import com.nassoman.aoe.model.report.CombatReport;
 import com.nassoman.aoe.model.report.GnpEntry;
 import com.nassoman.aoe.model.user.AppUser;
+import com.nassoman.aoe.neutral.NeutralStrategies;
 import com.nassoman.aoe.repository.communication.NewsItemRepository;
 import com.nassoman.aoe.repository.communication.SecretMessageRepository;
 import com.nassoman.aoe.repository.game.CargoShipmentRepository;
@@ -68,12 +69,15 @@ public class TurnReportService {
     private final SecretMessageRepository messages;
     private final NewsItemRepository news;
     private final AppUserRepository users;
+    private final NeutralStrategies strategies;
 
     public TurnReportService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                              EmpireTurnStateRepository empireStates, PlanetTurnStateRepository planetStates,
                              PoliticalRelationRepository relations, FleetRepository fleets, CargoShipmentRepository cargo,
                              GnpEntryRepository gnp, CombatReportRepository combats, SpyReportRepository spies,
-                             SecretMessageRepository messages, NewsItemRepository news, AppUserRepository users) {
+                             SecretMessageRepository messages, NewsItemRepository news, AppUserRepository users,
+                             NeutralStrategies strategies) {
+        this.strategies = strategies;
         this.games = games;
         this.turns = turns;
         this.empires = empires;
@@ -133,7 +137,8 @@ public class TurnReportService {
         if (state.isEmpty()) {
             return new TurnReport(game.getGameNumber(), game.getName(), turn.getTurnNumber(), turnNumbers, false,
                     me.getPlayerNumber(), named.getRulerName(), named.getEmpireName(), deadline, List.of(), List.of(),
-                    List.of(), List.of(), List.of(), null, List.of(), List.of(), List.of(), List.of(), media);
+                    List.of(), List.of(), List.of(), null, List.of(), List.of(), List.of(), List.of(), media,
+                    strategies.label(game.getNeutralStrategy()));
         }
 
         List<PlanetTurnState> planets = planetStates.findByTurnOrderByPlanetNumber(turn);
@@ -172,7 +177,7 @@ public class TurnReportService {
                 me.getPlayerNumber(), named.getRulerName(), named.getEmpireName(), deadline,
                 relationsOf(me, all, pv, rulers), ownPlanets, gnpTable(turn, rulers), groups(ownFleets, planetNames, 0),
                 cargo(turn, planetNames), status(planets, me, ownFleets, state.get()), combats(turn, me, rulers, planetNames),
-                allies, spied, received, media);
+                allies, spied, received, media, strategies.label(game.getNeutralStrategy())); // UC-026 BR-05
     }
 
     private Map<Integer, String> rulers(GameTurn turn) {
