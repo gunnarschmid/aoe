@@ -82,6 +82,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
     static final String REASON = "Too many players left.";
 
     @Autowired GameEndService ending;
+    @Autowired RecordingMailer mailer;
     @Autowired OrderSheetService orders;
     @Autowired TurnReportService reports;
     @Autowired TurnEvaluationService evaluation;
@@ -109,6 +110,8 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         setup.start(gameNumber, "Hydra", seats, Instant.now().plus(7, ChronoUnit.DAYS), NeutralStrategies.DEFAULT, List.of());
         evaluate();
         assertThat(turn(2).getStatus()).isEqualTo(TurnStatus.OPEN);
+        mailer.reset();
+        mailer.setFailing(false);
     }
 
     @AfterEach
@@ -160,7 +163,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         assertThat(sqlText("SELECT victory_type FROM hall_of_fame_entry WHERE final_rank = 1")).isEqualTo("GM_ABORT");
         assertThat(sql1("SELECT COUNT(*) FROM hall_of_fame_entry WHERE victory_type IS NOT NULL")).isEqualTo(1);
 
-        assertThat(lastNotification()).isEqualTo("The game has ended."); // step 7
+        assertThat(lastNotification()).isEqualTo("The game has ended."); // step 8
         assertThat($(Button.class).withText("End game").exists()).isFalse();
         assertThat(text()).contains("Ended by the game master. Winner: ");
     }
@@ -214,6 +217,38 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         assertThat(game().getWinner()).isNotNull();
         assertThat(turn(1).getStatus()).isEqualTo(TurnStatus.CLOSED);
         assertThat(gameEndNews()).doesNotContain("lasted");
+    }
+
+    @Test
+    void mainFlow_everyPlayerGetsAnEmail_withTheReasonAndTheWinner() {
+        sql("UPDATE app_user SET enabled = FALSE WHERE username = 'Hotel'");
+
+        ending.end(gameNumber, "Hydra", Choice.WITH_RESULT, REASON);
+
+        assertThat(mailer.sent()).extracting(RecordingMailer.Mail::to)
+                .containsExactlyInAnyOrder("alpha@example.org", "bravo@example.org", "charlie@example.org", "delta@example.org",
+                        "echo@example.org", "foxtrot@example.org", "golf@example.org"); // not the disabled account
+        RecordingMailer.Mail alpha = mailer.sent().stream().filter(m -> m.to().equals("alpha@example.org")).findFirst().orElseThrow();
+        assertThat(alpha.subject()).isEqualTo("Ashes of Empire: game " + gameNumber + " has ended");
+        assertThat(alpha.body()).startsWith("Hello Alpha,\n\nThe game master has ended game " + gameNumber + ", \"Dawn\": " + REASON)
+                .contains("The winner is Ruler ", "The final standings are in the report:", "/games/" + gameNumber + "/report");
+    }
+
+    @Test
+    void mainFlow_aCancelledGameSaysSoInTheEmail() {
+        ending.end(gameNumber, "Hydra", Choice.CANCEL, "Server move");
+
+        assertThat(mailer.sent()).hasSize(8);
+        assertThat(mailer.last().body()).contains(": Server move.", "cancelled without a result").doesNotContain("winner");
+    }
+
+    @Test
+    void mainFlow_aFailingMailDoesNotUndoTheEnd() {
+        mailer.setFailing(true);
+
+        assertThat(ending.end(gameNumber, "Hydra", Choice.CANCEL, REASON)).isInstanceOf(GameEndService.Result.Done.class);
+
+        assertThat(game().getStatus()).isEqualTo(GameStatus.ENDED);
     }
 
     // --- Alternative flows ------------------------------------------------------------------
@@ -288,6 +323,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         assertThat(game().getStatus()).isEqualTo(GameStatus.ACTIVE);
         assertThat(turn(2).getStatus()).isEqualTo(TurnStatus.OPEN);
         assertThat(sql1("SELECT COUNT(*) FROM hall_of_fame_entry")).isZero();
+        assertThat(mailer.sent()).as("no mail when nothing was stored").isEmpty();
     }
 
     @Test

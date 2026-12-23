@@ -40,7 +40,8 @@ GM clicks "End game" on the game administration page.
 4. System closes the OPEN turn without evaluating it and locks all of its order sheets.
 5. System publishes a Galactic Media item with the reason and, for "End with result", the final standings.
 6. For "End with result", System creates a HallOfFameEntry for each player, as in UC-023 AF-4.
-7. System shows the game page in its ended state.
+7. System emails every player the reason and, for "End with result", the winner.
+8. System shows the game page in its ended state.
 
 ---
 
@@ -111,7 +112,7 @@ GM clicks "End game" on the game administration page.
 
 Test class: `UC003GmEndGame`.
 
-- [x] Main Flow covered (steps 1–7), both choices, and an end before the first evaluation
+- [x] Main Flow covered (steps 1–8), both choices, and an end before the first evaluation
 - [x] AF-1 … AF-5 covered
 - [x] BR-01 … BR-05 covered
 
@@ -123,7 +124,7 @@ Decisions where the spec is silent (2026-12-23):
 - The Galactic Media item (category GAME_END) belongs to the last evaluated turn, so players find it in their latest report, which is the final one. The closed turn has no report.
 - "End with result" ranks the empires as UC-023 AF-4 does, from the GNP table of the last evaluated turn: empires still in the game by GNP, then the eliminated ones. The winner's Hall of Fame entry has the victory type GM_ABORT. Before the first evaluation, turn 0's table decides, and the news item does not say how many turns the game lasted.
 - The admin sees the game page read-only (UC-011 BR-09) and has no "End game" button.
-- No email is sent; the news item is in the final report.
+- Every player still in the game or eliminated gets an email once the end is stored (2026-12-23, like the regular end of UC-021): the reason, the winner for "End with result" or "cancelled without a result", and the link to the report. Disabled accounts get none, and a failing mail does not undo the end.
 
 ---
 

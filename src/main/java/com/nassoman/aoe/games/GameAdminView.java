@@ -192,7 +192,7 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                     dialog.close();
                     Notification.show(done.message(), 5000, Notification.Position.BOTTOM_START)
                             .addThemeVariants(NotificationVariant.SUCCESS);
-                    getUI().ifPresent(ui -> ui.refreshCurrentRoute(false)); // Main Flow step 7
+                    getUI().ifPresent(ui -> ui.refreshCurrentRoute(false)); // Main Flow step 8
                 }
                 case GameEndService.Result.Rejected rejected -> {
                     if (rejected.message().equals(GameEndService.REASON_REQUIRED)

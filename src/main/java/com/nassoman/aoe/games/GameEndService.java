@@ -19,7 +19,14 @@ import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
 import com.nassoman.aoe.repository.game.GameTurnRepository;
 import com.nassoman.aoe.repository.report.GnpEntryRepository;
+import com.nassoman.aoe.mail.Mailer;
+import com.nassoman.aoe.model.game.EmpireStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.Serializable;
@@ -37,6 +44,7 @@ import java.util.stream.Collectors;
 @Service
 public class GameEndService {
 
+    private static final Logger log = LoggerFactory.getLogger(GameEndService.class);
     public static final int MAX_REASON = 500;
     static final String ALREADY_ENDED = "This game has already ended.";
     static final String NO_PERMISSION = "You do not have permission to end this game.";
@@ -62,11 +70,16 @@ public class GameEndService {
     private final NewsItemRepository news;
     private final FinalStandings standings;
     private final GameSetupService setup;
+    private final Mailer mailer;
+    private final String baseUrl;
     private final Clock clock;
 
     public GameEndService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                           EmpireTurnStateRepository empireStates, GnpEntryRepository gnpEntries, NewsItemRepository news,
-                          FinalStandings standings, GameSetupService setup, Optional<Clock> clock) {
+                          FinalStandings standings, GameSetupService setup, Mailer mailer,
+                          @Value("${aoe.base-url}") String baseUrl, Optional<Clock> clock) {
+        this.mailer = mailer;
+        this.baseUrl = baseUrl;
         this.games = games;
         this.turns = turns;
         this.empires = empires;
@@ -157,7 +170,42 @@ public class GameEndService {
         item.setReviewStatus(ReviewStatus.PUBLISHED);
         item.setBody(body.toString());
         news.save(item);
+        mailPlayers(game, choice, sentence, rulers); // Main Flow step 7
         return new Result.Done(choice == Choice.WITH_RESULT ? ENDED : CANCELLED);
+    }
+
+    /**
+     * Like the regular end (UC-021): every player still in the game or eliminated hears of it,
+     * once the change is stored.
+     */
+    private void mailPlayers(Game game, Choice choice, String reason, Map<Long, String> rulers) {
+        record Mail(String email, String username) {
+        }
+        List<Mail> recipients = empires.findByGameOrderByPlayerNumber(game).stream()
+                .filter(e -> e.getStatus() == EmpireStatus.ACTIVE || e.getStatus() == EmpireStatus.ELIMINATED)
+                .map(Empire::getUser).filter(u -> u != null && u.isEnabled())
+                .map(u -> new Mail(u.getEmail(), u.getUsername())).toList();
+        String subject = "Ashes of Empire: game " + game.getGameNumber() + " has ended";
+        Empire winner = game.getWinner();
+        String result = choice == Choice.WITH_RESULT
+                ? (winner == null ? "" : "The winner is " + rulers.getOrDefault(winner.getId(), "Ruler " + winner.getPlayerNumber())
+                        + ". ") + "The final standings are in the report:\n"
+                : "The game was cancelled without a result. Your reports stay readable:\n";
+        String report = baseUrl + "/games/" + game.getGameNumber() + "/report";
+        List<Runnable> sends = recipients.stream().<Runnable>map(r -> () -> {
+            try {
+                mailer.send(r.email(), subject, "Hello " + r.username() + ",\n\nThe game master has ended game "
+                        + game.getGameNumber() + ", \"" + game.getName() + "\": " + reason + "\n\n" + result + report + "\n");
+            } catch (RuntimeException e) {
+                log.warn("Could not send \"{}\"", subject, e);
+            }
+        }).toList();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                sends.forEach(Runnable::run);
+            }
+        });
     }
 
     public sealed interface Result extends Serializable {
