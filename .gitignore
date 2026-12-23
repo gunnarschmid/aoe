@@ -18,3 +18,5 @@ vite.generated.ts
 
 # Playwright MCP snapshots and console logs
 /.playwright-mcp/
+# Screenshots from visual checks (ucNNN-*.png in the project root)
+/uc[0-9][0-9][0-9]-*.png
