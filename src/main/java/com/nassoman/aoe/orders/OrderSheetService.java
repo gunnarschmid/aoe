@@ -14,6 +14,7 @@ import com.nassoman.aoe.model.orders.CargoOrder;
 import com.nassoman.aoe.model.orders.FlightOrder;
 import com.nassoman.aoe.turns.TurnSchedule;
 import com.nassoman.aoe.model.orders.ProductionOrder;
+import com.nassoman.aoe.model.orders.RelationOrder;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.vote.Vote;
 import com.nassoman.aoe.model.vote.VoteBallot;
@@ -52,6 +53,7 @@ public class OrderSheetService {
     static final String NOT_IN_ORBIT = "You have no ships in orbit at planet %d.";
     static final String SAME_PLANET = "Pick a destination other than the origin.";
     static final String TOO_MANY = "Only %d FI and %d TR are left in orbit at %s.";
+    static final String ONE_STEP = "PV can only change by 1 per turn.";
     static final String NO_CARGO_SHIPS = "Load at least one cargo ship.";
     static final String NOT_AN_ORIGIN = "You cannot load cargo at planet %d: you need own FI and TR in orbit there.";
 
@@ -62,6 +64,7 @@ public class OrderSheetService {
     private final FlightPlanner flights;
     private final CargoPlanner cargo;
     private final CargoTypeRepository cargoTypes;
+    private final DiplomacyPlanner diplomacy;
     private final TurnSchedule schedule;
     private final List<OrderCheck> checks;
     private final Clock clock;
@@ -69,8 +72,9 @@ public class OrderSheetService {
     public OrderSheetService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                              EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, VoteRepository votes,
                              AppUserRepository users, ProductionPlanets production, FlightPlanner flights, CargoPlanner cargo,
-                             CargoTypeRepository cargoTypes, TurnSchedule schedule, List<OrderCheck> checks,
-                             Optional<Clock> clock) {
+                             CargoTypeRepository cargoTypes, DiplomacyPlanner diplomacy, TurnSchedule schedule,
+                             List<OrderCheck> checks, Optional<Clock> clock) {
+        this.diplomacy = diplomacy;
         this.cargo = cargo;
         this.cargoTypes = cargoTypes;
         this.production = production;
@@ -283,6 +287,42 @@ public class OrderSheetService {
         });
     }
 
+    /**
+     * UC-016 Main Flow steps 2–5: the PV the empire declares to another empire. The value it
+     * already declares removes the order (BR-04); more than one step is rejected (AF-1).
+     */
+    @Transactional
+    public OrderResult saveRelation(int gameNumber, String username, int playerNumber, int value) {
+        return change(gameNumber, username, seat -> {
+            Optional<OrderSheet> existing = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
+            Optional<DiplomacyRow> row = diplomacy.of(seat.empire(), seat.turn(), existing).stream()
+                    .filter(r -> r.playerNumber() == playerNumber).findFirst();
+            if (row.isEmpty()) {
+                return new OrderResult.Rejected("There is no other empire " + playerNumber + "."); // AF-2
+            }
+            if (value < 0 || value > 2) {
+                return new OrderResult.Rejected("PV is 0, 1 or 2."); // BR-01
+            }
+            if (!row.get().allowed(value)) {
+                return new OrderResult.Rejected(ONE_STEP); // AF-1, BR-03
+            }
+            Empire target = empires.findByGameAndPlayerNumber(seat.empire().getGame(), playerNumber).orElseThrow();
+            OrderSheet sheet = sheetFor(seat);
+            Optional<RelationOrder> order = DiplomacyPlanner.order(sheet, target);
+            if (value == row.get().declared()) {
+                order.ifPresent(sheet::removeRelationOrder);
+            } else if (order.isPresent()) {
+                order.get().setNewValue(value);
+            } else {
+                RelationOrder created = new RelationOrder();
+                created.setTargetEmpire(target);
+                created.setNewValue(value);
+                sheet.addRelationOrder(created);
+            }
+            return changed(sheet);
+        });
+    }
+
     /** UC-015: takes back one cargo order. */
     @Transactional
     public OrderResult removeCargo(int gameNumber, String username, long cargoId) {
@@ -377,6 +417,6 @@ public class OrderSheetService {
                 schedule.earlyStart(game, seat.turn()).orElse(null), sheet.map(OrderSheet::getStatus).orElse(null),
                 sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
                 production.of(seat.empire(), seat.turn(), sheet, loading), flights.of(seat.empire(), seat.turn(), sheet, loading),
-                loading, ballots, issues(seat));
+                loading, diplomacy.of(seat.empire(), seat.turn(), sheet), ballots, issues(seat));
     }
 }

@@ -66,6 +66,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private ProductionSection production;
     private FlightSection flights;
     private CargoSection cargo;
+    private DiplomacySection diplomacy;
     private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
     private int gameNumber;
     private String title = "Orders | Ashes of Empire";
@@ -129,6 +130,9 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
                         order.ships(), order.destination())),
                 id -> act(() -> service.removeCargo(gameNumber, username(), id)));
         sectionTabs.put(OrderSection.CARGO, tabs.add("Cargo", cargo));
+        diplomacy = new DiplomacySection(state.diplomacy(), state.editable(),
+                (player, value) -> act(() -> service.saveRelation(gameNumber, username(), player, value)));
+        sectionTabs.put(OrderSection.DIPLOMACY, tabs.add("Diplomacy", diplomacy));
         sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", votes(state)));
         addContent(tabs);
 
@@ -178,6 +182,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         production.update(state.production());
         flights.update(state.flights());
         cargo.update(state.cargo());
+        diplomacy.update(state.diplomacy());
         summary.removeAll();
         for (OrderSection section : OrderSection.values()) {
             summary.add(summarySection(section, state));
@@ -231,6 +236,13 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             }
             state.flights().orders().forEach(f -> block.add(row(f.route(),
                     f.ships() + " · turn " + f.arrivalTurn(), "order-ballot-value")));
+        } else if (section == OrderSection.DIPLOMACY) {
+            List<DiplomacyRow> changed = state.diplomacy().stream().filter(d -> d.ordered() != null).toList();
+            if (changed.isEmpty()) {
+                block.add(muted("No changes."));
+            }
+            changed.forEach(d -> block.add(row(d.label(), "PV " + d.declared() + " → " + d.ordered() + " "
+                    + DiplomacyRow.name(d.ordered()), "order-ballot-value")));
         } else if (section == OrderSection.CARGO) {
             if (state.cargo().orders().isEmpty()) {
                 block.add(muted(CargoSection.NO_CARGO));

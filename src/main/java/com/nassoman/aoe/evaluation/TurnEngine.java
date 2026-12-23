@@ -25,6 +25,7 @@ import com.nassoman.aoe.model.orders.FlightOrder;
 import com.nassoman.aoe.model.orders.OrderSheet;
 import com.nassoman.aoe.model.orders.OrderSheetStatus;
 import com.nassoman.aoe.model.orders.ProductionOrder;
+import com.nassoman.aoe.model.orders.RelationOrder;
 import com.nassoman.aoe.model.report.CombatParticipant;
 import com.nassoman.aoe.model.report.CombatReport;
 import com.nassoman.aoe.model.report.CombatStance;
@@ -81,7 +82,7 @@ import java.util.stream.Collectors;
  * inside the caller's transaction, so an error leaves nothing behind (BR-02).
  * <p>
  * Not yet part of the evaluation, because their orders or rules come with their own use
- * cases: diplomacy, home planet changes and renames (UC-016, UC-017), PP
+ * cases: home planet changes and renames (UC-017), PP
  * spending (UC-017), neutral strategies' production and flights (UC-027). Their state is
  * carried over unchanged.
  */
@@ -152,7 +153,8 @@ public class TurnEngine {
         }
         Run run = new Run(turn);
         run.lockSheets();      // step 1
-        run.copySnapshot();    // step 2: diplomacy and admin carry over for now
+        run.copySnapshot();
+        run.diplomacy();       // step 2: relation orders; home planet changes and renames come with UC-017
         run.loadCargo();       // step 3
         run.move();            // step 4
         run.produce();         // step 5
@@ -263,6 +265,26 @@ public class TurnEngine {
                 shipment.setDestinationPlanet(old.getDestinationPlanet());
                 shipment.setTurnsRemaining(old.getTurnsRemaining());
                 shipments.add(shipment);
+            }
+        }
+
+        /**
+         * Step 2, UC-016 BR-03 … BR-05: the declared PV moves to the ordered value, at most
+         * one step; without an order it stays. Applied before anything moves.
+         */
+        void diplomacy() {
+            for (OrderSheet sheet : orders.values()) {
+                Empire empire = sheet.getEmpire();
+                for (RelationOrder order : sheet.getRelationOrders()) {
+                    newRelations.stream()
+                            .filter(r -> same(r.getFromEmpire(), empire) && same(r.getToEmpire(), order.getTargetEmpire()))
+                            .findFirst().ifPresent(relation -> {
+                                int old = relation.getDeclaredValue();
+                                int value = Math.clamp(order.getNewValue(), old - 1, old + 1);
+                                relation.setDeclaredValue(Math.clamp(value, 0, 2));
+                                declared.put(empire.getId() + ">" + order.getTargetEmpire().getId(), relation.getDeclaredValue());
+                            });
+                }
             }
         }
 

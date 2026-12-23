@@ -646,6 +646,62 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     }
 }
 
+/* UC-016: Diplomacy section */
+.diplomacy-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+}
+
+.diplomacy-section p {
+    margin: 0;
+}
+
+.diplomacy-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.diplomacy-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    column-gap: var(--vaadin-gap-m);
+    padding: var(--vaadin-padding-xs) 0;
+    border-bottom: 1px solid var(--vaadin-border-color-secondary);
+}
+
+.diplomacy-head {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.diplomacy-row > .pv-badge {
+    justify-self: start;
+}
+
+.diplomacy-effect {
+    grid-column: 1 / -1;
+    padding-bottom: var(--vaadin-padding-xs);
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+@media (max-width: 40rem) {
+    .diplomacy-rows {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .diplomacy-declared {
+        grid-column: 1 / -1;
+    }
+
+    .diplomacy-head {
+        display: none;
+    }
+}
+
 /* UC-015: Cargo section */
 .cargo-section {
     display: flex;

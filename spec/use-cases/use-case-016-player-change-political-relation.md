@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want to change my declared relation to another empire so that I can attack it, ally with it, or stop fighting it.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -81,9 +81,18 @@ Player opens the "Diplomacy" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–5)
-- [ ] AF-1, AF-2 covered
-- [ ] BR-01 … BR-07 covered
+Test class: `UC016PlayerChangePoliticalRelation` (the order sheet, and the relation orders in the evaluation, UC-021 step 2).
+
+- [x] Main Flow covered (steps 1–5)
+- [x] AF-1, AF-2 covered
+- [x] BR-01 … BR-07 covered
+
+Decisions where the rules are silent (2026-12-23):
+
+- The section lists every other empire still in the game; eliminated empires have no relations any more.
+- The other side's declared value is never shown, only the effective PV, so raising says "takes effect only if … also declares at least …" without revealing what they declare.
+- Picking the value already declared removes the order (BR-04); one order per empire, changed in place.
+- The evaluation applies at most one step even for an order that got past the sheet (BR-03).
 
 ---
 
@@ -93,4 +102,4 @@ Player opens the "Diplomacy" section of the order sheet.
 
 | Page | Access |
 |------|--------|
-| Order sheet – Diplomacy | Authenticated player (own empire, open turn) |
+| Order sheet – Diplomacy (`/games/{gameNumber}/orders`, tab "Diplomacy") | Authenticated player (own empire, open turn) |
