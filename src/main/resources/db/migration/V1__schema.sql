@@ -226,7 +226,7 @@ CREATE TABLE game_turn (
     CONSTRAINT fk_game_turn_game FOREIGN KEY (game_id) REFERENCES game (id),
     CONSTRAINT uq_game_turn_number UNIQUE (game_id, turn_number),
     CONSTRAINT ck_game_turn_number CHECK (turn_number >= 0),
-    CONSTRAINT ck_game_turn_status CHECK (status IN ('OPEN', 'EVALUATING', 'EVALUATED'))
+    CONSTRAINT ck_game_turn_status CHECK (status IN ('OPEN', 'EVALUATING', 'EVALUATED', 'CLOSED'))
 );
 
 CREATE TABLE rule_variant (

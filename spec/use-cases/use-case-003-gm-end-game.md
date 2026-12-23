@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want to end a game manually so that a game that cannot continue is closed and no more orders can be submitted.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -20,7 +20,6 @@
 ## Preconditions
 
 - User is the game master of the game (Game.game_master_user_id).
-- User is the GM of the game.
 - Game status is ACTIVE and no evaluation is running.
 
 ---
@@ -110,9 +109,21 @@ GM clicks "End game" on the game administration page.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–7), both choices
-- [ ] AF-1 … AF-5 covered
-- [ ] BR-01 … BR-05 covered
+Test class: `UC003GmEndGame`.
+
+- [x] Main Flow covered (steps 1–7), both choices, and an end before the first evaluation
+- [x] AF-1 … AF-5 covered
+- [x] BR-01 … BR-05 covered
+
+Decisions where the spec is silent (2026-12-23):
+
+- The open turn gets the new turn status CLOSED (Main Flow step 4). It is never evaluated, and the scheduler skips it. If an evaluation claims the turn at the same moment, ending is refused with AF-4.
+- "Locks all of its order sheets": the sheets of the closed turn keep their status (DRAFT or SUBMITTED). They are locked because the turn is closed and the game has ended, so no order can be changed or submitted. They are not marked PROCESSED, because they were never carried out.
+- A reason is required, up to 500 characters. It is published as written, ending with a full stop if it has none.
+- The Galactic Media item (category GAME_END) belongs to the last evaluated turn, so players find it in their latest report, which is the final one. The closed turn has no report.
+- "End with result" ranks the empires as UC-023 AF-4 does, from the GNP table of the last evaluated turn: empires still in the game by GNP, then the eliminated ones. The winner's Hall of Fame entry has the victory type GM_ABORT. Before the first evaluation, turn 0's table decides, and the news item does not say how many turns the game lasted.
+- The admin sees the game page read-only (UC-011 BR-09) and has no "End game" button.
+- No email is sent; the news item is in the final report.
 
 ---
 

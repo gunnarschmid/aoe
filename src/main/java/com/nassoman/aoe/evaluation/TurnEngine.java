@@ -35,7 +35,6 @@ import com.nassoman.aoe.model.report.CombatParticipant;
 import com.nassoman.aoe.model.report.CombatReport;
 import com.nassoman.aoe.model.report.CombatStance;
 import com.nassoman.aoe.model.report.GnpEntry;
-import com.nassoman.aoe.model.report.HallOfFameEntry;
 import com.nassoman.aoe.model.vote.Vote;
 import com.nassoman.aoe.model.vote.VoteBallot;
 import com.nassoman.aoe.model.vote.VoteStatus;
@@ -68,7 +67,6 @@ import com.nassoman.aoe.repository.game.RuleVariantRepository;
 import com.nassoman.aoe.repository.orders.OrderSheetRepository;
 import com.nassoman.aoe.repository.report.CombatReportRepository;
 import com.nassoman.aoe.repository.report.GnpEntryRepository;
-import com.nassoman.aoe.repository.report.HallOfFameEntryRepository;
 import com.nassoman.aoe.repository.report.SpyReportRepository;
 import com.nassoman.aoe.repository.vote.VoteRepository;
 import org.springframework.stereotype.Component;
@@ -121,7 +119,7 @@ public class TurnEngine {
     private final RuleVariantRepository ruleVariants;
     private final GnpTable gnpTable;
     private final GnpEntryRepository gnpEntries;
-    private final HallOfFameEntryRepository hallOfFame;
+    private final FinalStandings finalStandings;
     private final SpyReportRepository spies;
     private final SecretMessageRepository messages;
     private final PlanetDistanceRepository distances;
@@ -132,9 +130,10 @@ public class TurnEngine {
                PlanetTurnStateRepository planetStates, PoliticalRelationRepository relations, FleetRepository fleets,
                CargoShipmentRepository cargo, OrderSheetRepository sheets, NewsItemRepository news,
                CombatReportRepository combats, VoteRepository votes, RuleVariantRepository ruleVariants,
-               GnpTable gnpTable, GnpEntryRepository gnpEntries, HallOfFameEntryRepository hallOfFame,
+               GnpTable gnpTable, GnpEntryRepository gnpEntries,
                SpyReportRepository spies, SecretMessageRepository messages, PlanetDistanceRepository distances, NeutralStrategies strategies,
-               PlanetTemplateRepository templates, Optional<Clock> clock) {
+               PlanetTemplateRepository templates, FinalStandings finalStandings, Optional<Clock> clock) {
+        this.finalStandings = finalStandings;
         this.templates = templates;
         this.spies = spies;
         this.messages = messages;
@@ -152,7 +151,6 @@ public class TurnEngine {
         this.ruleVariants = ruleVariants;
         this.gnpTable = gnpTable;
         this.gnpEntries = gnpEntries;
-        this.hallOfFame = hallOfFame;
         this.distances = distances;
         this.strategies = strategies;
         this.clock = clock.orElseGet(Clock::systemUTC);
@@ -1062,9 +1060,7 @@ public class TurnEngine {
 
         /** UC-023 AF-4. */
         private void endGame(EndReason reason, List<GnpEntry> table) {
-            List<GnpEntry> standing = table.stream().filter(e -> e.getEmpire().getStatus() != EmpireStatus.ELIMINATED)
-                    .sorted(Comparator.comparing(GnpEntry::getGnp).thenComparingInt(e -> e.getEmpire().getPlayerNumber()))
-                    .toList();
+            List<GnpEntry> standing = FinalStandings.standing(table);
             // BR-02, BR-04: a planet victory ranks above the GNP; only empires still in the game win
             Empire winner = reason == EndReason.PLANET_VICTORY ? planetVictor(standing).orElseThrow()
                     : standing.isEmpty() ? null : standing.getFirst().getEmpire();
@@ -1073,37 +1069,14 @@ public class TurnEngine {
             game.setEndReason(reason);
             game.setWinner(winner);
 
-            List<Empire> ranking = new ArrayList<>();
-            if (winner != null) {
-                ranking.add(winner);
-            }
-            standing.stream().map(GnpEntry::getEmpire).filter(e -> !same(e, winner)).forEach(ranking::add);
-            empireById.values().stream().filter(e -> !ranking.contains(e))
-                    .sorted(Comparator.comparingInt(Empire::getPlayerNumber)).forEach(ranking::add);
-
-            StringBuilder text = new StringBuilder("The game is over: ").append(switch (reason) {
+            String text = "The game is over: " + switch (reason) {
                 case PLANET_VICTORY -> ruler(winner) + " rules more than half of the galaxy";
                 case TURN_LIMIT -> "the last turn has been played";
                 case MAJORITY_ABORT -> abortVoted ? "the remaining empires voted to end it" : "only one empire is left";
                 case GM_ABORT -> "the game master ended the game";
-            }).append(". Final standings:");
-            for (int rank = 1; rank <= ranking.size(); rank++) {
-                Empire empire = ranking.get(rank - 1);
-                Optional<GnpEntry> last = gnpEntries.findTopByEmpireOrderByTurnTurnNumberDesc(empire);
-                text.append(rank == 1 ? " " : ", ").append(rank).append(". ").append(ruler(empire));
-                last.ifPresent(e -> text.append(" (GNP ").append(e.getGnp().stripTrailingZeros().toPlainString()).append(")"));
-                if (empire.getUser() != null && last.isPresent()) {
-                    HallOfFameEntry entry = new HallOfFameEntry();
-                    entry.setUser(empire.getUser());
-                    entry.setGame(game);
-                    entry.setFinalRank(rank);
-                    entry.setFinalGnp(last.get().getGnp());
-                    entry.setVictoryType(same(empire, winner) ? reason : null);
-                    hallOfFame.save(entry);
-                }
-            }
-            text.append(". The game lasted ").append(turn.getTurnNumber()).append(turn.getTurnNumber() == 1 ? " turn." : " turns.");
-            publish(NewsCategory.GAME_END, text.toString());
+            } + ". Final standings: " + finalStandings.record(game, reason, winner, standing, empireById.values(), this::ruler)
+                    + ". The game lasted " + turn.getTurnNumber() + (turn.getTurnNumber() == 1 ? " turn." : " turns.");
+            publish(NewsCategory.GAME_END, text);
         }
 
         // --- helpers ------------------------------------------------------------------------

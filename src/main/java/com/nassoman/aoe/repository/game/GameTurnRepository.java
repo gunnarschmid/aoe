@@ -37,4 +37,15 @@ public interface GameTurnRepository extends JpaRepository<GameTurn, Long> {
             + "where t.id = :id and t.status = com.nassoman.aoe.model.game.TurnStatus.OPEN "
             + "and (t.evaluationFailedAt is null or :retry = true)")
     int claim(long id, boolean retry);
+
+    /**
+     * UC-003 Main Flow step 4: closes an open turn without evaluating it, unless an evaluation
+     * has claimed it meanwhile.
+     *
+     * @return 1 if the turn was closed, 0 if it was no longer open
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update GameTurn t set t.status = com.nassoman.aoe.model.game.TurnStatus.CLOSED "
+            + "where t.id = :id and t.status = com.nassoman.aoe.model.game.TurnStatus.OPEN")
+    int close(long id);
 }

@@ -1513,3 +1513,34 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 .public-page-column > vaadin-button {
     align-self: flex-start;
 }
+
+/* End-game dialog (UC-003) */
+.game-end-dialog::part(overlay) {
+    max-width: min(32rem, 100vw - 2rem);
+}
+
+.game-end-dialog vaadin-text-area {
+    width: 100%;
+    min-height: 6rem;
+    margin-top: var(--vaadin-gap-m);
+}
+
+.game-end-option {
+    display: flex;
+    flex-direction: column;
+}
+
+.game-end-option-label {
+    font-weight: 600;
+}
+
+.game-end-option-description {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.game-end-warning {
+    margin: var(--vaadin-gap-s) 0 0;
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}

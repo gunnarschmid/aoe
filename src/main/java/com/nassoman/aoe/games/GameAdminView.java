@@ -17,6 +17,9 @@ import com.nassoman.aoe.ui.BrowserTime;
 import com.nassoman.aoe.ui.PublicPage;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
+import org.springframework.dao.DataAccessException;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.DescriptionList;
@@ -44,18 +47,21 @@ import java.util.Optional;
 @PermitAll
 public class GameAdminView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
+    public static final String END_FAILED = "Failed to end the game. Please try again.";
     public static final String READ_ONLY_NOTE = "You see this game read-only. Only its game master can change it.";
 
     private final GameSetupService service;
     private final SeatService seats;
     private final NeutralStrategyService neutral;
     private final NeutralStrategies strategies;
+    private final GameEndService ending;
     private final AuthenticationContext authentication;
     private String title = "Game | Ashes of Empire";
     private int gameNumberShown;
 
     public GameAdminView(GameSetupService service, SeatService seats, NeutralStrategyService neutral,
-                         NeutralStrategies strategies, AuthenticationContext authentication) {
+                         NeutralStrategies strategies, GameEndService ending, AuthenticationContext authentication) {
+        this.ending = ending;
         this.service = service;
         this.seats = seats;
         this.neutral = neutral;
@@ -133,6 +139,7 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                 Optional<NeutralSetting> setting = neutral.setting(game.gameNumber(), username(), authentication.hasRole("ADMIN"));
                 if (role.canChange()) {
                     setting.ifPresent(n -> actions.add(strategyButton(n))); // UC-026
+                    actions.add(endButton()); // UC-003
                 }
                 actions.addClassName("public-page-actions");
                 addContent(actions);
@@ -143,6 +150,82 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
             }
         }
         addContent(footer(role));
+    }
+
+    /** UC-003 trigger. */
+    private Button endButton() {
+        Button button = new Button("End game", e -> ending.check(gameNumber(), username()).ifPresentOrElse(
+                message -> notifyError(message), this::endDialog)); // AF-2 … AF-4
+        button.addThemeVariants(ButtonVariant.ERROR);
+        button.addClassName("game-end-button");
+        return button;
+    }
+
+    /** UC-003 Main Flow steps 1–2, AF-1, AF-5. */
+    private void endDialog() {
+        Dialog dialog = new Dialog("End game " + gameNumber());
+        dialog.addClassName("game-end-dialog");
+        RadioButtonGroup<GameEndService.Choice> choice = new RadioButtonGroup<>("How should the game end?");
+        choice.setItems(GameEndService.Choice.values());
+        choice.setRenderer(new ComponentRenderer<>(GameAdminView::endOption));
+        choice.setValue(GameEndService.Choice.WITH_RESULT);
+        choice.addClassName("game-end-choice");
+        TextArea reason = new TextArea("Reason");
+        reason.setHelperText("Published in the Galactic Media.");
+        reason.setRequired(true);
+        reason.setMaxLength(GameEndService.MAX_REASON);
+        reason.addClassName("game-end-reason");
+        Paragraph warning = new Paragraph("The open turn is not evaluated. Players can no longer send orders. This cannot be undone.");
+        warning.addClassName("game-end-warning");
+        dialog.add(choice, reason, warning);
+
+        Button confirm = new Button("End game", e -> {
+            GameEndService.Result result;
+            try {
+                result = ending.end(gameNumber(), username(), choice.getValue(), reason.getValue());
+            } catch (DataAccessException ex) {
+                notifyError(END_FAILED); // AF-5
+                return;
+            }
+            switch (result) {
+                case GameEndService.Result.Done done -> {
+                    dialog.close();
+                    Notification.show(done.message(), 5000, Notification.Position.BOTTOM_START)
+                            .addThemeVariants(NotificationVariant.SUCCESS);
+                    getUI().ifPresent(ui -> ui.refreshCurrentRoute(false)); // Main Flow step 7
+                }
+                case GameEndService.Result.Rejected rejected -> {
+                    if (rejected.message().equals(GameEndService.REASON_REQUIRED)
+                            || rejected.message().equals(GameEndService.REASON_TOO_LONG)) {
+                        reason.setInvalid(true);
+                        reason.setErrorMessage(rejected.message());
+                    } else {
+                        dialog.close();
+                        notifyError(rejected.message());
+                        getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
+                    }
+                }
+            }
+        });
+        confirm.addThemeVariants(ButtonVariant.PRIMARY, ButtonVariant.ERROR);
+        dialog.getFooter().add(new Button("Back", e -> dialog.close()), confirm); // AF-1
+        dialog.open();
+    }
+
+    private static Component endOption(GameEndService.Choice choice) {
+        Span label = new Span(choice == GameEndService.Choice.WITH_RESULT ? "End with result" : "Cancel game");
+        label.addClassName("game-end-option-label");
+        Span description = new Span(choice == GameEndService.Choice.WITH_RESULT
+                ? "The GNP leader of the last evaluated turn wins. The result goes into the Hall of Fame."
+                : "No winner and no Hall of Fame entries.");
+        description.addClassName("game-end-option-description");
+        Div option = new Div(label, description);
+        option.addClassName("game-end-option");
+        return option;
+    }
+
+    private static void notifyError(String message) {
+        Notification.show(message, 6000, Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.ERROR);
     }
 
     /** UC-026 trigger; AF-2: disabled while the turn is being evaluated. */
