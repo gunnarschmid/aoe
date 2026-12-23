@@ -147,7 +147,7 @@ class UC006PlayerSubmitTurn extends SpringBrowserlessTest {
         assertThat($(H3.class).all().stream().map(H3::getText))
                 .containsExactlyElementsOf(Arrays.stream(OrderSection.values()).map(OrderSection::label).toList());
         assertThat(summaryText()).contains("Game lengthNot voted", RULE_QUESTION + "Not voted",
-                "Production" + OrderSheetView.NOT_AVAILABLE);
+                "ProductionEditNo orders.", "Flights" + OrderSheetView.NOT_AVAILABLE);
         assertThat($(ListItem.class).all().stream().map(ListItem::getText))
                 .anyMatch(text -> text.startsWith("Warning: You have not voted on the game length."));
         assertThat(bannerText()).contains("Draft", "Not submitted yet.");
@@ -392,8 +392,9 @@ class UC006PlayerSubmitTurn extends SpringBrowserlessTest {
 
     /** Opens the Votes tab through the summary's link (AF-1: links to the sections). */
     private IntegerField gameLengthField() {
-        Button link = $(Button.class).withText("Edit").exists() ? $(Button.class).withText("Edit").single()
-                : $(Button.class).withText("View").single();
+        // the Votes section is the last one
+        Button link = $(Button.class).withText("Edit").exists() ? $(Button.class).withText("Edit").last()
+                : $(Button.class).withText("View").last();
         test(link).click();
         return $(IntegerField.class).single();
     }

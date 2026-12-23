@@ -9,6 +9,7 @@ import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.game.TurnStatus;
 import com.nassoman.aoe.model.orders.OrderSheet;
 import com.nassoman.aoe.model.orders.OrderSheetStatus;
+import com.nassoman.aoe.model.orders.ProductionOrder;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.vote.Vote;
 import com.nassoman.aoe.model.vote.VoteBallot;
@@ -45,12 +46,15 @@ public class OrderSheetService {
     private final OrderSheetRepository sheets;
     private final VoteRepository votes;
     private final AppUserRepository users;
+    private final ProductionPlanets production;
     private final List<OrderCheck> checks;
     private final Clock clock;
 
     public OrderSheetService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                              EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, VoteRepository votes,
-                             AppUserRepository users, List<OrderCheck> checks, Optional<Clock> clock) {
+                             AppUserRepository users, ProductionPlanets production, List<OrderCheck> checks,
+                             Optional<Clock> clock) {
+        this.production = production;
         this.games = games;
         this.turns = turns;
         this.empires = empires;
@@ -139,6 +143,37 @@ public class OrderSheetService {
     }
 
     /**
+     * UC-013 Main Flow steps 2–7: the production order of one planet; all zero removes it,
+     * so only planets with orders keep a row.
+     */
+    @Transactional
+    public OrderResult saveProduction(int gameNumber, String username, int planetNumber, Production amounts) {
+        return change(gameNumber, username, seat -> {
+            if (amounts.hasNegative()) {
+                return new OrderResult.Rejected("Quantities must be 0 or more."); // BR-08
+            }
+            if (production.owned(seat.empire(), seat.turn()).stream().noneMatch(p -> p.getPlanetNumber() == planetNumber)) {
+                return new OrderResult.Rejected("You do not own planet " + planetNumber + ".");
+            }
+            OrderSheet sheet = sheetFor(seat);
+            Optional<ProductionOrder> order = sheet.getProductionOrders().stream()
+                    .filter(o -> o.getPlanetNumber() == planetNumber).findFirst();
+            if (amounts.isEmpty()) {
+                order.ifPresent(sheet::removeProductionOrder);
+            } else {
+                ProductionOrder row = order.orElseGet(() -> {
+                    ProductionOrder created = new ProductionOrder();
+                    created.setPlanetNumber(planetNumber);
+                    sheet.addProductionOrder(created);
+                    return created;
+                });
+                ProductionPlanets.apply(row, amounts);
+            }
+            return changed(sheet);
+        });
+    }
+
+    /**
      * Any change to the sheet's orders (AF-2): a submitted sheet stays submitted and
      * submitted_at moves to the time of the change. Section use cases call this after
      * changing their orders.
@@ -214,6 +249,7 @@ public class OrderSheetService {
                 .map(EmpireTurnState::getRulerName).findFirst().orElse("Ruler " + seat.empire().getPlayerNumber());
         return new OrderSheetState(game.getGameNumber(), game.getName(), ruler, seat.empire().getPlayerNumber(),
                 seat.turn().getTurnNumber(), seat.turn().getDeadline(), sheet.map(OrderSheet::getStatus).orElse(null),
-                sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()), ballots, issues(seat));
+                sheet.map(OrderSheet::getSubmittedAt).orElse(null), editable(seat.turn()),
+                production.of(seat.empire(), seat.turn(), sheet), ballots, issues(seat));
     }
 }

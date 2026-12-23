@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want to enter production orders per planet so that my planets build defenses, factories, yards and ships.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -32,13 +32,13 @@ Player opens the "Production" section of the order sheet.
 
 ## Main Flow
 
-1. System lists every planet the empire owns, with its current A, FUEL, ORE, RARE, FY, TY, HD and PDU.
+1. System lists every planet the empire owns, with its current A, FUEL, ORE, RARE, FY, TY, HD and PDU. "Owns" and "current" mean the snapshot of the last evaluated turn (AF-2).
 2. Actor enters quantities for PDU, FP, OP, RP, FY, TY, FI and TR on a planet.
 3. System recalculates the A used, the FUEL/ORE/RARE used and the yard capacity used, and shows what is left.
 4. System warns if PDU after production would still be below HD.
 5. Actor repeats steps 2–4 for other planets.
-6. Actor saves the draft.
-7. System stores one ProductionOrder per planet with non-zero values.
+6. System saves every change at once (UC-006: drafts autosave; a submitted sheet stays SUBMITTED and shows "Orders updated.").
+7. System stores one ProductionOrder per planet with non-zero values; a planet set back to all zero loses its row. The summary lists each planet's order, and the over-budget and PDU < HD warnings appear under Production.
 
 ---
 
@@ -86,15 +86,19 @@ Player opens the "Production" section of the order sheet.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–7)
-- [ ] AF-1, AF-2 covered
-- [ ] BR-01 … BR-08 covered
+Test class: `UC013PlayerEnterProductionOrders`.
+
+- [x] Main Flow covered (steps 1–7)
+- [x] AF-1, AF-2 covered
+- [x] BR-01 … BR-05, BR-08 covered
+- [ ] BR-06 open until UC-015 (cargo loading): the stock does not yet subtract goods loaded this turn
+- [ ] BR-07 open until UC-021 (evaluation), which builds the ships
 
 ---
 
 ## UI Surface
 
-- Production grid: one row per planet, columns PDU … TR, live "A left / FUEL / ORE / RARE / yards" counters, a warning badge when PDU < HD.
+- Production tab of the order sheet (`/games/N/orders`): a hint on autosave and the cut order, the costs per unit, then one card per planet with its number and name, its stock (A, FUEL, ORE, RARE, FY, TY, PDU, HD), eight number fields PDU … TR (cost in A under each, the full cost as tooltip), the line "Left after production: A · FUEL · ORE · RARE · FI yards · TR yards", and the warnings "Over budget. Not built: …" and "PDU x stays below HD y, so the planet may revolt.". A field that would be cut is marked "Only n built". Eight fields in a row on wide screens, four on narrow ones. Read-only after the deadline.
 
 | Page | Access |
 |------|--------|

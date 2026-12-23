@@ -61,6 +61,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private final Div banner = new Div();
     private final Div summary = new Div();
     private TabSheet tabs;
+    private ProductionSection production;
     private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
     private int gameNumber;
     private String title = "Orders | Ashes of Empire";
@@ -111,6 +112,9 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         tabs.addClassName("turn-report-tabs");
         sectionTabs.clear();
         tabs.add("Summary", summary);
+        production = new ProductionSection(state.production(), state.editable(), (planet, amounts) ->
+                act(() -> service.saveProduction(gameNumber, username(), planet, amounts)));
+        sectionTabs.put(OrderSection.PRODUCTION, tabs.add("Production", production));
         sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", votes(state)));
         addContent(tabs);
 
@@ -151,6 +155,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             banner.add(label, text);
         }
 
+        production.update(state.production());
         summary.removeAll();
         for (OrderSection section : OrderSection.values()) {
             summary.add(summarySection(section, state));
@@ -192,6 +197,12 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
                 block.add(muted("No open votes."));
             }
             state.ballots().forEach(b -> block.add(ballotRow(b)));
+        } else if (section == OrderSection.PRODUCTION) {
+            List<ProductionPlanet> ordered = state.production().stream().filter(p -> !p.ordered().isEmpty()).toList();
+            if (ordered.isEmpty()) {
+                block.add(muted("No orders."));
+            }
+            ordered.forEach(p -> block.add(row(p.label(), p.ordered().describe(), "order-ballot-value")));
         }
         List<OrderIssue> issues = state.issues().stream().filter(i -> i.section() == section).toList();
         if (!issues.isEmpty()) {
@@ -208,10 +219,15 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     }
 
     private static Component ballotRow(BallotItem ballot) {
-        Span question = new Span(ballot.type() == VoteType.GAME_LENGTH ? "Game length" : ballot.question());
-        Span answer = new Span(answer(ballot));
-        answer.addClassName(ballot.value() == null ? "order-muted" : "order-ballot-value");
-        Div row = new Div(question, answer);
+        return row(ballot.type() == VoteType.GAME_LENGTH ? "Game length" : ballot.question(), answer(ballot),
+                ballot.value() == null ? "order-muted" : "order-ballot-value");
+    }
+
+    /** A summary line: what on the left, the order or answer on the right. */
+    private static Component row(String what, String value, String valueClass) {
+        Span answer = new Span(value);
+        answer.addClassName(valueClass);
+        Div row = new Div(new Span(what), answer);
         row.addClassName("order-ballot");
         return row;
     }

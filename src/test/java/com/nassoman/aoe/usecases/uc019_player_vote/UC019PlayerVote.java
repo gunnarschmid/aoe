@@ -242,8 +242,9 @@ class UC019PlayerVote extends SpringBrowserlessTest {
 
     /** Opens the Votes tab through the summary's link (AF-1: links to the sections). */
     private IntegerField gameLengthField() {
-        Button link = $(Button.class).withText("Edit").exists() ? $(Button.class).withText("Edit").single()
-                : $(Button.class).withText("View").single();
+        // the Votes section is the last one
+        Button link = $(Button.class).withText("Edit").exists() ? $(Button.class).withText("Edit").last()
+                : $(Button.class).withText("View").last();
         test(link).click();
         return $(IntegerField.class).single();
     }
