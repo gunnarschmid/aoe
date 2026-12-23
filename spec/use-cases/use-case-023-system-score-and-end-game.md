@@ -6,7 +6,7 @@
 
 **Goal:** As a player, I want to see the ranking and have the game end automatically when someone has won so that the result is clear and recorded in the Hall of Fame.
 
-**Status:** Pending (implemented 2026-12-23 as part of UC-021, except AF-3 for a passed ABORT vote, which needs ABORT votes from UC-019)
+**Status:** Implemented (2026-12-23, as part of UC-021; AF-3 for a passed ABORT vote with UC-019)
 **Date:** 2026-12-22
 
 ---
@@ -100,7 +100,7 @@ Covered in `UC021SystemEvaluateTurn` (GNP ranking itself since UC-011 and UC-012
 
 - [x] Main Flow steps 1–7 covered (eliminated empires keep no FI and get no later snapshot)
 - [x] AF-1, AF-2, AF-4 covered; AF-3 for the last empire standing
-- [ ] AF-3 for a passed ABORT vote: comes with UC-019 AF-1/AF-2
+- [x] AF-3 for a passed ABORT vote covered in `UC019PlayerVote` (BR-04)
 - [x] BR-01 … BR-04 covered; BR-05 (the length is announced only as decided) and BR-06 (UC-012)
 
 The final standings are a Galactic Media item of the new category GAME_END. The Hall of Fame ranks the winner first, then the other empires still in the game by GNP, then the eliminated ones; final_gnp is each empire's last GNP. The game page shows how the game ended and who won.

@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want the system to evaluate all orders of a turn by the rules so that every player gets a correct new turn report.
 
-**Status:** Pending (partly implemented 2026-12-23, see Tests: the phases whose orders and rules exist, combat and the game end)
+**Status:** Pending (implemented 2026-12-23 for all player orders, combat and the game end; the neutral planets' flight and production plans in steps 4–5 come with UC-027)
 **Date:** 2026-12-22 (additions 2026-12-23: automatic start, next deadline from the days between turns)
 
 ---
@@ -102,7 +102,7 @@ Test class: `UC021SystemEvaluateTurn`; combat in `UC022SystemResolveCombat`.
 - [x] Main Flow steps 6, 7 covered (revolts, revolutions, output, PM%, growth, HD, neutral PDU up to HD)
 - [x] Main Flow step 8 covered: PP from PV here, PP spending in `UC017PlayerSpecialOrders`
 - [x] Main Flow step 9 covered (UC-022)
-- [x] Main Flow step 11 covered (UC-023: GNP, elimination, planet victory, turn limit, last empire standing); also UC-019 steps 5–6 for GAME_LENGTH and RULE_QUESTION
+- [x] Main Flow step 11 covered (UC-023: GNP, elimination, planet victory, turn limit, last empire standing); also UC-019 steps 5–6 for GAME_LENGTH and RULE_QUESTION here, EXTENSION, ABORT and tied rule questions in `UC019PlayerVote`
 - [x] Main Flow steps 12–13 covered for snapshots, Galactic Media, the next turn and the emails; spy reports in `UC017PlayerSpecialOrders`, player press and secret messages in `UC018PlayerSendPressAndMessages`
 - [x] AF-1 covered (rollback, turn OPEN with sheets locked, error on the page and by email to the GM, no automatic restart, retry with "Evaluate turn")
 - [x] AF-2 covered
