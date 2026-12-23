@@ -149,10 +149,16 @@ CREATE TABLE waiting_list_entry (
     list_position INT         NOT NULL,
     created_at    DATETIME(6) NOT NULL,
     status        VARCHAR(10) NOT NULL,
+    -- UC-010 BR-08: optional game wishes, new-game list only; NULL = no preference
+    turn_interval_wish    INT,
+    early_evaluation_wish BOOLEAN,
     CONSTRAINT pk_waiting_list_entry PRIMARY KEY (id),
     CONSTRAINT fk_waiting_list_entry_user FOREIGN KEY (user_id) REFERENCES app_user (id),
     CONSTRAINT ck_waiting_list_entry_type CHECK (list_type IN ('NEW_GAME', 'STANDBY')),
-    CONSTRAINT ck_waiting_list_entry_status CHECK (status IN ('WAITING', 'ASSIGNED', 'DECLINED', 'WITHDRAWN'))
+    CONSTRAINT ck_waiting_list_entry_status CHECK (status IN ('WAITING', 'ASSIGNED', 'DECLINED', 'WITHDRAWN')),
+    CONSTRAINT ck_waiting_list_entry_interval CHECK (turn_interval_wish BETWEEN 1 AND 28),
+    CONSTRAINT ck_waiting_list_entry_wishes CHECK (list_type = 'NEW_GAME'
+        OR (turn_interval_wish IS NULL AND early_evaluation_wish IS NULL))
 );
 CREATE INDEX ix_waiting_list_entry_list ON waiting_list_entry (list_type, status, list_position);
 

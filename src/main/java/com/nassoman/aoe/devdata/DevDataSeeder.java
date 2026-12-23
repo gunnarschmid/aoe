@@ -19,6 +19,7 @@ import com.nassoman.aoe.orders.OrderSheetService;
 import com.nassoman.aoe.repository.game.EmpireRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
 import com.nassoman.aoe.repository.user.AppUserRepository;
+import com.nassoman.aoe.waitinglist.GameWishes;
 import com.nassoman.aoe.waitinglist.WaitingListService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -126,10 +127,14 @@ public class DevDataSeeder implements ApplicationRunner {
         ended.setEndedAt(hour);
         games.save(ended);
 
-        // Game 4, in setup, GM Hydra: nine wait on the new-game list, one more than needed.
+        // Game 4, in setup, GM Hydra: nine wait on the new-game list, one more than needed,
+        // most of them with game wishes (UC-010 BR-08).
         List<String> nine = List.of("Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform", "Victor", "Whiskey");
+        List<GameWishes> wishes = List.of(new GameWishes(7, true), new GameWishes(14, true), new GameWishes(5, null),
+                GameWishes.NONE, new GameWishes(10, false), new GameWishes(7, true), new GameWishes(null, false),
+                new GameWishes(21, null), new GameWishes(3, true));
         IntStream.range(0, nine.size()).forEach(i -> waiting.join(nine.get(i), WaitingListType.NEW_GAME,
-                List.of(i % 8 + 1, (i + 3) % 8 + 1)));
+                List.of(i % 8 + 1, (i + 3) % 8 + 1), wishes.get(i)));
         creation.createGame("Silent Stars", id("Hydra"));
 
         // Stand-by list: Xray, Yankee and Alpha. Zulu has nothing at all.

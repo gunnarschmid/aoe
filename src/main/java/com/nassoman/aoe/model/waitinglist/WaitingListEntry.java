@@ -48,12 +48,36 @@ public class WaitingListEntry extends AbstractEntity {
     @Column(name = "status", nullable = false, length = 10)
     private WaitingListStatus status;
 
+    /** UC-010 BR-08: preferred days between turns, 1–28; null = no preference. */
+    @Column(name = "turn_interval_wish")
+    private Integer turnIntervalWish;
+
+    /** UC-010 BR-08: opinion on early evaluation; null = no preference. */
+    @Column(name = "early_evaluation_wish")
+    private Boolean earlyEvaluationWish;
+
     @OneToMany(mappedBy = "waitingListEntry", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("preferenceRank")
     private List<HomePlanetPreference> preferences = new ArrayList<>();
 
     public WaitingListEntry() {
         // id is assigned by the database on persist
+    }
+
+    public Integer getTurnIntervalWish() {
+        return turnIntervalWish;
+    }
+
+    public void setTurnIntervalWish(Integer turnIntervalWish) {
+        this.turnIntervalWish = turnIntervalWish;
+    }
+
+    public Boolean getEarlyEvaluationWish() {
+        return earlyEvaluationWish;
+    }
+
+    public void setEarlyEvaluationWish(Boolean earlyEvaluationWish) {
+        this.earlyEvaluationWish = earlyEvaluationWish;
     }
 
     public AppUser getUser() {

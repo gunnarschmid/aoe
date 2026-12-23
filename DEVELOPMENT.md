@@ -87,7 +87,7 @@ On a database without games, `DevDataSeeder` creates 28 users and 4 games throug
 | `Charlie` | Player 3 in game 1 with submitted orders; player in game 3 |
 | `Hotel` | Resigned from game 1 |
 | `Delta` … `Golf`, `India` … `November` | Players in games 1–3 |
-| `Oscar` … `Whiskey` | Nine users on the new-game list, the candidates for game 4 |
+| `Oscar` … `Whiskey` | Nine users on the new-game list, the candidates for game 4, most of them with game wishes (days between turns, early evaluation) |
 | `Xray`, `Yankee` | On the stand-by list |
 | `Zulu` | No games and no waiting-list entries |
 

@@ -21,6 +21,7 @@ import com.vaadin.flow.spring.security.AuthenticationContext;
 import jakarta.annotation.security.PermitAll;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -83,7 +84,10 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
             section.add(new Paragraph("You are number " + own.position() + " of " + waiting + "."));
             if (type == WaitingListType.NEW_GAME) {
                 section.add(new Paragraph(preferencesText(own.preferences())));
-                Button change = new Button("Change preferences", e -> openRanking(own.preferences(), false));
+                if (!own.wishes().isEmpty()) {
+                    section.add(new Paragraph("Wishes: " + own.wishes().describe() + "."));
+                }
+                Button change = new Button("Change preferences", e -> openRanking(own.preferences(), own.wishes(), false));
                 actions.add(change);
             }
             actions.add(new Button("Withdraw", e -> confirmWithdraw(type)));
@@ -91,7 +95,7 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
             section.add(new Paragraph(waiting == 1 ? "1 player is waiting." : waiting + " players are waiting."));
             Button join = new Button("Join", e -> {
                 if (type == WaitingListType.NEW_GAME) {
-                    openRanking(List.of(), true);
+                    openRanking(List.of(), GameWishes.NONE, true);
                 } else {
                     confirmStandby();
                 }
@@ -113,18 +117,23 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
     }
 
     /** Main Flow steps 3–6 (joining) or AF-4 (changing). */
-    private void openRanking(List<Integer> current, boolean joining) {
+    private void openRanking(List<Integer> current, GameWishes currentWishes, boolean joining) {
         Dialog dialog = new Dialog(joining ? "Join the list for a new game" : "Change preferences");
         dialog.addClassName("planet-ranking-dialog");
         HomePlanetRanking ranking = new HomePlanetRanking(homePlanets, current);
+        GameWishesFields wishes = new GameWishesFields(currentWishes);
         dialog.add(new Paragraph("Tick the home planets you would like, most wanted first. Drag them or use the arrows to change the order."),
-                ranking);
+                ranking, wishes);
         Button cancel = new Button("Cancel", e -> dialog.close());
         Button confirm = new Button(joining ? "Join the list" : "Save", e -> {
+            Optional<GameWishes> given = wishes.wishes();
+            if (given.isEmpty()) {
+                return; // the field shows the error
+            }
             if (joining) {
-                service.join(username(), WaitingListType.NEW_GAME, ranking.getRanking());
+                service.join(username(), WaitingListType.NEW_GAME, ranking.getRanking(), given.get());
             } else {
-                service.changePreferences(username(), ranking.getRanking());
+                service.changePreferences(username(), ranking.getRanking(), given.get());
             }
             dialog.close();
             refresh();

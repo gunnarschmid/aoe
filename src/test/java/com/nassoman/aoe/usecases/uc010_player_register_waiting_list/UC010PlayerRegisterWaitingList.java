@@ -14,6 +14,7 @@ import com.nassoman.aoe.repository.user.EmailConfirmationRepository;
 import com.nassoman.aoe.repository.user.PasswordResetRepository;
 import com.nassoman.aoe.repository.waitinglist.WaitingListEntryRepository;
 import com.nassoman.aoe.usecases.uc028_visitor_register_account.RecordingMailer;
+import com.nassoman.aoe.waitinglist.GameWishes;
 import com.nassoman.aoe.waitinglist.HomePlanet;
 import com.nassoman.aoe.waitinglist.WaitingListService;
 import com.nassoman.aoe.waitinglist.WaitingListView;
@@ -23,6 +24,9 @@ import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.textfield.IntegerField;
+import com.vaadin.flow.component.textfield.NumberFieldTester;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -254,6 +258,113 @@ class UC010PlayerRegisterWaitingList extends SpringBrowserlessTest {
     // --- Business rules ---------------------------------------------------------------------
 
     @Test
+    void mainFlow_step4a_joinWithGameWishes() {
+        navigate(WaitingListView.class);
+        test(joinButton("a new game")).click();
+        assertThat(earlyEvaluation().getValue()).as("default").hasToString("NONE");
+        assertThat(earlyEvaluation().getHelperText()).isEqualTo("If all players have sent their orders, the turn is evaluated one hour after the last change instead of waiting for the deadline.");
+
+        new NumberFieldTester<>(days()).setValue(7);
+        test(earlyEvaluation()).selectItem("Yes");
+        test($(Button.class).withText("Join the list").single()).click();
+
+        WaitingListEntry entry = onlyEntry();
+        assertThat(entry.getTurnIntervalWish()).isEqualTo(7);
+        assertThat(entry.getEarlyEvaluationWish()).isTrue();
+        assertThat(paragraphs()).as("step 7").contains("Wishes: 7 days between turns · early evaluation: yes.");
+        assertThat(service.overview("Sunfire").own(WaitingListType.NEW_GAME).orElseThrow().wishes())
+                .isEqualTo(new GameWishes(7, true));
+    }
+
+    @Test
+    void mainFlow_step4a_wishesAreOptional() {
+        navigate(WaitingListView.class);
+        test(joinButton("a new game")).click();
+        assertThat(days().getValue()).isNull();
+        assertThat(days().getPlaceholder()).isEqualTo("No preference");
+
+        test($(Button.class).withText("Join the list").single()).click();
+
+        WaitingListEntry entry = onlyEntry();
+        assertThat(entry.getTurnIntervalWish()).isNull();
+        assertThat(entry.getEarlyEvaluationWish()).isNull();
+        assertThat(paragraphs()).noneMatch(text -> text.startsWith("Wishes:"));
+    }
+
+    @Test
+    void af4_changeGameWishesKeepsThePlace() {
+        users.save(account("Aurora", Role.USER));
+        service.join("Aurora", WaitingListType.NEW_GAME, List.of());
+        service.join("Sunfire", WaitingListType.NEW_GAME, List.of(1), new GameWishes(10, false));
+        navigate(WaitingListView.class);
+        assertThat(paragraphs()).contains("Wishes: 10 days between turns · early evaluation: no.");
+
+        test($(Button.class).withText("Change preferences").single()).click();
+        assertThat(days().getValue()).isEqualTo(10);
+        assertThat(earlyEvaluation().getValue()).hasToString("NO");
+        new NumberFieldTester<>(days()).setValue(14);
+        test(earlyEvaluation()).selectItem("No preference");
+        test($(Button.class).withText("Save").single()).click();
+
+        WaitingListEntry entry = entryOf("Sunfire", WaitingListType.NEW_GAME);
+        assertThat(entry.getTurnIntervalWish()).isEqualTo(14);
+        assertThat(entry.getEarlyEvaluationWish()).isNull();
+        assertThat(preferencesOf(entry)).containsExactly(1);
+        assertThat(paragraphs()).contains("You are number 2 of 2.", "Wishes: 14 days between turns.");
+    }
+
+    @Test
+    void af4_changingOnlyPlanetsKeepsTheWishes() {
+        service.join("Sunfire", WaitingListType.NEW_GAME, List.of(1), new GameWishes(5, true));
+
+        service.changePreferences("Sunfire", List.of(2));
+
+        assertThat(onlyEntry().getTurnIntervalWish()).isEqualTo(5);
+        assertThat(onlyEntry().getEarlyEvaluationWish()).isTrue();
+    }
+
+    @Test
+    void br08_daysBetweenTurnsFrom1To28() {
+        navigate(WaitingListView.class);
+        test(joinButton("a new game")).click();
+
+        new NumberFieldTester<>(days()).setValue(29);
+        test($(Button.class).withText("Join the list").single()).click();
+
+        assertThat($(Dialog.class).exists()).as("stays open").isTrue();
+        assertThat(days().isInvalid()).isTrue();
+        assertThat(days().getErrorMessage()).isEqualTo("Must be 1 to 28 days.");
+        assertThat(entries.count()).isZero();
+
+        new NumberFieldTester<>(days()).setValue(1);
+        test($(Button.class).withText("Join the list").single()).click();
+        assertThat(onlyEntry().getTurnIntervalWish()).isEqualTo(1);
+        assertThat(paragraphs()).contains("Wishes: 1 day between turns.");
+
+        assertThatThrownBy(() -> new GameWishes(0, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new GameWishes(29, null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void br08_standbyHasNoGameWishes() {
+        service.join("Sunfire", WaitingListType.STANDBY, List.of(), new GameWishes(7, true));
+
+        WaitingListEntry entry = onlyEntry();
+        assertThat(entry.getTurnIntervalWish()).isNull();
+        assertThat(entry.getEarlyEvaluationWish()).isNull();
+        assertThat(service.overview("Sunfire").own(WaitingListType.STANDBY).orElseThrow().wishes().isEmpty()).isTrue();
+    }
+
+    @Test
+    void br09_otherPlayersDoNotSeeTheWishes() {
+        users.save(account("Aurora", Role.USER));
+        service.join("Sunfire", WaitingListType.NEW_GAME, List.of(), new GameWishes(7, true));
+
+        assertThat(service.overview("Aurora").own(WaitingListType.NEW_GAME)).isEmpty();
+        assertThat(service.overview("Aurora").waiting(WaitingListType.NEW_GAME)).isEqualTo(1);
+    }
+
+    @Test
     void br01_rankingOrderWithArrows() {
         navigate(WaitingListView.class);
         test(joinButton("a new game")).click();
@@ -362,6 +473,15 @@ class UC010PlayerRegisterWaitingList extends SpringBrowserlessTest {
         user.setCreatedAt(Instant.now());
         user.setEmailConfirmedAt(Instant.now());
         return user;
+    }
+
+    private IntegerField days() {
+        return $(IntegerField.class).withCaption("Time between turns").single();
+    }
+
+    @SuppressWarnings("unchecked")
+    private RadioButtonGroup<Object> earlyEvaluation() {
+        return (RadioButtonGroup<Object>) $(RadioButtonGroup.class).withCaption("Early evaluation").single();
     }
 
     private Button joinButton(String list) {

@@ -6,10 +6,8 @@
 
 **Goal:** As a player, I want to put myself on the waiting list for a new game or as a stand-by so that I am placed in a game as soon as a seat is free.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22 (additions 2026-12-23)
-
-> **Additions of 2026-12-23 (pending):** game wishes on the new-game list: the preferred number of days between turns and the opinion on early evaluation (Main Flow steps 4a and 6, AF-4, BR-08, BR-09). Everything else is implemented and tested.
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
 
@@ -134,8 +132,8 @@ The user clicks "Join a game" on the start page, which opens the waiting list pa
 - [x] Main Flow covered (steps 1–7)
 - [x] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6 covered
 - [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07 covered
-- [ ] Main Flow steps 4a, 6 and 7 with game wishes; AF-4 changing them
-- [ ] BR-08, BR-09 covered
+- [x] Main Flow steps 4a, 6 and 7 with game wishes; AF-4 changing them
+- [x] BR-08 covered; BR-09 for other players (the game master's view of the wishes is UC-011)
 
 ---
 
@@ -145,7 +143,7 @@ The user clicks "Join a game" on the start page, which opens the waiting list pa
 - **Waiting list page (`/waiting-list`):** one section per list ("New game", "Stand-by") with the number of players waiting and either "Join" or the user's entry: position ("You are number 3 of 5"), ranked home planets for "New game", "Change preferences" and "Withdraw". "Back to start" and "Log out" at the bottom (UC-009 BR-03).
 - **Preference picker:** the eight home planets as a list with number and name; a checkbox per planet marks it as ranked, ranked planets come first and can be reordered by dragging or with up and down buttons (for touch and keyboard); a hint for unranked planets (AF-1).
 - **Preference picker:** dropping a planet onto a ranked planet gives it that rank; dropping it onto an unranked planet removes it from the ranking. The picker opens in a dialog: "Join the list for a new game" with "Join the list", or "Change preferences" with "Save"; both with "Cancel".
-- **Game wishes (in the same dialog, below the planets):** "Time between turns" as a number field in days (1–28, empty = "No preference") and "Early evaluation" as a choice of "Yes", "No" and "No preference", with the hint "If all players have sent their orders, the turn is evaluated one hour after the last change instead of waiting for the deadline." On the entry: "Wishes: 7 days between turns · early evaluation: yes" (left out when there are none).
+- **Game wishes (in the same dialog, below the planets):** heading "Your wishes for the game" with "The game master decides; your wishes help them choose."; "Time between turns" as a number field in days (1–28, empty = "No preference", helper "1–28 days, or leave it empty", error "Must be 1 to 28 days.", which keeps the dialog open) and "Early evaluation" as a choice of "Yes", "No" and "No preference", with the hint "If all players have sent their orders, the turn is evaluated one hour after the last change instead of waiting for the deadline." On the entry: "Wishes: 7 days between turns · early evaluation: yes" (left out when there are none).
 - **Stand-by confirmation:** "Join the stand-by list?" with the text from AF-2, "Join the list" and "Cancel".
 - **Withdraw confirmation:** "Withdraw from the list?" with "You lose your place. If you join again later, you start at the end.", "Withdraw" and "Cancel".
 

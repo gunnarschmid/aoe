@@ -71,7 +71,7 @@ public class WaitingListService {
             for (int i = 0; i < list.size(); i++) {
                 WaitingListEntry entry = list.get(i);
                 if (user.isPresent() && entry.getUser().getId().equals(user.get().getId())) {
-                    own.put(type, new OwnEntry(type, i + 1, preferences(entry)));
+                    own.put(type, new OwnEntry(type, i + 1, preferences(entry), wishes(entry)));
                 }
             }
         }
@@ -84,6 +84,12 @@ public class WaitingListService {
      */
     @Transactional
     public boolean join(String username, WaitingListType type, List<Integer> preferences) {
+        return join(username, type, preferences, GameWishes.NONE);
+    }
+
+    /** Main Flow steps 4a and 6: with game wishes, which only the new-game list keeps (BR-08). */
+    @Transactional
+    public boolean join(String username, WaitingListType type, List<Integer> preferences, GameWishes wishes) {
         List<Integer> wanted = type == WaitingListType.STANDBY ? List.of() : validPreferences(preferences);
         Optional<AppUser> user = user(username).filter(u -> u.getRole() == Role.USER);
         if (user.isEmpty() || entries.findByUserAndListTypeAndStatus(user.get(), type, WaitingListStatus.WAITING).isPresent()) {
@@ -97,6 +103,9 @@ public class WaitingListService {
         entry.setCreatedAt(Instant.now(clock));
         entry.setStatus(WaitingListStatus.WAITING);
         addPreferences(entry, wanted);
+        if (type == WaitingListType.NEW_GAME) {
+            setWishes(entry, wishes);
+        }
         entries.save(entry);
         return true;
     }
@@ -104,6 +113,15 @@ public class WaitingListService {
     /** AF-4, BR-04: the entry keeps its place. Returns false without a WAITING new-game entry. */
     @Transactional
     public boolean changePreferences(String username, List<Integer> preferences) {
+        return changePreferences(username, preferences, null);
+    }
+
+    /**
+     * AF-4 with game wishes; {@code wishes} null keeps the current ones. The entry keeps its
+     * place (BR-04).
+     */
+    @Transactional
+    public boolean changePreferences(String username, List<Integer> preferences, GameWishes wishes) {
         List<Integer> wanted = validPreferences(preferences);
         Optional<WaitingListEntry> entry = user(username).flatMap(user ->
                 entries.findByUserAndListTypeAndStatus(user, WaitingListType.NEW_GAME, WaitingListStatus.WAITING));
@@ -115,6 +133,9 @@ public class WaitingListService {
         List.copyOf(entry.get().getPreferences()).forEach(entry.get()::removeHomePlanetPreference);
         entries.saveAndFlush(entry.get());
         addPreferences(entry.get(), wanted);
+        if (wishes != null) {
+            setWishes(entry.get(), wishes);
+        }
         return true;
     }
 
@@ -148,6 +169,16 @@ public class WaitingListService {
         return entry.getPreferences().stream()
                 .sorted(Comparator.comparingInt(HomePlanetPreference::getPreferenceRank))
                 .map(HomePlanetPreference::getPlanetNumber).toList();
+    }
+
+    private static GameWishes wishes(WaitingListEntry entry) {
+        return new GameWishes(entry.getTurnIntervalWish(), entry.getEarlyEvaluationWish());
+    }
+
+    private static void setWishes(WaitingListEntry entry, GameWishes wishes) {
+        GameWishes given = wishes == null ? GameWishes.NONE : wishes;
+        entry.setTurnIntervalWish(given.turnIntervalDays());
+        entry.setEarlyEvaluationWish(given.earlyEvaluation());
     }
 
     private static void addPreferences(WaitingListEntry entry, List<Integer> planetNumbers) {

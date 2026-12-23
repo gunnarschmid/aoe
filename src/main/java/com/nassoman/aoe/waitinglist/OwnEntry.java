@@ -10,6 +10,8 @@ import java.util.List;
  *
  * @param position   1-based place in the list (BR-05)
  * @param preferences planet numbers, most wanted first; empty for stand-by (BR-02)
+ * @param wishes      game wishes; none for stand-by (BR-08)
  */
-public record OwnEntry(WaitingListType listType, int position, List<Integer> preferences) implements Serializable {
+public record OwnEntry(WaitingListType listType, int position, List<Integer> preferences, GameWishes wishes)
+        implements Serializable {
 }

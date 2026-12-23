@@ -411,6 +411,31 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     max-width: 100%;
 }
 
+/* Game wishes in the new-game dialog (UC-010 step 4a) */
+.game-wishes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+    margin-top: var(--vaadin-gap-m);
+    padding-top: var(--vaadin-gap-m);
+    border-top: 1px solid var(--vaadin-border-color-secondary);
+}
+
+.game-wishes h3 {
+    margin: 0;
+    font-size: var(--aura-font-size-m);
+}
+
+.game-wishes-note {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.game-wishes vaadin-integer-field {
+    width: 16rem;
+    max-width: 100%;
+}
+
 /* Production section (UC-013) */
 .production-section {
     display: flex;
