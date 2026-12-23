@@ -1,5 +1,10 @@
 package com.nassoman.aoe.home;
 
+import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.notification.Notification;
+import com.nassoman.aoe.seats.SeatService;
+import com.nassoman.aoe.seats.SeatResult;
+import com.nassoman.aoe.seats.SeatOfferCard;
 import com.nassoman.aoe.games.GameSetupService;
 import com.nassoman.aoe.games.GamesView;
 import com.nassoman.aoe.games.MyGamesView;
@@ -33,7 +38,7 @@ import com.vaadin.flow.spring.security.AuthenticationContext;
 public class StartView extends PublicPage {
 
     public StartView(AuthenticationContext authentication, ApplicationSettingsService settings, GameSetupService games,
-                     DashboardService dashboard, WaitingListService waitingLists) {
+                     DashboardService dashboard, WaitingListService waitingLists, SeatService seats) {
         addContent(new H1("Welcome"));
         Div actions = new Div();
         actions.addClassName("public-page-actions");
@@ -49,6 +54,21 @@ public class StartView extends PublicPage {
                 // UC-005: the player dashboard.
                 String username = authentication.getPrincipalName().orElse("");
                 useWideColumn();
+                // UC-024 step 5: a seat offered to this stand-by player
+                seats.offerFor(username).ifPresent(offer -> addContent(new SeatOfferCard(offer, accept -> {
+                    SeatResult result = accept ? seats.accept(username, offer.gameNumber())
+                            : seats.decline(username, offer.gameNumber());
+                    String message = switch (result) {
+                        case SeatResult.Done done -> done.message();
+                        case SeatResult.Rejected rejected -> rejected.message();
+                        case SeatResult.NotFound ignored -> "";
+                    };
+                    Notification notification = Notification.show(message, 5000, Notification.Position.BOTTOM_START);
+                    if (result instanceof SeatResult.Rejected) {
+                        notification.addThemeVariants(NotificationVariant.ERROR);
+                    }
+                    getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
+                })));
                 addContent(new PlayerDashboard(dashboard.gamesOf(username), waitingLists.overview(username)));
                 // UC-010: everyone but the admin can join a waiting list.
                 Button join = new Button("Join a game", e -> getUI().ifPresent(ui -> ui.navigate(WaitingListView.class)));

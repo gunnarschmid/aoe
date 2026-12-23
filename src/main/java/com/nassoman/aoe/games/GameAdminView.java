@@ -1,5 +1,11 @@
 package com.nassoman.aoe.games;
 
+import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.grid.ColumnTextAlign;
+import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
+import com.nassoman.aoe.seats.SeatService;
+import com.nassoman.aoe.seats.SeatResult;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.turns.TurnManagementView;
 import com.nassoman.aoe.ui.BrowserTime;
@@ -36,11 +42,14 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
     public static final String READ_ONLY_NOTE = "You see this game read-only. Only its game master can change it.";
 
     private final GameSetupService service;
+    private final SeatService seats;
     private final AuthenticationContext authentication;
     private String title = "Game | Ashes of Empire";
+    private int gameNumberShown;
 
-    public GameAdminView(GameSetupService service, AuthenticationContext authentication) {
+    public GameAdminView(GameSetupService service, SeatService seats, AuthenticationContext authentication) {
         this.service = service;
+        this.seats = seats;
         this.authentication = authentication;
         useWideColumn();
     }
@@ -69,6 +78,7 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
 
     private void show(GameOverview game, GameRole role) {
         clearContent();
+        gameNumberShown = game.gameNumber();
         title = "Game " + game.gameNumber() + " | Ashes of Empire";
         addContent(new H1("Game " + game.gameNumber() + ": " + game.name()));
         if (!role.canChange()) {
@@ -111,7 +121,7 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                 actions.addClassName("public-page-actions");
                 addContent(actions);
             }
-            addContent(new H2("Empires"), empires(game));
+            addContent(new H2("Empires"), empires(game, role.canChange() && game.status() == GameStatus.ACTIVE));
         }
         addContent(footer(role));
     }
@@ -120,15 +130,86 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         list.add(new DescriptionList.Term(term), new DescriptionList.Description(value));
     }
 
-    private static Grid<EmpireSummary> empires(GameOverview game) {
+    /** UC-011 BR-06; UC-024 UI Surface: status, missed turns and the GM's seat actions. */
+    private Grid<EmpireSummary> empires(GameOverview game, boolean manage) {
         Grid<EmpireSummary> grid = new Grid<>();
+        grid.addClassName("game-seats");
         grid.addColumn(EmpireSummary::playerNumber).setHeader("No.").setAutoWidth(true).setFlexGrow(0);
         grid.addColumn(EmpireSummary::rulerName).setHeader("Ruler").setFlexGrow(1);
         grid.addColumn(EmpireSummary::homePlanet).setHeader("Home planet").setAutoWidth(true).setFlexGrow(0);
-        grid.addColumn(EmpireSummary::username).setHeader("Player").setAutoWidth(true).setFlexGrow(0); // BR-06
+        grid.addColumn(e -> e.username().isEmpty() ? "—" : e.username()).setHeader("Player").setAutoWidth(true)
+                .setFlexGrow(0); // BR-06
+        if (game.status() != GameStatus.SETUP) {
+            grid.addColumn(GameAdminView::seatStatus).setHeader("Status").setAutoWidth(true).setFlexGrow(0);
+            grid.addColumn(EmpireSummary::missedTurns).setHeader("Missed turns").setAutoWidth(true).setFlexGrow(0)
+                    .setTextAlign(ColumnTextAlign.END);
+        }
+        if (manage) {
+            grid.addComponentColumn(this::seatActions).setHeader("").setAutoWidth(true).setFlexGrow(0);
+        }
         grid.setItems(game.empires());
         grid.setAllRowsVisible(true);
         return grid;
+    }
+
+    static String seatStatus(EmpireSummary seat) {
+        return switch (seat.status()) {
+            case ACTIVE -> seat.accountDisabled() ? "Active · account disabled" : "Active";
+            case VACANT -> seat.offeredTo() == null ? "Vacant" : "Vacant · offered to " + seat.offeredTo();
+            case ELIMINATED -> "Eliminated";
+            case RESIGNED -> "Resigned";
+        };
+    }
+
+    private Component seatActions(EmpireSummary seat) {
+        Div actions = new Div();
+        actions.addClassName("game-seat-actions");
+        if (seat.removable()) {
+            Button remove = new Button("Remove", e -> confirmRemoval(seat));
+            remove.addThemeVariants(ButtonVariant.ERROR, ButtonVariant.TERTIARY);
+            remove.setAriaLabel("Remove " + seat.username() + " from seat " + seat.playerNumber());
+            actions.add(remove);
+        }
+        if (seat.offerable()) {
+            Button offer = new Button("Offer to stand-by", e -> handle(
+                    seats.offer(gameNumber(), username(), seat.playerNumber())));
+            offer.addThemeVariants(ButtonVariant.TERTIARY);
+            offer.setAriaLabel("Offer seat " + seat.playerNumber() + " to a stand-by player");
+            actions.add(offer);
+        }
+        return actions;
+    }
+
+    /** UC-024 Main Flow step 3. */
+    private void confirmRemoval(EmpireSummary seat) {
+        String why = seat.missedTurns() >= EmpireSummary.MISSED_TURNS_FOR_REMOVAL
+                ? "sent no orders for " + seat.missedTurns() + " turns in a row" : "has a disabled account";
+        ConfirmDialog dialog = new ConfirmDialog("Remove " + seat.username() + "?",
+                seat.username() + " (" + seat.rulerName() + ") " + why + ". They lose the seat, and it is offered to "
+                        + "the first stand-by player. This cannot be undone.",
+                "Remove", e -> handle(seats.remove(gameNumber(), username(), seat.playerNumber())));
+        dialog.setConfirmButtonTheme("error primary");
+        dialog.setCancelable(true);
+        dialog.open();
+    }
+
+    private void handle(SeatResult result) {
+        switch (result) {
+            case SeatResult.Done done -> Notification.show(done.message(), 4000, Notification.Position.BOTTOM_START)
+                    .addThemeVariants(NotificationVariant.SUCCESS);
+            case SeatResult.Rejected rejected -> Notification.show(rejected.message(), 6000, Notification.Position.BOTTOM_START)
+                    .addThemeVariants(NotificationVariant.ERROR);
+            case SeatResult.NotFound ignored -> { }
+        }
+        getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
+    }
+
+    private int gameNumber() {
+        return gameNumberShown;
+    }
+
+    private String username() {
+        return authentication.getPrincipalName().orElse(null);
     }
 
     private Component footer(GameRole role) {

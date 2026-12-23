@@ -1,5 +1,6 @@
 package com.nassoman.aoe.devdata;
 
+import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.account.DatabaseInfo;
 import com.nassoman.aoe.dashboard.DashboardGame;
 import com.nassoman.aoe.dashboard.DashboardService;
@@ -53,6 +54,7 @@ class DevDataSeederTest {
     @Autowired GameCreationService creation;
     @Autowired GameSetupService setup;
     @Autowired OrderSheetService orders;
+    @Autowired SeatService seats;
     @Autowired DatabaseInfo database;
     @Autowired DashboardService dashboard;
     @Autowired JdbcTemplate jdbc;
@@ -62,13 +64,14 @@ class DevDataSeederTest {
     @BeforeEach
     void setUp() {
         cleanUp();
-        seeder = new DevDataSeeder(users, games, empires, encoder, waiting, creation, setup, orders, database, Optional.empty());
+        seeder = new DevDataSeeder(users, games, empires, encoder, waiting, creation, setup, orders, seats, database,
+                Optional.empty());
     }
 
     @AfterEach
     void cleanUp() {
         for (String table : List.of("vote_ballot", "order_sheet", "gnp_entry", "news_item", "vote", "fleet",
-                "political_relation", "empire_turn_state", "planet_turn_state", "game_turn", "empire", "game",
+                "political_relation", "empire_turn_state", "planet_turn_state", "game_turn", "seat_departure", "empire", "game",
                 "home_planet_preference", "waiting_list_entry", "password_reset", "email_confirmation", "app_user")) {
             jdbc.update("DELETE FROM " + table);
         }
@@ -85,7 +88,8 @@ class DevDataSeederTest {
         assertThat(dashboard.gamesOf("Alpha")).hasSize(2).allMatch(DashboardGame::ordersDue);
         assertThat(dashboard.gamesOf("Bravo").getFirst().orders()).isEqualTo(OrderSheetStatus.DRAFT);
         assertThat(dashboard.gamesOf("Charlie").getFirst().orders()).isEqualTo(OrderSheetStatus.SUBMITTED);
-        assertThat(dashboard.gamesOf("Hotel").getFirst().playing()).as("resigned").isFalse();
+        assertThat(dashboard.gamesOf("Hotel")).as("left game 1").isEmpty();
+        assertThat(seats.offerFor("Xray")).as("Hotel's seat").hasValueSatisfying(o -> assertThat(o.playerNumber()).isEqualTo(8));
         assertThat(dashboard.gamesOf("Zulu")).isEmpty();
         int inSetup = games.findAll().stream().filter(g -> g.getStatus() == GameStatus.SETUP).findFirst().orElseThrow()
                 .getGameNumber();

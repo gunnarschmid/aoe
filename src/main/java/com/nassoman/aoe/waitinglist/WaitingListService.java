@@ -1,5 +1,6 @@
 package com.nassoman.aoe.waitinglist;
 
+import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.user.Role;
 import com.nassoman.aoe.model.waitinglist.HomePlanetPreference;
@@ -38,12 +39,14 @@ public class WaitingListService {
             Comparator.comparingInt(WaitingListEntry::getListPosition).thenComparing(WaitingListEntry::getId);
 
     private final WaitingListEntryRepository entries;
+    private final SeatService seats;
     private final AppUserRepository users;
     private final PlanetTemplateRepository planets;
     private final Clock clock;
 
     public WaitingListService(WaitingListEntryRepository entries, AppUserRepository users,
-                              PlanetTemplateRepository planets, Optional<Clock> clock) {
+                              PlanetTemplateRepository planets, SeatService seats, Optional<Clock> clock) {
+        this.seats = seats;
         this.entries = entries;
         this.users = users;
         this.planets = planets;
@@ -139,12 +142,18 @@ public class WaitingListService {
         return true;
     }
 
-    /** AF-5. Returns false when the user has no WAITING entry on that list. */
+    /**
+     * AF-5. Returns false when the user has no WAITING entry on that list. A seat offered to
+     * the entry goes to the next stand-by player (UC-024 AF-2).
+     */
     @Transactional
     public boolean withdraw(String username, WaitingListType type) {
         Optional<WaitingListEntry> entry = user(username).flatMap(user ->
                 entries.findByUserAndListTypeAndStatus(user, type, WaitingListStatus.WAITING));
-        entry.ifPresent(e -> e.setStatus(WaitingListStatus.WITHDRAWN));
+        entry.ifPresent(e -> {
+            e.setStatus(WaitingListStatus.WITHDRAWN);
+            seats.withdrawn(e);
+        });
         return entry.isPresent();
     }
 

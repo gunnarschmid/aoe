@@ -1,5 +1,6 @@
 package com.nassoman.aoe.model.game;
 
+import com.nassoman.aoe.model.waitinglist.WaitingListEntry;
 import com.nassoman.aoe.model.common.AbstractEntity;
 import com.nassoman.aoe.model.user.AppUser;
 import jakarta.persistence.Column;
@@ -43,6 +44,30 @@ public class Empire extends AbstractEntity {
 
     @Column(name = "joined_at", nullable = true)
     private Instant joinedAt;
+
+    /** UC-024 step 4: the stand-by entry this VACANT seat is offered to; null without an offer. */
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "offered_entry_id", nullable = true)
+    private WaitingListEntry offeredEntry;
+
+    @Column(name = "offered_at", nullable = true)
+    private Instant offeredAt;
+
+    public WaitingListEntry getOfferedEntry() {
+        return offeredEntry;
+    }
+
+    public void setOfferedEntry(WaitingListEntry offeredEntry) {
+        this.offeredEntry = offeredEntry;
+    }
+
+    public Instant getOfferedAt() {
+        return offeredAt;
+    }
+
+    public void setOfferedAt(Instant offeredAt) {
+        this.offeredAt = offeredAt;
+    }
 
     public Empire() {
         // id is assigned by the database on persist

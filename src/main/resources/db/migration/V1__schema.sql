@@ -250,9 +250,14 @@ CREATE TABLE empire (
     status          VARCHAR(10) NOT NULL,
     consecutive_nmr INT         NOT NULL DEFAULT 0,
     joined_at       DATETIME(6),
+    -- UC-024 step 4: a VACANT seat offered to a stand-by player, until they accept or decline
+    offered_entry_id BIGINT,
+    offered_at      DATETIME(6),
     CONSTRAINT pk_empire PRIMARY KEY (id),
     CONSTRAINT fk_empire_game FOREIGN KEY (game_id) REFERENCES game (id),
     CONSTRAINT fk_empire_user FOREIGN KEY (user_id) REFERENCES app_user (id),
+    CONSTRAINT fk_empire_offered_entry FOREIGN KEY (offered_entry_id) REFERENCES waiting_list_entry (id),
+    CONSTRAINT uq_empire_offered_entry UNIQUE (offered_entry_id),
     CONSTRAINT uq_empire_player UNIQUE (game_id, player_number),
     CONSTRAINT ck_empire_player CHECK (player_number BETWEEN 1 AND 8),
     CONSTRAINT ck_empire_status CHECK (status IN ('ACTIVE', 'ELIMINATED', 'RESIGNED', 'VACANT'))
@@ -260,6 +265,20 @@ CREATE TABLE empire (
 CREATE INDEX ix_empire_user ON empire (user_id);
 
 ALTER TABLE game ADD CONSTRAINT fk_game_winner FOREIGN KEY (winner_empire_id) REFERENCES empire (id);
+
+-- UC-024: who gave up or lost a seat; they are never offered a seat in that game again
+CREATE TABLE seat_departure (
+    id          BIGINT      NOT NULL AUTO_INCREMENT,
+    empire_id   BIGINT      NOT NULL,
+    user_id     BIGINT      NOT NULL,
+    reason      VARCHAR(10) NOT NULL,
+    departed_at DATETIME(6) NOT NULL,
+    CONSTRAINT pk_seat_departure PRIMARY KEY (id),
+    CONSTRAINT fk_seat_departure_empire FOREIGN KEY (empire_id) REFERENCES empire (id),
+    CONSTRAINT fk_seat_departure_user FOREIGN KEY (user_id) REFERENCES app_user (id),
+    CONSTRAINT ck_seat_departure_reason CHECK (reason IN ('LEFT', 'REMOVED'))
+);
+CREATE INDEX ix_seat_departure_user ON seat_departure (user_id);
 
 CREATE TABLE empire_turn_state (
     id                 BIGINT      NOT NULL AUTO_INCREMENT,

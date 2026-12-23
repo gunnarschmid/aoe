@@ -1,5 +1,8 @@
 package com.nassoman.aoe.evaluation;
 
+import com.nassoman.aoe.seats.SeatService;
+import com.nassoman.aoe.model.game.EmpireTurnState;
+import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireStatus;
@@ -61,6 +64,7 @@ public class TurnEvaluationService {
     private final GameRepository games;
     private final GameTurnRepository turns;
     private final EmpireRepository empires;
+    private final EmpireTurnStateRepository empireStates;
     private final TurnSchedule schedule;
     private final Mailer mailer;
     private final TransactionTemplate transaction;
@@ -69,7 +73,7 @@ public class TurnEvaluationService {
     private final Clock clock;
 
     TurnEvaluationService(TurnEngine engine, GameRepository games, GameTurnRepository turns, EmpireRepository empires,
-                          TurnSchedule schedule, Mailer mailer, PlatformTransactionManager transactions,
+                          EmpireTurnStateRepository empireStates, TurnSchedule schedule, Mailer mailer, PlatformTransactionManager transactions,
                           @Value("${aoe.base-url}") String baseUrl,
                           @Value("${aoe.evaluation.scheduler-enabled:true}") boolean schedulerEnabled,
                           Optional<Clock> clock) {
@@ -77,6 +81,7 @@ public class TurnEvaluationService {
         this.games = games;
         this.turns = turns;
         this.empires = empires;
+        this.empireStates = empireStates;
         this.schedule = schedule;
         this.mailer = mailer;
         this.transaction = new TransactionTemplate(transactions);
@@ -139,6 +144,9 @@ public class TurnEvaluationService {
             return new Result.Failed(message);
         }
         mailPlayers(outcome);
+        if (!outcome.ended()) {
+            mailMissedTurns(outcome);
+        }
         return new Result.Evaluated(outcome.turnNumber(), outcome.ended());
     }
 
@@ -173,6 +181,32 @@ public class TurnEvaluationService {
                             + " are due by " + MAIL_TIME.format(outcome.nextDeadline()) + ".\n");
             send(recipient.email(), subject, body);
         }
+    }
+
+    /** UC-024 Main Flow step 2: the GM hears once when a player has missed two turns in a row. */
+    private void mailMissedTurns(TurnEngine.Outcome outcome) {
+        record Notice(String email, String name, String gameName, List<String> rulers) {
+        }
+        Notice notice = transaction.execute(status -> {
+            Game game = games.findByGameNumber(outcome.gameNumber()).orElseThrow();
+            GameTurn turn = turns.findByGameAndTurnNumber(game, outcome.turnNumber()).orElseThrow();
+            List<String> rulers = empires.findByGameAndStatus(game, EmpireStatus.ACTIVE).stream()
+                    .filter(e -> e.getConsecutiveNmr() == SeatService.MISSED_TURNS)
+                    .map(e -> empireStates.findByEmpireAndTurn(e, turn).map(EmpireTurnState::getRulerName)
+                            .orElse("Ruler " + e.getPlayerNumber()) + " (player " + e.getPlayerNumber() + ")")
+                    .toList();
+            return new Notice(game.getGameMaster().getEmail(), game.getGameMaster().getUsername(), game.getName(), rulers);
+        });
+        if (notice.rulers().isEmpty()) {
+            return;
+        }
+        send(notice.email(), "Ashes of Empire: players missed " + SeatService.MISSED_TURNS + " turns in game "
+                        + outcome.gameNumber(),
+                "Hello " + notice.name() + ",\n\nThese players of game " + outcome.gameNumber() + ", \"" + notice.gameName()
+                        + "\", sent no orders for " + SeatService.MISSED_TURNS + " turns in a row:\n\n"
+                        + String.join("\n", notice.rulers().stream().map(r -> "- " + r).toList())
+                        + "\n\nYou can remove them and offer their seats to stand-by players on the game page:\n"
+                        + baseUrl + "/games/" + outcome.gameNumber() + "/admin\n");
     }
 
     /** AF-1 */

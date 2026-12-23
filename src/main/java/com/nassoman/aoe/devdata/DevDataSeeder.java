@@ -1,12 +1,11 @@
 package com.nassoman.aoe.devdata;
 
+import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.account.DatabaseInfo;
 import com.nassoman.aoe.games.CreateGameResult;
 import com.nassoman.aoe.games.GameCreationService;
 import com.nassoman.aoe.games.GameSetupService;
 import com.nassoman.aoe.games.SetupCandidate;
-import com.nassoman.aoe.model.game.Empire;
-import com.nassoman.aoe.model.game.EmpireStatus;
 import com.nassoman.aoe.model.game.Game;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.model.user.AppUser;
@@ -62,12 +61,14 @@ public class DevDataSeeder implements ApplicationRunner {
     private final GameCreationService creation;
     private final GameSetupService setup;
     private final OrderSheetService orders;
+    private final SeatService seats;
     private final DatabaseInfo database;
     private final Clock clock;
 
     public DevDataSeeder(AppUserRepository users, GameRepository games, EmpireRepository empires, PasswordEncoder encoder,
                          WaitingListService waiting, GameCreationService creation, GameSetupService setup,
-                         OrderSheetService orders, DatabaseInfo database, Optional<Clock> clock) {
+                         OrderSheetService orders, SeatService seats, DatabaseInfo database, Optional<Clock> clock) {
+        this.seats = seats;
         this.users = users;
         this.games = games;
         this.empires = empires;
@@ -112,7 +113,6 @@ public class DevDataSeeder implements ApplicationRunner {
         voteGameLength(dawn, "Bravo", 15);                  // Bravo: draft
         voteGameLength(dawn, "Charlie", 22);
         orders.submit(dawn, "Charlie");                     // Charlie: submitted
-        setEmpireStatus(dawn, 8, EmpireStatus.RESIGNED);    // Hotel: resigned, read-only
 
         // Game 2, running, GM Medusa: Alpha plays a second game, Hydra is a player here.
         start("Iron Tide", "Medusa", List.of("India", "Alpha", "Juliett", "Kilo", "Lima", "Mike", "Hydra", "November"),
@@ -139,6 +139,9 @@ public class DevDataSeeder implements ApplicationRunner {
 
         // Stand-by list: Xray, Yankee and Alpha. Zulu has nothing at all.
         List.of("Xray", "Yankee", "Alpha").forEach(name -> waiting.join(name, WaitingListType.STANDBY, List.of()));
+
+        // UC-024: Hotel leaves game 1; its seat is offered to Xray (Alpha already plays there).
+        seats.leave(dawn, "Hotel");
     }
 
     /** Players wish for home planets 1 … 8 in turn, so they get player numbers 1 … 8. */
@@ -156,13 +159,6 @@ public class DevDataSeeder implements ApplicationRunner {
         BallotItem length = orders.state(gameNumber, player).orElseThrow().ballots().stream()
                 .filter(b -> b.type() == VoteType.GAME_LENGTH).findFirst().orElseThrow();
         orders.saveBallot(gameNumber, player, length.voteId(), turns);
-    }
-
-    private void setEmpireStatus(int gameNumber, int playerNumber, EmpireStatus status) {
-        Empire empire = empires.findByGameAndPlayerNumber(games.findByGameNumber(gameNumber).orElseThrow(), playerNumber)
-                .orElseThrow();
-        empire.setStatus(status);
-        empires.save(empire);
     }
 
     private long id(String username) {

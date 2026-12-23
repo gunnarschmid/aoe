@@ -165,7 +165,8 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **Empire** | id, game_id, player_number (1–8), user_id (NULL while vacant; never the game's game master; a user holds at most one Empire per game), status (ACTIVE \| ELIMINATED \| RESIGNED \| VACANT), consecutive_nmr, joined_at | Belongs to Game and User; has many EmpireTurnStates, OrderSheets |
+| **Empire** | id, game_id, player_number (1–8), user_id (NULL while vacant; never the game's game master; a user holds at most one Empire per game), status (ACTIVE \| ELIMINATED \| RESIGNED \| VACANT), consecutive_nmr, joined_at, offered_entry_id (VACANT seat offered to this stand-by WaitingListEntry, UC-024; unique), offered_at | Belongs to Game and User; has many EmpireTurnStates, OrderSheets, SeatDepartures |
+| **SeatDeparture** | id, empire_id, user_id, reason (LEFT \| REMOVED), departed_at | Belongs to Empire and User (UC-024: who gave up or lost a seat; never offered a seat in that game again) |
 | **EmpireTurnState** | id, empire_id, turn_id, ruler_name, empire_name, home_planet_number, political_points, fighter_morale (50–150), transporter_morale (50–150) | Belongs to Empire and Turn |
 | **PoliticalRelation** | id, game_id, turn_id, from_empire_id, to_empire_id, declared_value (0–2) | Belongs to Game and Turn. Effective PV = `min(declared(a→b), declared(b→a))` (§6.31) |
 

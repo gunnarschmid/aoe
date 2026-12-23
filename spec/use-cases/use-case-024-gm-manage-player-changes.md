@@ -6,7 +6,7 @@
 
 **Goal:** As a game master, I want to replace inactive or resigning players with stand-by players so that the game keeps eight active empires for as long as possible.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-22
 
 ---
@@ -93,9 +93,21 @@ One of: an evaluation records an NMR (UC-021 step 1); a player clicks "Leave gam
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–6)
-- [ ] AF-1, AF-2, AF-3 covered
-- [ ] BR-01 … BR-05 covered
+Test class: `UC024GmManagePlayerChanges`; NMR counting and BR-05 (no orders: nothing built or moved) are also covered in `UC021SystemEvaluateTurn`.
+
+- [x] Main Flow covered (steps 1–6)
+- [x] AF-1, AF-2, AF-3 covered
+- [x] BR-01 … BR-07 covered (BR-03: the player only accepts or declines what the system offers)
+
+Decisions where the rules are silent (2026-12-23):
+
+- A seat that is given up or taken away becomes VACANT at once; RESIGNED is not used for it ("RESIGNED → VACANT" in AF-1). The user is unlinked, so the game leaves their dashboard and reports. Their unsubmitted orders of the open turn are dropped; press and messages already written stay.
+- The GM may remove a player who missed 2 turns in a row, or whose account is disabled (BR-07), at any time except while the turn is being evaluated. The GM gets one email when a player reaches 2 missed turns.
+- The offer goes to the first WAITING stand-by entry whose user is enabled, is not the admin, neither plays in nor runs the game (BR-04, BR-06), has no other open offer, and never left or lost a seat in this game (SeatDeparture). The offer is stored on the Empire (offered_entry_id, offered_at) and the player hears by email; they see it on their start page with the empire's situation at the end of the latest evaluated turn (planets, ships, PP, GNP position), not the full report.
+- Accepting links the user, sets ACTIVE, resets the NMR count and marks the stand-by entry ASSIGNED. The new player can give orders for the open turn at once and sees all earlier reports. The empire keeps its ruler and empire names; the player can rename them with special orders (UC-017).
+- Declining (AF-2) moves the entry to the end of the stand-by list and offers the seat to the next eligible player other than the one who declined. Leaving the stand-by list with an open offer passes it on the same way. Offers do not expire.
+- Without an eligible stand-by player (AF-3) the GM is told by email and can use "Offer to stand-by" on the game page later.
+- News about player changes go into the Galactic Media of the latest evaluated turn, like the GM's schedule notes (UC-020).
 
 ---
 
@@ -106,5 +118,6 @@ One of: an evaluation records an NMR (UC-021 step 1); a player clicks "Leave gam
 
 | Page | Access |
 |------|--------|
-| Game players | Game master of the game |
-| Stand-by offer | Authenticated (offered player) |
+| Game players (`/games/{gameNumber}/admin`, the Empires table) | Game master of the game (the admin reads only) |
+| Stand-by offer (start page `/`) | Authenticated (offered player) |
+| Leave game (order sheet `/games/{gameNumber}/orders`) | Authenticated player (own empire) |

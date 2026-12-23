@@ -144,11 +144,17 @@ public class GameSetupService {
         return games.findByGameNumber(gameNumber).map(game -> {
             Map<Integer, String> planetNames = planetNames();
             Optional<GameTurn> turn0 = turns.findByGameAndTurnNumber(game, 0);
+            Optional<GameTurn> latest = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.EVALUATED);
             List<EmpireSummary> seats = empires.findByGameOrderByPlayerNumber(game).stream().map(empire -> {
-                String ruler = turn0.flatMap(t -> empireStates.findByEmpireAndTurn(empire, t))
+                String ruler = latest.flatMap(t -> empireStates.findByEmpireAndTurn(empire, t))
+                        .or(() -> turn0.flatMap(t -> empireStates.findByEmpireAndTurn(empire, t)))
                         .map(EmpireTurnState::getRulerName).orElse("");
+                AppUser user = empire.getUser();
                 return new EmpireSummary(empire.getPlayerNumber(), planetNames.get(empire.getPlayerNumber()),
-                        empire.getUser() == null ? "" : empire.getUser().getUsername(), ruler);
+                        user == null ? "" : user.getUsername(), ruler, empire.getStatus(), empire.getConsecutiveNmr(),
+                        user != null && !user.isEnabled(),
+                        empire.getOfferedEntry() == null ? null : empire.getOfferedEntry().getUser().getUsername(),
+                        empire.getOfferedAt());
             }).toList();
             Instant deadline = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.OPEN)
                     .map(GameTurn::getDeadline).orElse(null);

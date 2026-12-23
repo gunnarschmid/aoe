@@ -1,5 +1,6 @@
 package com.nassoman.aoe.repository.game;
 
+import com.nassoman.aoe.model.waitinglist.WaitingListEntry;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireStatus;
 import com.nassoman.aoe.model.game.Game;
@@ -23,4 +24,7 @@ public interface EmpireRepository extends JpaRepository<Empire, Long> {
     List<Empire> findByUser(AppUser user);
 
     List<Empire> findByGameAndStatus(Game game, EmpireStatus status);
+
+    /** UC-024: the seat offered to a stand-by entry, if any. */
+    Optional<Empire> findByOfferedEntry(WaitingListEntry entry);
 }
