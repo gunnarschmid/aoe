@@ -1615,3 +1615,11 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 .game-standings-link {
     align-self: flex-start;
 }
+
+/* UC-033: the admin's "Replace game master" next to the name, without making the row taller */
+.replace-game-master {
+    height: auto;
+    min-height: 0;
+    padding-block: 0;
+    margin-inline-start: var(--vaadin-gap-s, 0.5rem);
+}

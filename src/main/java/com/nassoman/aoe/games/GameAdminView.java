@@ -59,12 +59,14 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
     private final GameEndService ending;
     private final GameEmpiresService empireService;
     private final AuthenticationContext authentication;
+    private final GameMasterReplacement replacement;
     private String title = "Game | Ashes of Empire";
     private int gameNumberShown;
 
     public GameAdminView(GameSetupService service, SeatService seats, NeutralStrategyService neutral,
                          NeutralStrategies strategies, GameEndService ending, GameEmpiresService empireService,
-                         AuthenticationContext authentication) {
+                         AuthenticationContext authentication, GameMasterReplacement replacement) {
+        this.replacement = replacement;
         this.empireService = empireService;
         this.ending = ending;
         this.service = service;
@@ -112,7 +114,15 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         DescriptionList facts = new DescriptionList();
         facts.addClassName("game-facts");
         fact(facts, "Status", GamesView.statusLabel(game.status()));
-        fact(facts, "Game master", game.gameMaster());
+        if (role == GameRole.ADMIN_READ_ONLY && game.status() != GameStatus.ENDED) { // UC-033 UI Surface
+            Button replace = new Button("Replace game master", e -> replaceGameMaster(game));
+            replace.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL);
+            replace.addClassName("replace-game-master");
+            facts.add(new DescriptionList.Term("Game master"),
+                    new DescriptionList.Description(new Span(game.gameMaster()), replace));
+        } else {
+            fact(facts, "Game master", game.gameMaster());
+        }
         if (game.status() != GameStatus.SETUP) {
             if (game.status() == GameStatus.ENDED) {
                 fact(facts, "Turns played", String.valueOf(game.lastEvaluatedTurn()));
@@ -295,6 +305,21 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
         grid.setItems(setting.draws());
         grid.setAllRowsVisible(true);
         return new Div(note, grid);
+    }
+
+    /** UC-033: the admin hands the game to another game master. */
+    private void replaceGameMaster(GameOverview game) {
+        new ReplaceGameMasterDialog(replacement, game.gameNumber(), game.gameMaster(), username(), result -> {
+            String message = switch (result) {
+                case GameMasterReplacement.Result.Done done -> done.message();
+                case GameMasterReplacement.Result.Rejected rejected -> rejected.message();
+            };
+            Notification notification = Notification.show(message, 5000, Notification.Position.BOTTOM_START);
+            if (result instanceof GameMasterReplacement.Result.Rejected) {
+                notification.addThemeVariants(NotificationVariant.ERROR);
+            }
+            service.overview(game.gameNumber()).ifPresent(g -> show(g, GameRole.ADMIN_READ_ONLY));
+        }).open();
     }
 
     private static void fact(DescriptionList list, String term, String value) {
