@@ -422,7 +422,24 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
             offer.setAriaLabel("Offer seat " + seat.playerNumber() + " to a stand-by player");
             actions.add(offer);
         }
+        if (seat.offeredTo() != null) {
+            Button withdraw = new Button("Withdraw offer", e -> confirmWithdrawal(seat));
+            withdraw.addThemeVariants(ButtonVariant.TERTIARY);
+            withdraw.setAriaLabel("Withdraw the offer of seat " + seat.playerNumber());
+            actions.add(withdraw);
+        }
         return actions;
+    }
+
+    /** UC-024: the GM takes back an offer that is not answered. */
+    private void confirmWithdrawal(EmpireSummary seat) {
+        ConfirmDialog dialog = new ConfirmDialog("Withdraw the offer to " + seat.offeredTo() + "?",
+                seat.offeredTo() + " moves to the end of the stand-by list, and the seat is offered to the next "
+                        + "stand-by player. Unanswered offers also pass on by themselves after "
+                        + SeatService.OFFER_VALIDITY.toDays() + " days.",
+                "Withdraw", e -> handle(seats.withdrawOffer(gameNumber(), username(), seat.playerNumber())));
+        dialog.setCancelable(true);
+        dialog.open();
     }
 
     /** UC-024 Main Flow step 3. */

@@ -228,7 +228,7 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 
 .turn-report-page .public-page-column-wide,
 .game-admin-page .public-page-column-wide {
-    max-width: 76rem;
+    max-width: 80rem;
 }
 
 .turn-report-header h1 {

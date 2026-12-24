@@ -2,7 +2,7 @@
 
 > Entity definitions and relationships. Derived from the Ashes of Empire rulebook (`aoe-regeln.pdf`, revision of the 1989 8th edition). Section references like (§6.24) point into that rulebook.
 
-> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`. V1 includes the account tables of UC-028, UC-029 and UC-030; later schema changes are new migrations (V3, V4, …).
+> **Database schema:** `src/main/resources/db/migration/V1__schema.sql` implements this model (table names in snake_case; `User` → `app_user` and `Turn` → `game_turn` because of reserved words). `V2__galaxy_data.sql` seeds the reference data and is generated from `galaxy/*.csv` by `scripts/generate-galaxy-migration.py`. Until the first production release, V1 is edited in place; from then on, every schema change is a new migration (V3, V4, …) and V1 and V2 are never changed again. A development database must be deleted after V1 changes.
 
 
 ## Terminology

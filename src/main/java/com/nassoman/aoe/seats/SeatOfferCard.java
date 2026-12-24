@@ -30,6 +30,9 @@ public class SeatOfferCard extends Div {
         fact(facts, "Empire", "Player " + offer.playerNumber() + " · " + offer.rulerName()
                 + (offer.empireName().isEmpty() ? "" : " · " + offer.empireName()));
         fact(facts, "Turn", offer.turnNumber() + ", orders due " + BrowserTime.format(offer.deadline()));
+        if (offer.offeredAt() != null) {
+            fact(facts, "Answer by", BrowserTime.format(offer.offeredAt().plus(SeatService.OFFER_VALIDITY)));
+        }
         fact(facts, "Planets", String.valueOf(offer.planets()));
         fact(facts, "Ships", offer.fighters() + " FI · " + offer.transporters() + " TR");
         fact(facts, "Political points", String.valueOf(offer.politicalPoints()));

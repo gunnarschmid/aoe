@@ -151,6 +151,7 @@ public class AccountAdminService {
     public Result disable(String admin, long id, AccountStatus expected, String message) {
         return change(admin, id, expected, message, AccountAction.DISABLE, user -> {
             user.setEnabled(false); // BR-04: nothing else changes
+            seats.accountDisabled(user); // but a seat offered to it passes on (UC-024)
             return new Done(user.getUsername(), user.getEmail(), "Account " + user.getUsername() + " disabled.", true,
                     false, mail("Your Ashes of Empire account has been disabled",
                             "the administrator has disabled your Ashes of Empire account. You can no longer log in.",

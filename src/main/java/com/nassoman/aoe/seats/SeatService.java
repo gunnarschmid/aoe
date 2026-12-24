@@ -43,6 +43,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -64,6 +65,10 @@ public class SeatService {
     static final String NO_STANDBY = "No stand-by player is available. The seat stays vacant.";
     static final String EVALUATING = "The turn is being evaluated. Try again in a moment.";
     static final String NO_OFFER = "This offer is no longer open.";
+    static final String NOT_WITHDRAWABLE = "This seat has no open offer.";
+
+    /** How long a stand-by player has to answer an offer before it passes on (2026-12-24). */
+    public static final Duration OFFER_VALIDITY = Duration.ofDays(7);
 
     private static final Logger log = LoggerFactory.getLogger(SeatService.class);
 
@@ -152,6 +157,73 @@ public class SeatService {
                 : new SeatResult.Rejected(NO_STANDBY);
     }
 
+    /** The GM takes an open offer back; it passes to the next stand-by player at once (2026-12-24). */
+    @Transactional
+    public SeatResult withdrawOffer(int gameNumber, String username, int playerNumber) {
+        Optional<Empire> empire = gmSeat(gameNumber, username, playerNumber);
+        if (empire.isEmpty()) {
+            return new SeatResult.NotFound();
+        }
+        if (empire.get().getStatus() != EmpireStatus.VACANT || empire.get().getOfferedEntry() == null) {
+            return new SeatResult.Rejected(NOT_WITHDRAWABLE);
+        }
+        WaitingListEntry entry = empire.get().getOfferedEntry();
+        Game game = empire.get().getGame();
+        clearOffer(empire.get());
+        toEndOfStandby(entry);
+        mail(entry.getUser(), "Ashes of Empire: the seat in game " + game.getGameNumber() + " is no longer offered to you",
+                "Hello " + entry.getUser().getUsername() + ",\n\nThe game master has withdrawn the offer of a seat in game "
+                        + game.getGameNumber() + ", \"" + game.getName() + "\". You stay on the stand-by list, at its end.\n");
+        return new SeatResult.Done(offerNext(empire.get(), entry)
+                ? "Offer withdrawn. The seat is offered to the next stand-by player."
+                : "Offer withdrawn. " + NO_STANDBY);
+    }
+
+    /**
+     * Offers not answered within {@link #OFFER_VALIDITY} pass on, as if declined (2026-12-24).
+     *
+     * @return the number of expired offers
+     */
+    @Transactional
+    public int expireOffers() {
+        List<Empire> expired = empires.findByOfferedAtBefore(Instant.now(clock).minus(OFFER_VALIDITY));
+        for (Empire empire : expired) {
+            WaitingListEntry entry = empire.getOfferedEntry();
+            Game game = empire.getGame();
+            clearOffer(empire);
+            toEndOfStandby(entry);
+            mail(entry.getUser(), "Ashes of Empire: the offer of a seat in game " + game.getGameNumber() + " has expired",
+                    "Hello " + entry.getUser().getUsername() + ",\n\nYou did not answer the offer of a seat in game "
+                            + game.getGameNumber() + ", \"" + game.getName() + "\", within " + OFFER_VALIDITY.toDays()
+                            + " days, so it went to the next stand-by player. You stay on the stand-by list, at its end.\n");
+            reofferOrTell(empire, entry, "did not answer within " + OFFER_VALIDITY.toDays() + " days to the offer of");
+            log.info("The offer of seat {} in game {} expired", empire.getPlayerNumber(), game.getGameNumber());
+        }
+        return expired.size();
+    }
+
+    /**
+     * UC-032: the admin disabled the account. A seat offered to it passes on at once; the entry
+     * keeps its place on the stand-by list (UC-032 BR-04).
+     */
+    @Transactional
+    public void accountDisabled(AppUser user) {
+        entries.findByUserAndListTypeAndStatus(user, WaitingListType.STANDBY, WaitingListStatus.WAITING)
+                .ifPresent(entry -> empires.findByOfferedEntry(entry).ifPresent(empire -> {
+                    clearOffer(empire);
+                    reofferOrTell(empire, entry, "can no longer answer the offer of");
+                }));
+    }
+
+    private void toEndOfStandby(WaitingListEntry entry) {
+        entry.setListPosition(entries.findTopByListTypeOrderByListPositionDesc(WaitingListType.STANDBY)
+                .map(WaitingListEntry::getListPosition).orElse(0) + 1);
+    }
+
+    private static boolean expired(Empire empire, Instant now) {
+        return empire.getOfferedAt() != null && empire.getOfferedAt().isBefore(now.minus(OFFER_VALIDITY));
+    }
+
     private Optional<Empire> gmSeat(int gameNumber, String username, int playerNumber) {
         return roles.role(gameNumber, username, false).filter(GameRole::canChange)
                 .flatMap(role -> games.findByGameNumber(gameNumber)).filter(g -> g.getStatus() == GameStatus.ACTIVE)
@@ -189,7 +261,8 @@ public class SeatService {
     /** Step 5: the seat offered to this user, if any. */
     @Transactional(readOnly = true)
     public Optional<SeatOffer> offerFor(String username) {
-        return standbyEntry(username).flatMap(empires::findByOfferedEntry).map(this::describe);
+        return standbyEntry(username).flatMap(empires::findByOfferedEntry)
+                .filter(e -> !expired(e, Instant.now(clock))).map(this::describe);
     }
 
     /** Step 6, BR-03: the user takes the seat. */
@@ -197,7 +270,8 @@ public class SeatService {
     public SeatResult accept(String username, int gameNumber) {
         Optional<WaitingListEntry> entry = standbyEntry(username);
         Optional<Empire> empire = entry.flatMap(empires::findByOfferedEntry)
-                .filter(e -> e.getGame().getGameNumber() == gameNumber && e.getGame().getStatus() == GameStatus.ACTIVE);
+                .filter(e -> e.getGame().getGameNumber() == gameNumber && e.getGame().getStatus() == GameStatus.ACTIVE)
+                .filter(e -> !expired(e, Instant.now(clock)));
         if (empire.isEmpty()) {
             return new SeatResult.Rejected(NO_OFFER);
         }
@@ -232,8 +306,7 @@ public class SeatService {
             return new SeatResult.Rejected(NO_OFFER);
         }
         clearOffer(empire.get());
-        entry.get().setListPosition(entries.findTopByListTypeOrderByListPositionDesc(WaitingListType.STANDBY)
-                .map(WaitingListEntry::getListPosition).orElse(0) + 1);
+        toEndOfStandby(entry.get());
         reofferOrTell(empire.get(), entry.get(), "declined");
         return new SeatResult.Done("Declined. You stay on the stand-by list, at its end.");
     }

@@ -7,6 +7,7 @@ import com.nassoman.aoe.model.game.Game;
 import com.nassoman.aoe.model.user.AppUser;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,4 +31,7 @@ public interface EmpireRepository extends JpaRepository<Empire, Long> {
 
     /** UC-032 BR-07. */
     boolean existsByUser(AppUser user);
+
+    /** Seat offers made before the given time (UC-024, offers expire). */
+    List<Empire> findByOfferedAtBefore(Instant offeredBefore);
 }

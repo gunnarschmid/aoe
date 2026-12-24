@@ -84,6 +84,7 @@ class UC024GmManagePlayerChanges extends SpringBrowserlessTest {
 
     @Autowired OrderSheetService service;
     @Autowired SeatService seatService;
+    @Autowired com.nassoman.aoe.accounts.AccountAdminService accounts;
     @Autowired GameSetupService games2;
     @Autowired RecordingMailer mailer;
     @Autowired TurnEvaluationService evaluation;
@@ -276,6 +277,99 @@ class UC024GmManagePlayerChanges extends SpringBrowserlessTest {
         assertThat(seat(1).offeredTo()).isEqualTo("Xray");
         assertThat(seatService.offer(gameNumber, "Hydra", 1)).as("one offer at a time")
                 .isInstanceOf(SeatResult.Rejected.class);
+    }
+
+    // --- Offers that are not answered (2026-12-24) -----------------------------------------
+
+    @Test
+    void offers_passOnAfterSevenDaysWithoutAnAnswer() {
+        seatService.leave(gameNumber, "Alpha");
+        assertThat(seat(1).offeredTo()).isEqualTo("Xray");
+        sql("UPDATE empire SET offered_at = ? WHERE id = ?", Instant.now().minus(6, ChronoUnit.DAYS), empireId(1));
+        assertThat(seatService.expireOffers()).as("still open after 6 days").isZero();
+        mailer.reset();
+
+        sql("UPDATE empire SET offered_at = ? WHERE id = ?", Instant.now().minus(8, ChronoUnit.DAYS), empireId(1));
+        assertThat(seatService.offerFor("Xray")).as("no longer shown").isEmpty();
+        assertThat(seatService.accept("Xray", gameNumber)).isInstanceOf(SeatResult.Rejected.class);
+
+        assertThat(seatService.expireOffers()).isEqualTo(1);
+
+        assertThat(seat(1).offeredTo()).isEqualTo("Yankee");
+        assertThat(position("Xray")).as("as if declined").isGreaterThan(position("Yankee"));
+        assertThat(mailer.sent()).anySatisfy(m -> {
+            assertThat(m.to()).isEqualTo("xray@example.org");
+            assertThat(m.subject()).contains("has expired");
+        });
+        assertThat(mailer.sent()).anySatisfy(m -> assertThat(m.to()).isEqualTo("yankee@example.org"));
+    }
+
+    @Test
+    void offers_withoutAnyoneLeft_theGmIsTold() {
+        waitingList.withdraw("Yankee", WaitingListType.STANDBY);
+        seatService.leave(gameNumber, "Alpha");
+        sql("UPDATE empire SET offered_at = ? WHERE id = ?", Instant.now().minus(8, ChronoUnit.DAYS), empireId(1));
+        mailer.reset();
+
+        seatService.expireOffers();
+
+        assertThat(seat(1).offeredTo()).isNull();
+        assertThat(seat(1).offerable()).isTrue();
+        assertThat(mailer.sent()).anySatisfy(m -> {
+            assertThat(m.to()).isEqualTo("hydra@example.org");
+            assertThat(m.body()).contains("Xray did not answer within 7 days to the offer of the seat of", "No stand-by player");
+        });
+    }
+
+    @Test
+    @WithMockUser(username = "Xray", roles = "USER")
+    void offers_theCardSaysByWhenToAnswer() {
+        seatService.leave(gameNumber, "Alpha");
+
+        UI.getCurrent().navigate("games"); // the start page shown before the offer was built without it
+        navigate(StartView.class);
+
+        assertThat($(Div.class).withClassName("seat-offer").single().getElement().getTextRecursively()).contains("Answer by");
+    }
+
+    @Test
+    @WithMockUser(username = "Hydra", roles = "USER")
+    void offers_theGmWithdrawsAnOffer() {
+        seatService.leave(gameNumber, "Alpha");
+        openGamePage();
+        Grid<EmpireSummary> grid = seatGrid();
+        int actions = grid.getColumns().size() - 1;
+        assertThat(test(grid).getCellComponent(0, actions).getElement().getTextRecursively()).contains("Withdraw offer");
+        assertThat(test(grid).getCellComponent(1, actions).getElement().getTextRecursively()).doesNotContain("Withdraw offer");
+        mailer.reset();
+
+        assertThat(seatService.withdrawOffer(gameNumber, "Hydra", 1))
+                .isEqualTo(new SeatResult.Done("Offer withdrawn. The seat is offered to the next stand-by player."));
+
+        assertThat(seat(1).offeredTo()).isEqualTo("Yankee");
+        assertThat(position("Xray")).isGreaterThan(position("Yankee"));
+        assertThat(mailer.sent()).anySatisfy(m -> {
+            assertThat(m.to()).isEqualTo("xray@example.org");
+            assertThat(m.body()).contains("The game master has withdrawn the offer");
+        });
+        assertThat(seatService.withdrawOffer(gameNumber, "Bravo", 1)).as("only the GM").isInstanceOf(SeatResult.NotFound.class);
+        assertThat(seatService.withdrawOffer(gameNumber, "Hydra", 2)).as("no offer")
+                .isEqualTo(new SeatResult.Rejected("This seat has no open offer."));
+    }
+
+    @Test
+    void offers_disablingTheAccountPassesTheOfferOn_andTheEntryKeepsItsPlace() {
+        AppUser boss = account("boss");
+        boss.setRole(com.nassoman.aoe.model.user.Role.ADMIN);
+        users.save(boss);
+        seatService.leave(gameNumber, "Alpha");
+        int place = position("Xray");
+
+        accounts.disable("boss", users.findByUsernameKey("xray").orElseThrow().getId(),
+                com.nassoman.aoe.accounts.AccountStatus.ACTIVE, null);
+
+        assertThat(seat(1).offeredTo()).isEqualTo("Yankee");
+        assertThat(position("Xray")).isEqualTo(place);
     }
 
     // --- Business rules ---------------------------------------------------------------------
