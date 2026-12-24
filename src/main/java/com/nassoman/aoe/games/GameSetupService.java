@@ -141,7 +141,7 @@ public class GameSetupService {
         String ruler = turns.findByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.EVALUATED).stream()
                 .flatMap(t -> empireStates.findByEmpireAndTurn(winner, t).stream()).findFirst()
                 .map(EmpireTurnState::getRulerName).orElse("Ruler " + winner.getPlayerNumber());
-        return reason + ". Winner: " + ruler + (winner.getUser() == null ? "" : " (" + winner.getUser().getUsername() + ")");
+        return reason + ". Winner: " + ruler + (winner.getUser() == null ? "" : " (" + winner.getUser().displayName() + ")");
     }
 
     @Transactional(readOnly = true)
@@ -156,9 +156,9 @@ public class GameSetupService {
                         .map(EmpireTurnState::getRulerName).orElse("");
                 AppUser user = empire.getUser();
                 return new EmpireSummary(empire.getPlayerNumber(), planetNames.get(empire.getPlayerNumber()),
-                        user == null ? "" : user.getUsername(), ruler, empire.getStatus(), empire.getConsecutiveNmr(),
+                        user == null ? "" : user.displayName(), ruler, empire.getStatus(), empire.getConsecutiveNmr(),
                         user != null && !user.isEnabled(),
-                        empire.getOfferedEntry() == null ? null : empire.getOfferedEntry().getUser().getUsername(),
+                        empire.getOfferedEntry() == null ? null : empire.getOfferedEntry().getUser().displayName(),
                         empire.getOfferedAt());
             }).toList();
             Instant deadline = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.OPEN)
@@ -168,7 +168,7 @@ public class GameSetupService {
                     .filter(t -> t.getStatus() == TurnStatus.OPEN || t.getStatus() == TurnStatus.EVALUATING);
             return new GameOverview(game.getGameNumber(), game.getName(), game.getStatus(), game.getCurrentTurnNumber(),
                     open.map(GameTurn::getTurnNumber).orElse(null),
-                    open.filter(t -> t.getStatus() == TurnStatus.EVALUATING).isPresent(), game.getGameMaster().getUsername(), strategy, deadline, game.getTurnIntervalDays(),
+                    open.filter(t -> t.getStatus() == TurnStatus.EVALUATING).isPresent(), game.getGameMaster().displayName(), strategy, deadline, game.getTurnIntervalDays(),
                     game.isEarlyEvaluation(), result(game, turn0), seats);
         });
     }
@@ -269,6 +269,7 @@ public class GameSetupService {
         return entries.findByListTypeAndStatusOrderByListPosition(WaitingListType.NEW_GAME, WaitingListStatus.WAITING)
                 .stream()
                 .filter(entry -> !entry.getUser().getId().equals(gameMasterId))
+                .filter(entry -> entry.getUser().isEnabled()) // UC-032 BR-04: disabled accounts wait
                 .sorted(Comparator.comparingInt(WaitingListEntry::getListPosition).thenComparing(WaitingListEntry::getId))
                 .toList();
     }

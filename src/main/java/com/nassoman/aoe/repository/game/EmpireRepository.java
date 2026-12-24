@@ -27,4 +27,7 @@ public interface EmpireRepository extends JpaRepository<Empire, Long> {
 
     /** UC-024: the seat offered to a stand-by entry, if any. */
     Optional<Empire> findByOfferedEntry(WaitingListEntry entry);
+
+    /** UC-032 BR-07. */
+    boolean existsByUser(AppUser user);
 }

@@ -116,7 +116,7 @@ public class TurnManagementService {
             List<EmpireOrders> rows = empires.findByGameOrderByPlayerNumber(game).stream().map(empire -> {
                 Optional<OrderSheet> sheet = Optional.ofNullable(byEmpire.get(empire.getId()));
                 return new EmpireOrders(empire.getPlayerNumber(), ruler(empire, report),
-                        empire.getUser() == null ? "" : empire.getUser().getUsername(),
+                        empire.getUser() == null ? "" : empire.getUser().displayName(),
                         empire.getStatus() == EmpireStatus.ACTIVE,
                         sheet.map(s -> s.getStatus() == OrderSheetStatus.SUBMITTED
                                 ? EmpireOrders.Status.SUBMITTED : EmpireOrders.Status.DRAFT).orElse(EmpireOrders.Status.NONE),

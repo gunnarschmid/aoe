@@ -1623,3 +1623,25 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     padding-block: 0;
     margin-inline-start: var(--vaadin-gap-s, 0.5rem);
 }
+
+/* UC-032: account list filters and the parts of one account */
+.accounts-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vaadin-gap-s, 0.5rem);
+    margin-block-end: var(--vaadin-gap-m, 1rem);
+}
+
+.accounts-filters vaadin-text-field {
+    width: 18rem;
+    max-width: 100%;
+}
+
+.accounts-grid {
+    cursor: pointer;
+}
+
+.account-parts {
+    margin-block: 0;
+    padding-inline-start: 1.25rem;
+}

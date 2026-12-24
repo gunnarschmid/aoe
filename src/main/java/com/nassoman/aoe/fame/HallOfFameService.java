@@ -76,7 +76,7 @@ public class HallOfFameService {
                 .map(t -> empireStates.findByEmpireAndTurn(em, t)).flatMap(Optional::stream).findFirst());
         String ruler = last.map(EmpireTurnState::getRulerName)
                 .orElse(empire.map(em -> "Ruler " + em.getPlayerNumber()).orElse(""));
-        return new FameEntry(e.getFinalRank(), e.getUser().getUsername(), ruler,
+        return new FameEntry(e.getFinalRank(), e.getUser().displayName(), ruler,
                 last.map(EmpireTurnState::getEmpireName).orElse(""), game.getGameNumber(), game.getName(),
                 e.getFinalGnp(), e.getVictoryType());
     }

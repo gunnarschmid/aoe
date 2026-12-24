@@ -140,5 +140,5 @@ The admin clicks "Replace game master" on the game's administration page, or fol
 ## Implementation Decisions
 
 - The game master's rights were already checked against the game's current game master on every request, so nothing else had to change for BR-03.
-- Main Flow step 5 skips the email to an anonymized old game master; anonymizing comes with UC-032, which adds that check.
+- Main Flow step 5's exception for an anonymized old game master cannot occur: UC-032 AF-6 refuses to delete the game master of a game that has not ended.
 - The dialog lists the candidates as the create-game dialog does (UC-031), as "username (email)".

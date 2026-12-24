@@ -73,7 +73,7 @@ public class GameEmpiresService {
                     .map(EmpireTurnState::getEmpireName).orElse("");
             AppUser user = empire.getUser();
             rows.put(empire.getPlayerNumber(), new EmpireStanding(empire.getPlayerNumber(), empireName,
-                    user == null ? null : user.getEmail(), sheet.map(OrderSheet::getStatus).orElse(null),
+                    user == null ? null : user.displayEmail(), sheet.map(OrderSheet::getStatus).orElse(null),
                     sheet.map(OrderSheet::getSubmittedAt).orElse(null),
                     latest.map(t -> (int) planets.countByTurnAndOwner(t, empire)).orElse(0), positions.get(empire.getId())));
         }

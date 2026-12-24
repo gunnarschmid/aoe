@@ -25,4 +25,7 @@ public interface GameRepository extends JpaRepository<Game, Long> {
     List<Game> findAllByOrderByGameNumberDesc();
 
     List<Game> findByGameMasterOrderByGameNumber(AppUser gameMaster);
+
+    /** UC-032 BR-07. */
+    boolean existsByGameMaster(AppUser gameMaster);
 }

@@ -11,4 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface SeatDepartureRepository extends JpaRepository<SeatDeparture, Long> {
 
     boolean existsByEmpireGameAndUser(Game game, AppUser user);
+
+    /** UC-032 BR-07: whether the account ever held a seat it left. */
+    boolean existsByUser(AppUser user);
 }

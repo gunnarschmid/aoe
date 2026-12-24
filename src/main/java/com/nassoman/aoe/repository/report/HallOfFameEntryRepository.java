@@ -17,4 +17,7 @@ public interface HallOfFameEntryRepository extends JpaRepository<HallOfFameEntry
     List<HallOfFameEntry> findByUserOrderByGameGameNumber(AppUser user);
 
     List<HallOfFameEntry> findByGameOrderByFinalRank(Game game);
+
+    /** UC-032 BR-07. */
+    boolean existsByUser(AppUser user);
 }

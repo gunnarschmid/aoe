@@ -62,4 +62,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
               and (u.signupWarningSentAt is null or u.signupWarningSentAt < :cutoff)
             """)
     int claimSignupWarning(@Param("email") String email, @Param("now") Instant now, @Param("cutoff") Instant cutoff);
+
+    /** UC-032 Main Flow step 1: the accounts the admin manages. */
+    List<AppUser> findByRoleOrderByUsernameKey(Role role);
 }

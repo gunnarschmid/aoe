@@ -7,6 +7,7 @@ import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.seats.SeatResult;
 import com.nassoman.aoe.seats.SeatOfferCard;
 import com.nassoman.aoe.games.GameSetupService;
+import com.nassoman.aoe.accounts.AccountsView;
 import com.nassoman.aoe.games.GamesView;
 import com.nassoman.aoe.games.MyGamesView;
 import com.nassoman.aoe.dashboard.DashboardService;
@@ -50,7 +51,8 @@ public class StartView extends PublicPage {
                 Button settingsButton = new Button("Settings", e -> getUI().ifPresent(ui -> ui.navigate(AdminSettingsView.class)));
                 Button gamesButton = new Button("Games", e -> getUI().ifPresent(ui -> ui.navigate(GamesView.class)));
                 gamesButton.addThemeVariants(ButtonVariant.PRIMARY);
-                actions.add(gamesButton, settingsButton);
+                Button accountsButton = new Button("Accounts", e -> getUI().ifPresent(ui -> ui.navigate(AccountsView.class)));
+                actions.add(gamesButton, accountsButton, settingsButton); // UC-032 UI Surface
             } else {
                 // UC-005: the player dashboard.
                 String username = authentication.getPrincipalName().orElse("");

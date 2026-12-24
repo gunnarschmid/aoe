@@ -22,4 +22,7 @@ public interface WaitingListEntryRepository extends JpaRepository<WaitingListEnt
 
     /** The entry that joined the list last, of any status: the next one gets its number plus one (UC-010 BR-05). */
     Optional<WaitingListEntry> findTopByListTypeOrderByListPositionDesc(WaitingListType listType);
+
+    /** UC-032: every entry of one account, in any status. */
+    List<WaitingListEntry> findByUser(AppUser user);
 }

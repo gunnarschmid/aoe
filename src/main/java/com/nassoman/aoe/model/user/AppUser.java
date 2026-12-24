@@ -31,7 +31,8 @@ public class AppUser extends AbstractEntity {
     @Column(name = "username_key", nullable = false, length = 50)
     private String usernameKey;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    /** Null once the account is anonymized (UC-032 BR-07). */
+    @Column(name = "password_hash", length = 255)
     private String passwordHash;
 
     @Column(name = "email", nullable = false, length = 255)
@@ -58,6 +59,10 @@ public class AppUser extends AbstractEntity {
     /** When the owner was last warned about a sign-up with this email (UC-028 BR-12); null if never. */
     @Column(name = "signup_warning_sent_at")
     private Instant signupWarningSentAt;
+
+    /** When the admin deleted an account that had taken part in a game (UC-032 BR-07); null while it is not. */
+    @Column(name = "anonymized_at")
+    private Instant anonymizedAt;
 
     public AppUser() {
         // id is assigned by the database on persist
@@ -142,6 +147,39 @@ public class AppUser extends AbstractEntity {
     public void setSignupWarningSentAt(Instant signupWarningSentAt) {
         this.signupWarningSentAt = signupWarningSentAt;
     }
+
+    public Instant getAnonymizedAt() {
+        return anonymizedAt;
+    }
+
+    public boolean isAnonymized() {
+        return anonymizedAt != null;
+    }
+
+    /** What pages show for the account: its username, or "former player" once it is anonymized (UC-032 BR-07). */
+    public String displayName() {
+        return isAnonymized() ? FORMER_PLAYER : username;
+    }
+
+    /** The email address to show, or null once the account is anonymized. */
+    public String displayEmail() {
+        return isAnonymized() ? null : email;
+    }
+
+    /**
+     * UC-032 BR-07: placeholders derived from the id replace username and email, the password is
+     * removed and the account can never log in again. The placeholder username contains a space,
+     * which registration never allows, so it can never collide with a real account (BR-08).
+     */
+    public void anonymize(Instant at) {
+        setUsername("former player " + getId());
+        setEmail("former-player-" + getId() + "@anonymized.invalid");
+        passwordHash = null;
+        enabled = false;
+        anonymizedAt = at;
+    }
+
+    public static final String FORMER_PLAYER = "former player";
 
     /**
      * The key under which a username is unique: the username in lower case.

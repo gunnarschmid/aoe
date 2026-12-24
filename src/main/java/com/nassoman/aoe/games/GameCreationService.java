@@ -83,7 +83,7 @@ public class GameCreationService {
     public List<GameSummary> games() {
         return games.findAllByOrderByGameNumberDesc().stream()
                 .map(game -> new GameSummary(game.getGameNumber(), game.getName(), game.getStatus(),
-                        game.getGameMaster().getUsername()))
+                        game.getGameMaster().displayName()))
                 .toList();
     }
 

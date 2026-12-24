@@ -352,7 +352,7 @@ public class TurnReportService {
             return null;
         }
         String ruler = rulers.getOrDefault(empire.getPlayerNumber(), "Ruler " + empire.getPlayerNumber());
-        return empire.getUser() == null ? ruler : ruler + " (" + empire.getUser().getUsername() + ")";
+        return empire.getUser() == null ? ruler : ruler + " (" + empire.getUser().displayName() + ")";
     }
 
     static String source(NewsItem item) {

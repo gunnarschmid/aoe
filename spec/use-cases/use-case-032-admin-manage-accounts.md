@@ -6,7 +6,7 @@
 
 **Goal:** As the admin, I want to find any account and disable, re-enable, confirm or delete it so that I can stop misuse, help users who are stuck and let people leave for good without losing any game's history.
 
-**Status:** Pending
+**Status:** Implemented
 **Date:** 2026-12-24
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
@@ -178,9 +178,9 @@ The admin clicks "Accounts" on the start page.
 
 ## Tests
 
-- [ ] Main Flow covered (steps 1–9)
-- [ ] AF-1 … AF-11 covered
-- [ ] BR-01 … BR-10 covered
+- [x] Main Flow covered (steps 1–9)
+- [x] AF-1 … AF-11 covered
+- [x] BR-01 … BR-10 covered
 
 ---
 
@@ -203,3 +203,16 @@ The admin clicks "Accounts" on the start page.
 - **Sessions:** a record of each user's sessions, so that they can be ended at once (BR-05).
 - **"Former player":** every page that shows a username today shows "former player" for an anonymized account: the GM's empires table and empire page (UC-007), the seats grid (UC-011, UC-024), the Hall of Fame and final standings (UC-023).
 - **Game master replacement:** AF-6 points to UC-033.
+
+---
+
+## Implementation Decisions
+
+- **Routes:** the accounts page is `/admin/accounts`, one account `/admin/accounts/{id}`. The admin's own id gives "not found" (BR-01).
+- **Placeholders (BR-07):** an anonymized account is named "former player <id>" and gets the address `former-player-<id>@anonymized.invalid`. The space in the name is not allowed at registration, so the placeholder can never collide with a new account (BR-08). `password_hash` is null; login treats the account like an unknown username.
+- **Sessions (BR-05):** the existing session register of UC-030 ends them.
+- **Deletion email (BR-06, AF-11):** the address is captured before the change and the email goes out after it is stored, so a change that fails sends nothing.
+- **"Took part" (BR-07):** an account took part when any empire, game, Hall of Fame entry or seat departure refers to it. A game master that UC-033 replaced and who never played counts as never having taken part, since no game refers to them any more.
+- **Waiting list (BR-07):** a seat offered to a deleted stand-by player goes to the next stand-by player, as when a player leaves the list (UC-024).
+- **Resend (AF-3):** UC-028's limits apply; a refused resend says "A link was sent less than a minute ago, or too often today. Try again later."
+- **Several anonymized accounts** all show as "former player" in the list; their details pages tell them apart by their games.

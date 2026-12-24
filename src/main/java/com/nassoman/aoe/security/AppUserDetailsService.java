@@ -29,6 +29,7 @@ public class AppUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String username) {
         AppUser user = users.findByUsernameKey(AppUser.usernameKey(username))
+                .filter(u -> !u.isAnonymized()) // UC-032 BR-07: as if it did not exist
                 .orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
         return User.withUsername(user.getUsername())
                 .password(user.getPasswordHash())

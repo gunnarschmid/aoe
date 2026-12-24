@@ -111,7 +111,7 @@ public class GalacticMediaService {
                     .map(n -> {
                         Empire author = n.getAuthorEmpire();
                         return new MediaDesk.Press(n.getId(), author.getPlayerNumber(), ruler(rulers, author),
-                                author.getUser() == null ? "" : author.getUser().getUsername(),
+                                author.getUser() == null ? "" : author.getUser().displayName(),
                                 n.getSignature() == null ? "" : n.getSignature(), n.getBody(),
                                 n.getReviewStatus() == ReviewStatus.REJECTED, n.getRejectionReason());
                     }).toList();
