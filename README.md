@@ -1,60 +1,91 @@
-# Spec-Driven Development Template
+# Ashes of Empire Evaluation System
 
-A project template for building applications with AI by writing specifications instead of chat prompts. Specs in `spec/` are the single source of truth — the AI reads them, writes code, verifies the result visually, and writes tests.
+A web application for running games of the turn-based play-by-mail strategy game "The Ashes of Empire". Game masters set up and run games; players read their turn reports and give their orders in the browser; the system evaluates every turn at its deadline.
 
-## Getting Started
+- **Players** see their empire's turn reports (planets, fleets, combat, intelligence, Galactic Media), give orders for the next turn and send press and secret messages.
+- **Game masters** fill a game from the waiting list, set deadlines and the rhythm between turns, review press, choose how neutral planets behave, hand seats to stand-by players and end games.
+- **The admin** creates games, assigns their game master, manages accounts and opens or closes registration.
+- **Everyone logged in** sees the Hall of Fame and the final standings of ended games.
 
-### 1. Know where the project-wide rules live
+Built with Java 25, Spring Boot 4, Vaadin 25 (Flow) and Flyway. H2 for development and tests, MariaDB in production.
 
-These files describe the project as a whole. They ship with sensible defaults (Vaadin + Spring Boot stack, a working design system, standard structure), so **you don't have to edit anything to get going** — you can jump straight to writing a use case.
+## Requirements
 
-Edit them when you want to deviate from the defaults or add project-specific context.
+- **JDK 25.** Nothing else: the Maven wrapper (`./mvnw`) downloads Maven, and Vaadin downloads Node.js on the first build.
+- For production: a **MariaDB** database and an **SMTP** server. Docker is optional.
 
-| File | What goes here |
-|------|----------------|
-| `spec/project-context.md` | Vision, users, scope, constraints |
-| `spec/architecture.md` | Tech stack and application structure |
-| `spec/datamodel/datamodel.md` | Entities and relationships |
-| `spec/design-system.md` | Theme, components, visual standards |
+## Quick Start
 
-If the AI keeps getting something wrong or makes a choice you disagree with, the fix is almost always to add or sharpen a rule in one of these files — not to repeat yourself in chat.
+```bash
+git clone https://github.com/gunnarschmid/aoe.git
+cd aoe
+./mvnw -Dspring-boot.run.profiles=dev
+```
 
-### 2. Define use cases
+The first start takes a few minutes while the frontend is built. Then open http://localhost:8080.
 
-Features are specified as use cases in `spec/use-cases/`. Each use case is one file describing one capability (e.g. "browse movies", "buy a ticket", "admin manages screenings").
+- The `dev` profile fills the empty development database with test data: 28 users, two running games, an ended one and one in set-up. Every test user has the password `test-pass`, e.g. `Alpha` (a player), `Hydra` (a game master) or `Xray` (a stand-by player with a seat offer).
+- The admin is `admin` / `admin`.
+- Emails, such as confirmation and password reset links, are written to the log; no mail server is needed.
+- The development database lives in `./data/`. Delete the folder to start over.
 
-The fastest way is to invoke the **`new-use-case`** skill — it interviews you for the details and writes a filled-in file in `spec/use-cases/` for you. A fresh project may have no use cases yet; just run the skill to add the first one.
+Without `-Dspring-boot.run.profiles=dev`, `./mvnw` starts on an empty database with only the admin account.
 
-If you'd rather write it by hand, copy `spec/use-cases/use-case-template.md` to `use-case-NNN-short-name.md` and fill it in: main flow, business rules, acceptance criteria, routes.
+[DEVELOPMENT.md](DEVELOPMENT.md) lists all test users and what they are set up for.
 
-### 3. Implement use cases one at a time
+## Tests
 
-**For most work, one skill is all you need:** the **`implement-use-case`** skill, invoked with the use case name or number. It drives the whole flow — writes code, verifies the UI visually, writes tests, commits.
+```bash
+./mvnw test                                   # all tests
+./mvnw test -Dtest=UC021SystemEvaluateTurn    # one test class
+```
 
-Two helper skills exist for when you want to run a single step on its own:
+Tests use an in-memory H2 database and need no external services. Each use case has its own test class under `src/test/java/com/nassoman/aoe/usecases/`.
 
-| Skill | Purpose |
-|-------|---------|
-| `implement-use-case` | Implements a use case end-to-end: writes code, runs visual verification, writes tests, commits |
-| `visual-verification` | Runs Playwright against the app and checks the UI against the use case |
-| `use-case-tests` | Writes and runs the automated tests for a use case |
+## Production
 
-`implement-use-case` invokes the other two as part of its flow, so you rarely need to run them directly.
+Build the image and run it with the `prod` profile, which the image sets:
 
-> Skill definitions live under `.claude/skills/`. Different AI tools invoke skills differently — some have shortcut syntax, others expect you to point the AI at the skill file. Use whatever your tool supports; the skills themselves are the same.
+```bash
+docker build -t aoe:latest .
+docker run -p 8080:8080 --env-file aoe.env aoe:latest
+```
 
-## A Typical Run-Through
+Or build a JAR with `./mvnw clean package` and run `java -jar target/*.jar --spring.profiles.active=prod`.
 
-Say you have three use cases: `use-case-001-browse-movies.md`, `use-case-002-buy-ticket.md`, `use-case-003-admin-screenings.md`.
+The configuration comes from environment variables only:
 
-1. **(Optional) Tweak the defaults.** Skim `spec/project-context.md` and `spec/architecture.md`. Fill in any `[bracketed placeholders]` you care about — or leave them; the defaults work.
-2. **Implement the first use case.** Run the `implement-use-case` skill for use case 001. When it finishes you have a running application with browsing working, screenshots verified, tests passing, and a commit on the branch.
-3. **Review and adjust.** Run the app (`./mvnw` — see [DEVELOPMENT.md](DEVELOPMENT.md)), click through it. If something is off, update the use case file (or a project-wide rule) and re-run `implement-use-case` for 001.
-4. **Move on to the next use case.** Run `implement-use-case` for 002, then 003. Don't move on until the previous one is fully done — code, visual check, tests, commit.
+| Variable | Purpose |
+|----------|---------|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | MariaDB connection, e.g. `jdbc:mariadb://db:3306/aoe` |
+| `AOE_ADMIN_USERNAME`, `AOE_ADMIN_EMAIL`, `AOE_ADMIN_PASSWORD` | The admin account, created on the first start; remove the password afterwards |
+| `AOE_BASE_URL` | The public address, used for links in emails |
+| `MAIL_FROM`, `MAIL_HOST` | Sender and SMTP server; `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH` and `MAIL_STARTTLS` are optional |
+| `PORT`, `SESSION_TIMEOUT` | Optional: HTTP port (default 8080) and session timeout after the last tab closes (default 30 minutes) |
 
-After all three you have an application that does the three things you specified, with tests covering each, and a spec folder that explains why everything looks the way it does.
+Create the database with UTF-8:
 
-## More
+```sql
+CREATE DATABASE aoe CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
 
-- [`spec/README.md`](spec/README.md) — full spec structure and workflow
-- [DEVELOPMENT.md](DEVELOPMENT.md) — build, run, and test commands
+Flyway creates the schema on the first start. Registration is closed on a new installation; the admin opens it under Settings. [DEVELOPMENT.md](DEVELOPMENT.md) has the details on each setting.
+
+## How the Project Is Built
+
+The application is developed spec-first: `spec/` describes it, and the code follows from it.
+
+| Path | Contents |
+|------|----------|
+| `spec/project-context.md` | Vision, users, scope and constraints |
+| `spec/architecture.md` | Technology stack and application structure |
+| `spec/datamodel/` | Entities, relationships and the galaxy's reference data |
+| `spec/use-cases/` | One file per feature, with its flows, business rules and UI |
+| `spec/design-system.md` | Theme and visual standards |
+| `.claude/skills/` | The AI workflow used to implement use cases: code, tests, visual check, commit |
+
+Every use case marked Implemented has a matching test class. See [`spec/README.md`](spec/README.md) for the workflow.
+
+## License
+
+Public domain under the [Unlicense](LICENSE.md).
