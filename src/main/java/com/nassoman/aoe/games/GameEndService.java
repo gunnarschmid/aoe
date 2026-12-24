@@ -1,10 +1,6 @@
 package com.nassoman.aoe.games;
 
 import com.nassoman.aoe.evaluation.FinalStandings;
-import com.nassoman.aoe.model.communication.NewsCategory;
-import com.nassoman.aoe.model.communication.NewsItem;
-import com.nassoman.aoe.model.communication.NewsSource;
-import com.nassoman.aoe.model.communication.ReviewStatus;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.model.game.EndReason;
@@ -13,7 +9,6 @@ import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.game.TurnStatus;
 import com.nassoman.aoe.model.report.GnpEntry;
-import com.nassoman.aoe.repository.communication.NewsItemRepository;
 import com.nassoman.aoe.repository.game.EmpireRepository;
 import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
@@ -67,7 +62,6 @@ public class GameEndService {
     private final EmpireRepository empires;
     private final EmpireTurnStateRepository empireStates;
     private final GnpEntryRepository gnpEntries;
-    private final NewsItemRepository news;
     private final FinalStandings standings;
     private final GameSetupService setup;
     private final Mailer mailer;
@@ -75,7 +69,7 @@ public class GameEndService {
     private final Clock clock;
 
     public GameEndService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
-                          EmpireTurnStateRepository empireStates, GnpEntryRepository gnpEntries, NewsItemRepository news,
+                          EmpireTurnStateRepository empireStates, GnpEntryRepository gnpEntries,
                           FinalStandings standings, GameSetupService setup, Mailer mailer,
                           @Value("${aoe.base-url}") String baseUrl, Optional<Clock> clock) {
         this.mailer = mailer;
@@ -85,7 +79,6 @@ public class GameEndService {
         this.empires = empires;
         this.empireStates = empireStates;
         this.gnpEntries = gnpEntries;
-        this.news = news;
         this.standings = standings;
         this.setup = setup;
         this.clock = clock.orElse(Clock.systemUTC());
@@ -143,33 +136,17 @@ public class GameEndService {
         game.setEndedAt(now);
         game.setEndReason(EndReason.GM_ABORT);
         String sentence = text.matches(".*[.!?]$") ? text : text + ".";
-        StringBuilder body = new StringBuilder("The game master has ended the game");
+        game.setEndMessage(sentence); // Main Flow step 5: beside the reports, which never change (UC-012 BR-05)
         if (choice == Choice.WITH_RESULT) {
             List<GnpEntry> standing = FinalStandings.standing(gnpEntries.findByTurnOrderByGnpPosition(last));
             Empire winner = standing.isEmpty() ? null : standing.getFirst().getEmpire();
             game.setWinner(winner);
-            body.append(": ").append(sentence).append(" Final standings: ")
-                    .append(standings.record(game, EndReason.GM_ABORT, winner, standing, empires.findByGameOrderByPlayerNumber(game),
-                            e -> rulers.getOrDefault(e.getId(), "Ruler " + e.getPlayerNumber()))) // Main Flow step 6
-                    .append(".");
-            if (last.getTurnNumber() > 0) {
-                body.append(" The game lasted ").append(last.getTurnNumber()).append(last.getTurnNumber() == 1 ? " turn." : " turns.");
-            }
+            standings.record(game, EndReason.GM_ABORT, winner, standing, empires.findByGameOrderByPlayerNumber(game),
+                    e -> rulers.getOrDefault(e.getId(), "Ruler " + e.getPlayerNumber())); // Main Flow step 6
         } else {
             game.setWinner(null);
-            body.append(" without a result: ").append(sentence);
         }
         games.save(game);
-
-        // Main Flow step 5: into the Galactic Media of the last report, which is the final one (BR-05)
-        NewsItem item = new NewsItem();
-        item.setGame(game);
-        item.setTurn(last);
-        item.setSource(NewsSource.SYSTEM);
-        item.setCategory(NewsCategory.GAME_END);
-        item.setReviewStatus(ReviewStatus.PUBLISHED);
-        item.setBody(body.toString());
-        news.save(item);
         mailPlayers(game, choice, sentence, rulers); // Main Flow step 7
         return new Result.Done(choice == Choice.WITH_RESULT ? ENDED : CANCELLED);
     }
@@ -189,9 +166,9 @@ public class GameEndService {
         Empire winner = game.getWinner();
         String result = choice == Choice.WITH_RESULT
                 ? (winner == null ? "" : "The winner is " + rulers.getOrDefault(winner.getId(), "Ruler " + winner.getPlayerNumber())
-                        + ". ") + "The final standings are in the report:\n"
+                        + ". ") + "The final standings:\n"
                 : "The game was cancelled without a result. Your reports stay readable:\n";
-        String report = baseUrl + "/games/" + game.getGameNumber() + "/report";
+        String report = baseUrl + "/games/" + game.getGameNumber() + (choice == Choice.WITH_RESULT ? "/standings" : "/report");
         List<Runnable> sends = recipients.stream().<Runnable>map(r -> () -> {
             try {
                 mailer.send(r.email(), subject, "Hello " + r.username() + ",\n\nThe game master has ended game "

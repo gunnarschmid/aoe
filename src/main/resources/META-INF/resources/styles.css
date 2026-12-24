@@ -1645,3 +1645,11 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     margin-block: 0;
     padding-inline-start: 1.25rem;
 }
+
+/* UC-003: why the game master ended the game, beside the reports and on the final standings */
+.game-end-notice {
+    padding: var(--vaadin-padding-s, 0.5rem) var(--vaadin-padding-m, 0.75rem);
+    border-inline-start: 3px solid var(--vaadin-border-color, #c5cbd3);
+    background: var(--vaadin-background-container, rgba(0, 0, 0, 0.04));
+    border-radius: var(--vaadin-radius-s, 4px);
+}

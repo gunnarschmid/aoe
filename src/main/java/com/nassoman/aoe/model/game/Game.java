@@ -57,6 +57,10 @@ public class Game extends AbstractEntity {
     @Column(name = "end_reason", nullable = true, length = 20)
     private EndReason endReason;
 
+    /** The game master's reason when they ended the game (UC-003); shown beside the reports, never in them. */
+    @Column(name = "end_message", length = 500)
+    private String endMessage;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = true)
     @JoinColumn(name = "winner_empire_id", nullable = true)
     private Empire winner;
@@ -157,6 +161,14 @@ public class Game extends AbstractEntity {
 
     public void setEndReason(EndReason endReason) {
         this.endReason = endReason;
+    }
+
+    public String getEndMessage() {
+        return endMessage;
+    }
+
+    public void setEndMessage(String endMessage) {
+        this.endMessage = endMessage;
     }
 
     public Empire getWinner() {

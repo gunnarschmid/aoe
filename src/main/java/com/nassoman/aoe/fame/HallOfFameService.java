@@ -16,6 +16,8 @@ import com.nassoman.aoe.repository.report.HallOfFameEntryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.Serializable;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -59,13 +61,25 @@ public class HallOfFameService {
         return games.findByGameNumber(gameNumber).filter(g -> g.getStatus() == GameStatus.ENDED).map(game ->
                 new GameStandings(game.getGameNumber(), game.getName(), setup.result(game),
                         lastEvaluated(game).map(GameTurn::getTurnNumber).orElse(0), game.getEndedAt(),
-                        entries.findByGameOrderByFinalRank(game).stream().map(this::entry).toList()));
+                        entries.findByGameOrderByFinalRank(game).stream().map(this::entry).toList(),
+                        game.getEndMessage()));
     }
 
     /** Whether the game has final standings to link to. */
     @Transactional(readOnly = true)
     public boolean hasEnded(int gameNumber) {
         return games.findByGameNumber(gameNumber).filter(g -> g.getStatus() == GameStatus.ENDED).isPresent();
+    }
+
+    /** UC-003 UI Surface: when and why the game master ended the game; empty for any other game. */
+    @Transactional(readOnly = true)
+    public Optional<GmEnd> gmEnd(int gameNumber) {
+        return games.findByGameNumber(gameNumber)
+                .filter(g -> g.getStatus() == GameStatus.ENDED && g.getEndMessage() != null)
+                .map(g -> new GmEnd(g.getEndedAt(), g.getEndMessage()));
+    }
+
+    public record GmEnd(Instant endedAt, String message) implements Serializable {
     }
 
     private FameEntry entry(HallOfFameEntry e) {

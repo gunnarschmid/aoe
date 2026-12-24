@@ -108,6 +108,7 @@ Player opens a game from their dashboard (UC-005), or selects an earlier turn in
 - Turn report page (`/games/N/report` for the latest turn, `/games/N/report/T` for turn T): heading "<ruler>, turn T", subtitle with game, empire name and player number, the turn selector and the next deadline in the browser's time zone.
 - Tabs: Overview (status as tiles, political relations with PV badges 0 hostile / 1 neutral / 2 allied), Planets, Fleets (own ships by planet and stage I, D … D+3; cargo in transit), GNP (12 ranks and GNP, own row highlighted), Combat, Intelligence (ally reports, spy reports, secret messages; "Unknown sender" when the sender is hidden), Galactic Media (source or press signature, then the text). Combat and Intelligence appear only when they have content (AF-3). For a turn after the empire left only Galactic Media is shown, with a note (AF-1).
 - Wide tables scroll sideways on small screens, with number and name kept in view.
+- For an ended game: "The game has ended." in place of the next deadline, a "Final standings" link (UC-023), and, when the game master ended it, a notice with the date and their reason above the tabs (UC-003). The notice is not part of the report, which stays as it was evaluated (BR-05).
 - Glossary tooltips for all abbreviations (A, PR, HD, PM%, Stage, …).
 
 | Page | Access |

@@ -70,6 +70,11 @@ public class FinalStandingsView extends PublicPage implements BeforeEnterObserve
                 + (game.turns() == 0 ? "no turn evaluated" : game.turns() == 1 ? "1 turn" : game.turns() + " turns") + " · ended " + BrowserTime.format(game.endedAt()));
         subtitle.addClassName("fame-subtitle");
         addContent(heading, subtitle);
+        if (game.gmMessage() != null) { // UC-003 UI Surface
+            Paragraph notice = new Paragraph(GameStandings.notice(BrowserTime.format(game.endedAt()), game.gmMessage()));
+            notice.addClassName("game-end-notice");
+            addContent(notice);
+        }
         if (game.entries().isEmpty()) {
             addContent(new Paragraph(game.result() == null ? NONE_RECORDED : CANCELLED));
         } else {

@@ -193,6 +193,7 @@ CREATE TABLE game (
     started_at          DATETIME(6),
     ended_at            DATETIME(6),
     end_reason          VARCHAR(20),
+    end_message         VARCHAR(500),
     winner_empire_id    BIGINT,
     neutral_strategy    VARCHAR(30)  NOT NULL DEFAULT 'CLASSIC',
     -- UC-011 BR-13: days from the end of an evaluation to the next deadline

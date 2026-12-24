@@ -2,6 +2,7 @@ package com.nassoman.aoe.report;
 
 import com.nassoman.aoe.fame.HallOfFameService;
 import com.nassoman.aoe.fame.FinalStandingsView;
+import com.nassoman.aoe.fame.GameStandings;
 import com.nassoman.aoe.home.StartView;
 import com.nassoman.aoe.orders.OrderSheetService;
 import com.nassoman.aoe.orders.OrderSheetView;
@@ -165,6 +166,12 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
             bar.add(right);
         }
         addContent(header, bar);
+        // UC-003 UI Surface: beside the report, which never changes after its evaluation (UC-012 BR-05)
+        fame.gmEnd(report.gameNumber()).ifPresent(end -> {
+            Paragraph notice = new Paragraph(GameStandings.notice(BrowserTime.format(end.endedAt()), end.message()));
+            notice.addClassName("game-end-notice");
+            addContent(notice);
+        });
 
         if (!report.participating()) {
             Paragraph note = new Paragraph(NOT_PARTICIPATING);

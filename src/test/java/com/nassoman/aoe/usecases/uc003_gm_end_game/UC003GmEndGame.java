@@ -158,9 +158,9 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         assertThat(dashboard.gamesOf("Alpha")).singleElement().satisfies(g -> assertThat(g.currentTurn())
                 .as("the last evaluated turn, not the closed one").isEqualTo(1));
 
-        String news = gameEndNews();
-        assertThat(news).startsWith("The game master has ended the game: " + REASON + " Final standings: 1. ")
-                .contains("(GNP ").endsWith("The game lasted 1 turn."); // step 5
+        // step 5: the reason is kept beside the reports, which never change (UC-012 BR-05)
+        assertThat(sqlText("SELECT end_message FROM game WHERE id = ?", game.getId())).isEqualTo(REASON);
+        assertThat(sql1("SELECT COUNT(*) FROM news_item WHERE category = 'GAME_END'")).isZero();
 
         assertThat(sql1("SELECT COUNT(*) FROM hall_of_fame_entry WHERE game_id = ?", game.getId())).isEqualTo(8); // step 6
         assertThat(sqlText("SELECT victory_type FROM hall_of_fame_entry WHERE final_rank = 1")).isEqualTo("GM_ABORT");
@@ -186,7 +186,8 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         assertThat(game.getEndReason()).isEqualTo(EndReason.GM_ABORT);
         assertThat(game.getWinner()).isNull();
         assertThat(sql1("SELECT COUNT(*) FROM hall_of_fame_entry")).isZero();
-        assertThat(gameEndNews()).isEqualTo("The game master has ended the game without a result: The galaxy was lost in a server fire.");
+        assertThat(sqlText("SELECT end_message FROM game WHERE id = ?", game.getId()))
+                .as("a full stop is added").isEqualTo("The galaxy was lost in a server fire.");
         assertThat(lastNotification()).isEqualTo("The game has been cancelled.");
         assertThat(text()).contains("Ended by the game master.").doesNotContain("Winner:");
     }
@@ -219,7 +220,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
 
         assertThat(game().getWinner()).isNotNull();
         assertThat(turn(1).getStatus()).isEqualTo(TurnStatus.CLOSED);
-        assertThat(gameEndNews()).doesNotContain("lasted");
+        assertThat(game().getEndMessage()).isEqualTo(REASON);
     }
 
     @Test
@@ -234,7 +235,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         RecordingMailer.Mail alpha = mailer.sent().stream().filter(m -> m.to().equals("alpha@example.org")).findFirst().orElseThrow();
         assertThat(alpha.subject()).isEqualTo("Ashes of Empire: game " + gameNumber + " has ended");
         assertThat(alpha.body()).startsWith("Hello Alpha,\n\nThe game master has ended game " + gameNumber + ", \"Dawn\": " + REASON)
-                .contains("The winner is Ruler ", "The final standings are in the report:", "/games/" + gameNumber + "/report");
+                .contains("The winner is Ruler ", "The final standings:", "/games/" + gameNumber + "/standings");
     }
 
     @Test
@@ -276,7 +277,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         assertThat(ending.check(gameNumber, "Hydra")).hasValue("This game has already ended.");
         assertThat(ending.end(gameNumber, "Hydra", Choice.WITH_RESULT, REASON))
                 .isEqualTo(new GameEndService.Result.Rejected("This game has already ended."));
-        assertThat(sql1("SELECT COUNT(*) FROM news_item WHERE category = 'GAME_END'")).isEqualTo(1);
+        assertThat(game().getEndMessage()).isEqualTo(REASON);
     }
 
     @Test
@@ -361,13 +362,33 @@ class UC003GmEndGame extends SpringBrowserlessTest {
     }
 
     @Test
-    void br05_playersCanStillReadTheirReports_withTheEndInTheGalacticMedia() {
+    @WithMockUser(username = "Alpha", roles = "USER")
+    void br05_playersCanStillReadTheirReports_unchanged_withTheReasonBesideThem() {
+        List<String> before = reports.report(gameNumber, "Alpha", null).orElseThrow().news().stream()
+                .map(TurnReport.News::body).toList();
+
         ending.end(gameNumber, "Hydra", Choice.WITH_RESULT, REASON);
 
         TurnReport report = reports.report(gameNumber, "Alpha", null).orElseThrow();
         assertThat(report.turnNumber()).isEqualTo(1);
-        assertThat(report.news()).anySatisfy(n -> assertThat(n.body()).contains(REASON));
+        assertThat(report.news()).extracting(TurnReport.News::body).as("UC-012 BR-05").isEqualTo(before);
         assertThat(reports.report(gameNumber, "Alpha", 0)).isPresent();
+
+        navigate(StartView.class);
+        UI.getCurrent().navigate("games/" + gameNumber + "/report");
+        assertThat(text()).contains("The game master ended the game on ", ": " + REASON, "Final standings");
+        UI.getCurrent().navigate("games/" + gameNumber + "/standings");
+        assertThat(text()).contains("The game master ended the game on ", ": " + REASON);
+    }
+
+    @Test
+    @WithMockUser(username = "Alpha", roles = "USER")
+    void br05_aCancelledGameShowsTheReasonOnTheStandingsPage() {
+        ending.end(gameNumber, "Hydra", Choice.CANCEL, "Server fire");
+
+        navigate(StartView.class);
+        UI.getCurrent().navigate("games/" + gameNumber + "/standings");
+        assertThat(text()).contains("The game master ended the game on ", ": Server fire.", "no final standings");
     }
 
     // --- Helpers ----------------------------------------------------------------------------
@@ -382,10 +403,6 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         navigate(StartView.class);
         UI.getCurrent().navigate("games/" + gameNumber + "/admin");
         assertThat(getCurrentView()).isInstanceOf(GameAdminView.class);
-    }
-
-    private String gameEndNews() {
-        return sqlText("SELECT body FROM news_item WHERE category = 'GAME_END'");
     }
 
     private String lastNotification() {
