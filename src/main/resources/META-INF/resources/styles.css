@@ -620,6 +620,29 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     gap: var(--vaadin-gap-s);
 }
 
+/* Bot seats on the set-up page (UC-034 Main Flow step 1) */
+.setup-bots {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+}
+
+.setup-bot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--vaadin-gap-m);
+}
+
+.setup-bot-type {
+    width: 32rem;
+    max-width: 100%;
+}
+
+.setup-add-bot {
+    align-self: flex-start;
+}
+
 /* Wishes of the chosen players on the set-up page (UC-011 BR-12) */
 .setup-wishes {
     display: flex;

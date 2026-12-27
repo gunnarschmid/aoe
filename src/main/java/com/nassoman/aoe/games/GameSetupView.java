@@ -1,5 +1,7 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.bots.BotType;
+import com.nassoman.aoe.bots.BotTypes;
 import com.nassoman.aoe.games.StartGameResult.Field;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.neutral.NeutralStrategies;
@@ -17,6 +19,8 @@ import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
@@ -39,6 +43,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -70,9 +75,18 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
     final RadioButtonGroup<String> strategy = new RadioButtonGroup<>("Neutral planets");
     final TextArea ruleQuestions = new TextArea("Rule questions");
     final Button start = new Button("Start game");
+    /** UC-034 Main Flow step 1: the seats the game master gives to bots, one type each. */
+    final List<Select<String>> botSeats = new ArrayList<>();
+    private final Map<Select<String>, Button> botRemovers = new HashMap<>();
+    final Div bots = new Div();
+    final Button addBot = new Button("Add bot", VaadinIcon.PLUS.create());
+
+    public static final String BOTS_INTRO = "Seats without a player can be played by bots. A bot sees only what a player sees, "
+            + "gives orders like a player and plays to win. Only you see which empires are bots.";
 
     private final GameSetupService service;
     private final NeutralStrategies strategies;
+    private final BotTypes botTypes;
     private final AuthenticationContext authentication;
     private int gameNumber;
     private GameRole role;
@@ -84,9 +98,11 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
     private boolean deadlineTouched;
     private String title = "Set up game | Ashes of Empire";
 
-    public GameSetupView(GameSetupService service, NeutralStrategies strategies, AuthenticationContext authentication) {
+    public GameSetupView(GameSetupService service, NeutralStrategies strategies, BotTypes botTypes,
+                         AuthenticationContext authentication) {
         this.service = service;
         this.strategies = strategies;
+        this.botTypes = botTypes;
         this.authentication = authentication;
         useWideColumn();
     }
@@ -188,7 +204,17 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         Div footer = new Div(cancel, new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
         footer.addClassName("public-page-footer");
 
-        addContent(new H2("Players"), playersIntro, players, chosen, wishSummary, new H2("Game settings"), form);
+        addContent(new H2("Players"), playersIntro, players);
+        if (role.canChange() && !botTypes.all().isEmpty()) { // UC-034 AF-8: no bots without a bot type
+            Paragraph botsIntro = new Paragraph(BOTS_INTRO);
+            botsIntro.addClassName("setup-bots-intro");
+            bots.addClassName("setup-bots");
+            addBot.addThemeVariants(ButtonVariant.TERTIARY);
+            addBot.addClassName("setup-add-bot");
+            addBot.addClickListener(e -> addBotSeat());
+            addContent(new H2("Bots"), botsIntro, bots, addBot);
+        }
+        addContent(chosen, wishSummary, new H2("Game settings"), form);
         if (role.canChange()) {
             start.addThemeVariants(ButtonVariant.PRIMARY);
             start.addClickListener(e -> start());
@@ -235,12 +261,56 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         updateChosen();
     }
 
-    /** AF-1 and the count of chosen players. */
+    /** UC-034 Main Flow step 1: one more seat for a bot, of the first type until the game master picks another. */
+    private void addBotSeat() {
+        Select<String> type = new Select<>();
+        type.setItems(botTypes.all().stream().map(BotType::key).toList());
+        type.setItemLabelGenerator(botTypes::label);
+        type.setValue(botTypes.all().getFirst().key());
+        type.setHelperText(botTypes.description(type.getValue()));
+        type.addValueChangeListener(e -> type.setHelperText(botTypes.description(e.getValue())));
+        type.addClassName("setup-bot-type");
+        Button remove = new Button("Remove");
+        remove.addThemeVariants(ButtonVariant.TERTIARY);
+        Div row = new Div(type, remove);
+        row.addClassName("setup-bot");
+        remove.addClickListener(e -> {
+            botSeats.remove(type);
+            botRemovers.remove(type);
+            bots.remove(row);
+            numberBots();
+            updateChosen();
+        });
+        botSeats.add(type);
+        botRemovers.put(type, remove);
+        bots.add(row);
+        numberBots();
+        updateChosen();
+    }
+
+    private void numberBots() {
+        for (int i = 0; i < botSeats.size(); i++) {
+            botSeats.get(i).setLabel("Bot " + (i + 1));
+            botRemovers.get(botSeats.get(i)).setAriaLabel("Remove bot " + (i + 1));
+        }
+    }
+
+    /** AF-1 and the count of chosen players and bots (UC-034 BR-01). */
     private void updateChosen() {
         int count = role.canChange() ? players.getSelectedItems().size() : Math.min(GameSetupService.EMPIRES,
                 players.getListDataView().getItemCount());
+        int botCount = botSeats.size();
+        int seats = count + botCount;
         chosen.removeClassName("setup-chosen-error");
-        if (!enoughPlayers) {
+        addBot.setEnabled(seats < GameSetupService.EMPIRES);
+        if (botCount > 0) {
+            String which = seats + " of " + GameSetupService.EMPIRES + " seats chosen: " + count
+                    + (count == 1 ? " player and " : " players and ") + botCount + (botCount == 1 ? " bot." : " bots.");
+            chosen.setText(seats == GameSetupService.EMPIRES ? which : which + " Choose exactly " + GameSetupService.EMPIRES + ".");
+            if (seats != GameSetupService.EMPIRES) {
+                chosen.addClassName("setup-chosen-error");
+            }
+        } else if (!enoughPlayers) {
             int waiting = role.canChange() ? players.getListDataView().getItemCount() : count;
             int missing = GameSetupService.EMPIRES - waiting;
             chosen.setText(missing == 1 ? "1 more player is needed before the game can start."
@@ -253,7 +323,7 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         } else {
             chosen.setText(count + " of " + GameSetupService.EMPIRES + " players chosen.");
         }
-        start.setEnabled(enoughPlayers && count == GameSetupService.EMPIRES);
+        start.setEnabled(seats == GameSetupService.EMPIRES);
         proposeSettings();
     }
 
@@ -309,7 +379,8 @@ public class GameSetupView extends PublicPage implements BeforeEnterObserver, Ha
         StartGameResult result = service.start(gameNumber, authentication.getPrincipalName().orElse(null), entryIds,
                 deadline.getValue() == null ? null : deadline.getValue().atZone(zone).toInstant(),
                 strategy.getValue(), questions,
-                new GameSettings(days == null ? 0 : days, earlyEvaluation.getValue()));
+                new GameSettings(days == null ? 0 : days, earlyEvaluation.getValue()),
+                botSeats.stream().map(Select::getValue).toList());
         switch (result) {
             case StartGameResult.Started started -> {
                 getUI().ifPresent(ui -> ui.navigate(GameAdminView.class, GameAdminView.game(started.gameNumber())));

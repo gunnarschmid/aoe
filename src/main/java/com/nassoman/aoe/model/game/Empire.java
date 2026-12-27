@@ -53,6 +53,10 @@ public class Empire extends AbstractEntity {
     @Column(name = "offered_at", nullable = true)
     private Instant offeredAt;
 
+    /** UC-034: the key of the bot type playing this seat; null for a human seat. */
+    @Column(name = "bot_type", nullable = true, length = 40)
+    private String botType;
+
     public WaitingListEntry getOfferedEntry() {
         return offeredEntry;
     }
@@ -119,5 +123,18 @@ public class Empire extends AbstractEntity {
 
     public void setJoinedAt(Instant joinedAt) {
         this.joinedAt = joinedAt;
+    }
+
+    public String getBotType() {
+        return botType;
+    }
+
+    public void setBotType(String botType) {
+        this.botType = botType;
+    }
+
+    /** UC-034: a seat played by a bot. */
+    public boolean isBot() {
+        return botType != null;
     }
 }

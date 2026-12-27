@@ -110,16 +110,20 @@ class TurnZero {
     }
 
     /**
-     * @param seated the eight waiting entries, in waiting-list order
+     * @param seated the chosen waiting entries, in waiting-list order
+     * @param bots   one bot type per remaining seat (UC-034 Main Flow step 4)
      */
-    void create(Game game, List<WaitingListEntry> seated, Instant deadline, String strategy, List<String> ruleQuestions) {
+    void create(Game game, List<WaitingListEntry> seated, List<String> bots, Instant deadline, String strategy,
+                List<String> ruleQuestions) {
         Instant now = Instant.now(clock);
         Random random = new Random(game.getRandomSeed());
 
         // Step 4
-        List<List<Integer>> preferences = seated.stream().map(entry -> entry.getPreferences().stream()
+        // UC-034 Main Flow step 4: bots come after the players and take what is left, by lot.
+        List<List<Integer>> preferences = new ArrayList<>(seated.stream().map(entry -> entry.getPreferences().stream()
                 .sorted(Comparator.comparingInt(HomePlanetPreference::getPreferenceRank))
-                .map(HomePlanetPreference::getPlanetNumber).toList()).toList();
+                .map(HomePlanetPreference::getPlanetNumber).toList()).toList());
+        bots.forEach(bot -> preferences.add(List.of()));
         List<Integer> homePlanets = assignHomePlanets(preferences, random);
 
         // Step 5
@@ -130,16 +134,19 @@ class TurnZero {
 
         // Step 6: player number = home planet number
         Map<Integer, Empire> byPlayer = new HashMap<>();
-        for (int i = 0; i < seated.size(); i++) {
-            WaitingListEntry entry = seated.get(i);
+        for (int i = 0; i < preferences.size(); i++) {
             Empire empire = new Empire();
             empire.setGame(game);
             empire.setPlayerNumber(homePlanets.get(i));
-            empire.setUser(entry.getUser());
+            if (i < seated.size()) {
+                empire.setUser(seated.get(i).getUser());
+                seated.get(i).setStatus(WaitingListStatus.ASSIGNED);
+            } else {
+                empire.setBotType(bots.get(i - seated.size()));
+            }
             empire.setStatus(EmpireStatus.ACTIVE);
             empire.setJoinedAt(now);
             byPlayer.put(empire.getPlayerNumber(), empires.save(empire));
-            entry.setStatus(WaitingListStatus.ASSIGNED);
         }
 
         // Step 7

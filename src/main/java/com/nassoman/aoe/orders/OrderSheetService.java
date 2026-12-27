@@ -32,6 +32,7 @@ import com.nassoman.aoe.model.orders.PoliticalPointsOrder;
 import com.nassoman.aoe.model.orders.RelationOrder;
 import com.nassoman.aoe.model.orders.RenameOrder;
 import com.nassoman.aoe.model.orders.RenameTarget;
+import com.nassoman.aoe.bots.BotSeat;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.vote.Vote;
 import com.nassoman.aoe.model.vote.VoteBallot;
@@ -720,15 +721,18 @@ public class OrderSheetService {
         });
     }
 
+    /** The user's empire, or while a bot plays (UC-034 BR-03) the bot's own empire. */
     private Optional<Seat> seat(int gameNumber, String username) {
-        Optional<AppUser> user = username == null ? Optional.empty()
-                : users.findByUsernameKey(AppUser.usernameKey(username));
         Optional<Game> game = games.findByGameNumber(gameNumber).filter(g -> g.getStatus() == GameStatus.ACTIVE);
-        if (user.isEmpty() || game.isEmpty()) {
+        if (game.isEmpty()) {
             return Optional.empty();
         }
-        return empires.findByGameAndUser(game.get(), user.get())
-                .filter(e -> e.getStatus() == EmpireStatus.ACTIVE)
+        Optional<Empire> mine = BotSeat.acting().isPresent()
+                ? BotSeat.acting().flatMap(empires::findById)
+                        .filter(e -> e.isBot() && e.getGame().getId().equals(game.get().getId()))
+                : Optional.ofNullable(username).flatMap(name -> users.findByUsernameKey(AppUser.usernameKey(name)))
+                        .flatMap(user -> empires.findByGameAndUser(game.get(), user));
+        return mine.filter(e -> e.getStatus() == EmpireStatus.ACTIVE)
                 .flatMap(empire -> turns.findTopByGameOrderByTurnNumberDesc(game.get())
                         .filter(t -> t.getStatus() != TurnStatus.EVALUATED)
                         .map(turn -> new Seat(empire, turn)));

@@ -16,6 +16,7 @@ import com.nassoman.aoe.model.game.TurnStatus;
 import com.nassoman.aoe.model.report.CombatParticipant;
 import com.nassoman.aoe.model.report.CombatReport;
 import com.nassoman.aoe.model.report.GnpEntry;
+import com.nassoman.aoe.bots.BotSeat;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.neutral.NeutralStrategies;
 import com.nassoman.aoe.repository.communication.NewsItemRepository;
@@ -103,11 +104,14 @@ public class TurnReportService {
     @Transactional(readOnly = true)
     public Optional<TurnReport> report(int gameNumber, String username, Integer turnNumber) {
         Optional<Game> game = games.findByGameNumber(gameNumber);
-        Optional<AppUser> user = user(username);
-        if (game.isEmpty() || user.isEmpty()) {
+        if (game.isEmpty()) {
             return Optional.empty();
         }
-        Optional<Empire> mine = empires.findByGameAndUser(game.get(), user.get());
+        // UC-034 BR-02: while a bot plays, its own empire's report, exactly as its player would read it.
+        Optional<Empire> mine = BotSeat.acting().isPresent()
+                ? BotSeat.acting().flatMap(empires::findById)
+                        .filter(e -> e.isBot() && e.getGame().getId().equals(game.get().getId()))
+                : user(username).flatMap(user -> empires.findByGameAndUser(game.get(), user));
         if (mine.isEmpty()) {
             return Optional.empty();
         }
@@ -352,6 +356,9 @@ public class TurnReportService {
             return null;
         }
         String ruler = rulers.getOrDefault(empire.getPlayerNumber(), "Ruler " + empire.getPlayerNumber());
+        if (empire.isBot()) {
+            return ruler + " (bot)"; // UC-034 BR-05: only the game master sees it
+        }
         return empire.getUser() == null ? ruler : ruler + " (" + empire.getUser().displayName() + ")";
     }
 

@@ -5,6 +5,8 @@ import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.grid.ColumnTextAlign;
 import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
+import com.nassoman.aoe.bots.BotTypes;
+import com.nassoman.aoe.model.game.EmpireStatus;
 import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.seats.SeatResult;
 import com.nassoman.aoe.model.game.GameStatus;
@@ -60,13 +62,15 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
     private final GameEmpiresService empireService;
     private final AuthenticationContext authentication;
     private final GameMasterReplacement replacement;
+    private final BotTypes botTypes;
     private String title = "Game | Ashes of Empire";
     private int gameNumberShown;
 
     public GameAdminView(GameSetupService service, SeatService seats, NeutralStrategyService neutral,
                          NeutralStrategies strategies, GameEndService ending, GameEmpiresService empireService,
-                         AuthenticationContext authentication, GameMasterReplacement replacement) {
+                         AuthenticationContext authentication, GameMasterReplacement replacement, BotTypes botTypes) {
         this.replacement = replacement;
+        this.botTypes = botTypes;
         this.empireService = empireService;
         this.ending = ending;
         this.service = service;
@@ -370,7 +374,8 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                     .orElse("—")).setHeader("GNP").setAutoWidth(true).setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
         }
         if (manage) {
-            grid.addComponentColumn(this::seatActions).setHeader("").setAutoWidth(true).setFlexGrow(0);
+            // A fixed width: a seat's actions stack instead of pushing the table wider (UC-034 adds up to two).
+            grid.addComponentColumn(this::seatActions).setHeader("").setWidth("10rem").setFlexGrow(0);
         }
         grid.setItems(game.empires());
         grid.setAllRowsVisible(true);
@@ -428,7 +433,53 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
             withdraw.setAriaLabel("Withdraw the offer of seat " + seat.playerNumber());
             actions.add(withdraw);
         }
+        boolean bots = !botTypes.all().isEmpty(); // UC-034 AF-8
+        if (bots && seat.givableToBot()) {
+            actions.add(seatButton("Give to bot", "Give seat " + seat.playerNumber() + " to a bot", () -> new BotSeatDialog(
+                    botTypes, "Give seat " + seat.playerNumber() + " to a bot",
+                    "A bot takes over the empire of " + seat.rulerName() + " at once and gives orders for the open turn."
+                            + (seat.offeredTo() == null ? "" : " The offer to " + seat.offeredTo() + " is withdrawn."),
+                    "Give seat", null, type -> handle(seats.giveToBot(gameNumber(), username(), seat.playerNumber(), type)))));
+        }
+        if (bots && seat.replaceableByBot()) {
+            actions.add(seatButton("Replace with bot", "Replace " + seat.username() + " with a bot", () -> new BotSeatDialog(
+                    botTypes, "Replace " + seat.username() + " with a bot?",
+                    seat.username() + " (" + seat.rulerName() + ") loses the seat, and a bot plays the empire from the open "
+                            + "turn on. This cannot be undone.",
+                    "Replace", null, type -> handle(seats.replaceWithBot(gameNumber(), username(), seat.playerNumber(), type)))));
+        }
+        if (seat.botSeat() && seat.status() == EmpireStatus.ACTIVE) {
+            if (bots) {
+                actions.add(seatButton("Change bot type", "Change the bot type of seat " + seat.playerNumber(),
+                        () -> new BotSeatDialog(botTypes, "Change the bot of seat " + seat.playerNumber(),
+                                "The new type gives the orders of the open turn again.", "Change",
+                                seat.bot(), type -> handle(seats.changeBotType(gameNumber(), username(),
+                                        seat.playerNumber(), type)))));
+            }
+            Button remove = new Button("Remove bot", e -> confirmBotRemoval(seat));
+            remove.addThemeVariants(ButtonVariant.ERROR, ButtonVariant.TERTIARY);
+            remove.setAriaLabel("Remove the bot from seat " + seat.playerNumber());
+            actions.add(remove);
+        }
         return actions;
+    }
+
+    private static Button seatButton(String text, String ariaLabel, java.util.function.Supplier<Dialog> dialog) {
+        Button button = new Button(text, e -> dialog.get().open());
+        button.addThemeVariants(ButtonVariant.TERTIARY);
+        button.setAriaLabel(ariaLabel);
+        return button;
+    }
+
+    /** UC-034 AF-3 */
+    private void confirmBotRemoval(EmpireSummary seat) {
+        ConfirmDialog dialog = new ConfirmDialog("Remove the bot from seat " + seat.playerNumber() + "?",
+                "The seat becomes vacant and is offered to the first stand-by player. The bot's orders for the open turn "
+                        + "are dropped.",
+                "Remove", e -> handle(seats.removeBot(gameNumber(), username(), seat.playerNumber())));
+        dialog.setConfirmButtonTheme("error primary");
+        dialog.setCancelable(true);
+        dialog.open();
     }
 
     /** UC-024: the GM takes back an offer that is not answered. */

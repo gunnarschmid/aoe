@@ -3,6 +3,7 @@ package com.nassoman.aoe.evaluation;
 import com.nassoman.aoe.seats.SeatService;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
+import com.nassoman.aoe.bots.BotRunner;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireStatus;
@@ -67,13 +68,14 @@ public class TurnEvaluationService {
     private final EmpireTurnStateRepository empireStates;
     private final TurnSchedule schedule;
     private final Mailer mailer;
+    private final BotRunner bots;
     private final TransactionTemplate transaction;
     private final String baseUrl;
     private final boolean schedulerEnabled;
     private final Clock clock;
 
     TurnEvaluationService(TurnEngine engine, GameRepository games, GameTurnRepository turns, EmpireRepository empires,
-                          EmpireTurnStateRepository empireStates, TurnSchedule schedule, Mailer mailer, PlatformTransactionManager transactions,
+                          EmpireTurnStateRepository empireStates, TurnSchedule schedule, Mailer mailer, BotRunner bots, PlatformTransactionManager transactions,
                           @Value("${aoe.base-url}") String baseUrl,
                           @Value("${aoe.evaluation.scheduler-enabled:true}") boolean schedulerEnabled,
                           Optional<Clock> clock) {
@@ -84,6 +86,7 @@ public class TurnEvaluationService {
         this.empireStates = empireStates;
         this.schedule = schedule;
         this.mailer = mailer;
+        this.bots = bots;
         this.transaction = new TransactionTemplate(transactions);
         this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW); // BR-02: never joins a caller's transaction
         this.baseUrl = baseUrl;
@@ -146,6 +149,7 @@ public class TurnEvaluationService {
         mailPlayers(outcome);
         if (!outcome.ended()) {
             mailMissedTurns(outcome);
+            playBots(outcome.gameNumber());
         }
         return new Result.Evaluated(outcome.turnNumber(), outcome.ended());
     }
@@ -180,6 +184,15 @@ public class TurnEvaluationService {
                             + "\", is ready:\n" + report + "\n\nOrders for turn " + (outcome.turnNumber() + 1)
                             + " are due by " + MAIL_TIME.format(outcome.nextDeadline()) + ".\n");
             send(recipient.email(), subject, body);
+        }
+    }
+
+    /** UC-034 Main Flow step 5: the bots give their orders for the turn that has just opened. */
+    private void playBots(int gameNumber) {
+        Boolean hasBots = transaction.execute(status -> games.findByGameNumber(gameNumber)
+                .map(empires::existsByGameAndBotTypeIsNotNull).orElse(false));
+        if (Boolean.TRUE.equals(hasBots)) {
+            bots.playAfterCommit(gameNumber);
         }
     }
 

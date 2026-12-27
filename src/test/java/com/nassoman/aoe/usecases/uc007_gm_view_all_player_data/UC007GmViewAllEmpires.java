@@ -246,7 +246,8 @@ class UC007GmViewAllEmpires extends SpringBrowserlessTest {
         openGamePage();
         Grid<?> grid = $(Grid.class).withClassName("game-seats").single();
         int actions = grid.getColumns().size() - 1;
-        assertThat(test(grid).getCellComponent(7, actions).getElement().getTextRecursively()).isEqualTo("Offer to stand-by");
+        assertThat(test(grid).getCellComponent(7, actions).getElement().getTextRecursively())
+                .isEqualTo("Offer to stand-by" + "Give to bot"); // UC-034 AF-1
         assertThat(test(grid).getCellText(7, 5)).as("no email").isEqualTo("—");
         openEmpire(8);
         assertThat(text()).contains("Vacant seat");

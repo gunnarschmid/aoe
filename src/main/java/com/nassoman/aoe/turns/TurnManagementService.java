@@ -3,6 +3,8 @@ package com.nassoman.aoe.turns;
 import com.nassoman.aoe.evaluation.TurnEvaluationService;
 import com.nassoman.aoe.games.GameRole;
 import com.nassoman.aoe.games.GameSettings;
+import com.nassoman.aoe.bots.BotTypes;
+import com.nassoman.aoe.games.EmpireSummary;
 import com.nassoman.aoe.games.GameSetupService;
 import com.nassoman.aoe.model.communication.NewsCategory;
 import com.nassoman.aoe.model.communication.NewsItem;
@@ -75,13 +77,15 @@ public class TurnManagementService {
     private final TurnEvaluationService evaluation;
     private final VoteRepository votes;
     private final RuleVariantRepository ruleVariants;
+    private final BotTypes botTypes;
     private final Clock clock;
 
     TurnManagementService(GameSetupService games, GameRepository gameRepository, GameTurnRepository turns,
                           EmpireRepository empires, EmpireTurnStateRepository empireStates, OrderSheetRepository sheets,
                           NewsItemRepository news, TurnSchedule schedule, CombatReportRepository combats,
                           TurnEvaluationService evaluation, VoteRepository votes, RuleVariantRepository ruleVariants,
-                          Optional<Clock> clock) {
+                          BotTypes botTypes, Optional<Clock> clock) {
+        this.botTypes = botTypes;
         this.votes = votes;
         this.ruleVariants = ruleVariants;
         this.games = games;
@@ -116,7 +120,8 @@ public class TurnManagementService {
             List<EmpireOrders> rows = empires.findByGameOrderByPlayerNumber(game).stream().map(empire -> {
                 Optional<OrderSheet> sheet = Optional.ofNullable(byEmpire.get(empire.getId()));
                 return new EmpireOrders(empire.getPlayerNumber(), ruler(empire, report),
-                        empire.getUser() == null ? "" : empire.getUser().displayName(),
+                        empire.getUser() != null ? empire.getUser().displayName()
+                                : empire.isBot() ? EmpireSummary.botLabel(botTypes.label(empire.getBotType())) : "", // UC-034 BR-05
                         empire.getStatus() == EmpireStatus.ACTIVE,
                         sheet.map(s -> s.getStatus() == OrderSheetStatus.SUBMITTED
                                 ? EmpireOrders.Status.SUBMITTED : EmpireOrders.Status.DRAFT).orElse(EmpireOrders.Status.NONE),

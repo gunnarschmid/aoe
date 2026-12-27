@@ -34,4 +34,7 @@ public interface EmpireRepository extends JpaRepository<Empire, Long> {
 
     /** Seat offers made before the given time (UC-024, offers expire). */
     List<Empire> findByOfferedAtBefore(Instant offeredBefore);
+
+    /** UC-034: does any seat of the game have a bot? */
+    boolean existsByGameAndBotTypeIsNotNull(Game game);
 }

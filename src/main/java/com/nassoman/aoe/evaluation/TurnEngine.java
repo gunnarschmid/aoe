@@ -248,7 +248,8 @@ public class TurnEngine {
                     sheet.setStatus(OrderSheetStatus.PROCESSED);
                     orders.put(empire.getId(), sheet);
                     empire.setConsecutiveNmr(0);
-                } else if (empire.getStatus() == EmpireStatus.ACTIVE || empire.getStatus() == EmpireStatus.VACANT) {
+                } else if ((empire.getStatus() == EmpireStatus.ACTIVE || empire.getStatus() == EmpireStatus.VACANT)
+                        && !empire.isBot()) { // UC-034 BR-06: a bot never counts missed turns
                     empire.setConsecutiveNmr(empire.getConsecutiveNmr() + 1); // UC-024 BR-05, AF-3
                 }
             }

@@ -3,6 +3,8 @@ package com.nassoman.aoe.games;
 import com.nassoman.aoe.games.StartGameResult.Field;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.model.game.Game;
+import com.nassoman.aoe.bots.BotRunner;
+import com.nassoman.aoe.bots.BotTypes;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.model.game.GameTurn;
@@ -56,7 +58,7 @@ public class GameSetupService {
     /** Vote.question is at most 500 characters (AF-3). */
     public static final int MAX_QUESTION_LENGTH = 500;
 
-    static final String CHOOSE_EIGHT = "Choose exactly " + EMPIRES + " players.";
+    static final String CHOOSE_EIGHT = "Choose exactly " + EMPIRES + " seats: players and bots.";
     static final String NO_DEADLINE = "Enter the first deadline.";
     static final String DEADLINE_IN_PAST = "The deadline must be in the future.";
     static final String BAD_INTERVAL = "Enter 1 to 28 days.";
@@ -73,13 +75,15 @@ public class GameSetupService {
     private final PlanetTemplateRepository planets;
     private final NeutralStrategies strategies;
     private final TurnZero turnZero;
+    private final BotTypes botTypes;
+    private final BotRunner bots;
     private final TransactionTemplate transaction;
     private final Clock clock;
 
     public GameSetupService(GameRepository games, GameTurnRepository turns, EmpireRepository empires,
                             EmpireTurnStateRepository empireStates, AppUserRepository users,
                             WaitingListEntryRepository entries, PlanetTemplateRepository planets,
-                            NeutralStrategies strategies, TurnZero turnZero,
+                            NeutralStrategies strategies, TurnZero turnZero, BotTypes botTypes, BotRunner bots,
                             PlatformTransactionManager transactionManager, Optional<Clock> clock) {
         this.games = games;
         this.turns = turns;
@@ -90,6 +94,8 @@ public class GameSetupService {
         this.planets = planets;
         this.strategies = strategies;
         this.turnZero = turnZero;
+        this.botTypes = botTypes;
+        this.bots = bots;
         this.transaction = new TransactionTemplate(transactionManager);
         this.clock = clock.orElse(Clock.systemUTC());
     }
@@ -155,11 +161,12 @@ public class GameSetupService {
                         .or(() -> turn0.flatMap(t -> empireStates.findByEmpireAndTurn(empire, t)))
                         .map(EmpireTurnState::getRulerName).orElse("");
                 AppUser user = empire.getUser();
+                String bot = empire.getBotType(); // UC-034 BR-05
                 return new EmpireSummary(empire.getPlayerNumber(), planetNames.get(empire.getPlayerNumber()),
-                        user == null ? "" : user.displayName(), ruler, empire.getStatus(), empire.getConsecutiveNmr(),
-                        user != null && !user.isEnabled(),
+                        user != null ? user.displayName() : bot != null ? EmpireSummary.botLabel(botTypes.label(bot)) : "", ruler,
+                        empire.getStatus(), empire.getConsecutiveNmr(), user != null && !user.isEnabled(),
                         empire.getOfferedEntry() == null ? null : empire.getOfferedEntry().getUser().displayName(),
-                        empire.getOfferedAt());
+                        empire.getOfferedAt(), bot);
             }).toList();
             Instant deadline = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.OPEN)
                     .map(GameTurn::getDeadline).orElse(null);
@@ -208,10 +215,25 @@ public class GameSetupService {
     /** Main Flow steps 3–12 with the game settings the game master decided (BR-13). */
     public StartGameResult start(int gameNumber, String username, List<Long> entryIds, Instant deadline,
                                  String strategy, List<String> ruleQuestions, GameSettings settings) {
+        return start(gameNumber, username, entryIds, deadline, strategy, ruleQuestions, settings, List.of());
+    }
+
+    /**
+     * UC-034 Main Flow steps 1–4: as above, with bots in the seats the players leave free.
+     *
+     * @param botSeats one bot type key per bot seat; players and bots make exactly eight (UC-034 BR-01)
+     */
+    public StartGameResult start(int gameNumber, String username, List<Long> entryIds, Instant deadline,
+                                 String strategy, List<String> ruleQuestions, GameSettings settings, List<String> botSeats) {
         Map<Field, String> errors = new EnumMap<>(Field.class);
-        Set<Long> chosen = new HashSet<>(entryIds == null ? List.of() : entryIds);
-        if (chosen.size() != EMPIRES || entryIds.size() != EMPIRES) {
+        List<Long> ids = entryIds == null ? List.of() : entryIds;
+        List<String> botKeys = botSeats == null ? List.of() : List.copyOf(botSeats);
+        Set<Long> chosen = new HashSet<>(ids);
+        if (chosen.size() != ids.size() || chosen.size() + botKeys.size() != EMPIRES) {
             errors.put(Field.PLAYERS, CHOOSE_EIGHT);
+        }
+        if (!botKeys.stream().allMatch(botTypes::exists)) {
+            throw new IllegalArgumentException("Unknown bot type in " + botKeys); // AF-8
         }
         if (deadline == null) {
             errors.put(Field.DEADLINE, NO_DEADLINE);
@@ -244,13 +266,17 @@ public class GameSetupService {
                 // In list order, so that earlier players win preference conflicts (BR-10).
                 List<WaitingListEntry> seated = waitingWithoutGameMaster(game).stream()
                         .filter(entry -> chosen.contains(entry.getId())).toList();
-                if (seated.size() != EMPIRES) {
+                if (seated.size() != chosen.size()) {
                     return new StartGameResult.ListChanged(); // withdrawn, assigned elsewhere, or BR-07
                 }
                 game.setTurnIntervalDays(settings.turnIntervalDays()); // step 5
                 game.setEarlyEvaluation(settings.earlyEvaluation());
-                turnZero.create(game, seated, deadline, strategy, questions);
-                log.info("Game {} started by its game master with {} empires", gameNumber, EMPIRES);
+                turnZero.create(game, seated, botKeys, deadline, strategy, questions);
+                log.info("Game {} started by its game master with {} players and {} bots", gameNumber, seated.size(),
+                        botKeys.size());
+                if (!botKeys.isEmpty()) {
+                    bots.playAfterCommit(gameNumber); // UC-034 Main Flow step 5
+                }
                 return new StartGameResult.Started(gameNumber);
             });
         } catch (DataIntegrityViolationException e) {

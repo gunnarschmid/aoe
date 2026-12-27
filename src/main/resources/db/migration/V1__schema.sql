@@ -257,6 +257,8 @@ CREATE TABLE empire (
     -- UC-024 step 4: a VACANT seat offered to a stand-by player, until they accept or decline
     offered_entry_id BIGINT,
     offered_at      DATETIME(6),
+    -- UC-034: the bot type playing this seat; NULL for a human seat. A bot seat has no user.
+    bot_type        VARCHAR(40),
     CONSTRAINT pk_empire PRIMARY KEY (id),
     CONSTRAINT fk_empire_game FOREIGN KEY (game_id) REFERENCES game (id),
     CONSTRAINT fk_empire_user FOREIGN KEY (user_id) REFERENCES app_user (id),
@@ -264,7 +266,8 @@ CREATE TABLE empire (
     CONSTRAINT uq_empire_offered_entry UNIQUE (offered_entry_id),
     CONSTRAINT uq_empire_player UNIQUE (game_id, player_number),
     CONSTRAINT ck_empire_player CHECK (player_number BETWEEN 1 AND 8),
-    CONSTRAINT ck_empire_status CHECK (status IN ('ACTIVE', 'ELIMINATED', 'RESIGNED', 'VACANT'))
+    CONSTRAINT ck_empire_status CHECK (status IN ('ACTIVE', 'ELIMINATED', 'RESIGNED', 'VACANT')),
+    CONSTRAINT ck_empire_bot CHECK (bot_type IS NULL OR user_id IS NULL)
 );
 CREATE INDEX ix_empire_user ON empire (user_id);
 

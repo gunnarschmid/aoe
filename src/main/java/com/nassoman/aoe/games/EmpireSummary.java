@@ -13,10 +13,31 @@ import java.time.Instant;
  * @param missedTurns     turns in a row without orders (UC-024 step 1)
  * @param accountDisabled the admin disabled the player's account (UC-024 BR-07)
  * @param offeredTo       the stand-by player the vacant seat is offered to, or null
+ * @param bot             the key of the bot type playing the seat (UC-034 BR-05), or null for a person
  */
 public record EmpireSummary(int playerNumber, String homePlanet, String username, String rulerName, EmpireStatus status,
-                            int missedTurns, boolean accountDisabled, String offeredTo, Instant offeredAt)
+                            int missedTurns, boolean accountDisabled, String offeredTo, Instant offeredAt, String bot)
         implements Serializable {
+
+    /** UC-034: "Bot · Balanced" where a person's user name would be. */
+    public static String botLabel(String bot) {
+        return "Bot · " + bot;
+    }
+
+    /** UC-034: a seat played by a bot. */
+    public boolean botSeat() {
+        return bot != null;
+    }
+
+    /** UC-034 AF-2: a player the GM may remove can be replaced by a bot instead. */
+    public boolean replaceableByBot() {
+        return removable();
+    }
+
+    /** UC-034 AF-1: a vacant seat can go to a bot, with or without an open offer. */
+    public boolean givableToBot() {
+        return status == EmpireStatus.VACANT;
+    }
 
     /** UC-024 BR-01 */
     public static final int MISSED_TURNS_FOR_REMOVAL = 2;
