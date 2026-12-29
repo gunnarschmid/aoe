@@ -46,6 +46,9 @@ import com.nassoman.aoe.repository.game.GameTurnRepository;
 import com.nassoman.aoe.repository.orders.OrderSheetRepository;
 import com.nassoman.aoe.repository.user.AppUserRepository;
 import com.nassoman.aoe.repository.vote.VoteRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +66,8 @@ import java.util.function.Function;
  */
 @Service
 public class OrderSheetService {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderSheetService.class);
 
     private final GameRepository games;
     private final GameTurnRepository turns;
@@ -165,6 +170,8 @@ public class OrderSheetService {
             sheets.save(sheet);
             seat.empire().setConsecutiveNmr(0); // step 5
             empires.save(seat.empire());
+            log.info("Player {} submitted orders for turn {} of game {}", seat.empire().getPlayerNumber(),
+                    seat.turn().getTurnNumber(), gameNumber);
             return new OrderResult.Submitted();
         });
     }
@@ -240,6 +247,8 @@ public class OrderSheetService {
             }
             sheet.get().setStatus(OrderSheetStatus.DRAFT);
             sheets.save(sheet.get());
+            log.info("Player {} withdrew orders for turn {} of game {}", seat.empire().getPlayerNumber(),
+                    seat.turn().getTurnNumber(), gameNumber);
             return new OrderResult.Withdrawn();
         });
     }
@@ -575,6 +584,10 @@ public class OrderSheetService {
             sheet.setSubmittedAt(Instant.now(clock));
         }
         sheets.save(sheet);
+        log.atLevel(sheet.getEmpire().getBotType() == null ? Level.INFO : Level.DEBUG) // a bot changes many orders per turn
+                .log("Player {} updated {} orders for turn {} of game {}", sheet.getEmpire().getPlayerNumber(),
+                        submitted ? "submitted" : "draft", sheet.getTurn().getTurnNumber(),
+                        sheet.getTurn().getGame().getGameNumber());
         return new OrderResult.Saved(submitted);
     }
 
