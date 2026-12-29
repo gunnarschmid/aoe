@@ -1074,12 +1074,16 @@ public class TurnEngine {
             game.setEndReason(reason);
             game.setWinner(winner);
 
-            String text = "The game is over: " + switch (reason) {
-                case PLANET_VICTORY -> ruler(winner) + " rules more than half of the galaxy";
-                case TURN_LIMIT -> "the last turn has been played";
-                case MAJORITY_ABORT -> abortVoted ? "the remaining empires voted to end it" : "only one empire is left";
-                case GM_ABORT -> "the game master ended the game";
-            } + ". Final standings: " + finalStandings.record(game, reason, winner, standing, empireById.values(), this::ruler)
+            String text = "The war for the galaxy is over! " + switch (reason) {
+                case PLANET_VICTORY -> ruler(winner) + " rules more than half of the galaxy, and no empire can stand against it.";
+                case TURN_LIMIT -> "The last turn has been played, and the strongest economy carries the day.";
+                case MAJORITY_ABORT -> abortVoted ? "The remaining empires have voted to lay down their arms."
+                        : "Only one empire is left standing.";
+                case GM_ABORT -> "The game master has ended the game.";
+            } + (winner == null ? " No empire is left to celebrate."
+                    : " Fireworks light up the skies, bells ring out on every planet, and the bards are already singing of "
+                    + ruler(winner) + ", the victor of \"" + game.getName() + "\". Hail to the ruler of the galaxy!")
+                    + " Final standings: " + finalStandings.record(game, reason, winner, standing, empireById.values(), this::ruler)
                     + ". The game lasted " + turn.getTurnNumber() + (turn.getTurnNumber() == 1 ? " turn." : " turns.");
             publish(NewsCategory.GAME_END, text);
             log.info("Game {} ended after turn {}. Winner: {}, because {}", game.getGameNumber(), turn.getTurnNumber(),

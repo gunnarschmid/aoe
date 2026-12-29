@@ -416,7 +416,10 @@ class UC021SystemEvaluateTurn extends SpringBrowserlessTest {
         assertThat(hallOfFame.findByGameOrderByFinalRank(game)).hasSize(8).first()
                 .satisfies(e -> assertThat(e.getVictoryType()).isEqualTo(EndReason.TURN_LIMIT));
         assertThat(news(10, NewsCategory.GAME_END)).singleElement().asString()
-                .startsWith("The game is over: the last turn has been played. Final standings: 1. Ruler " + leader)
+                .startsWith("The war for the galaxy is over! The last turn has been played, and the strongest economy "
+                        + "carries the day.")
+                .contains("the bards are already singing of Ruler " + leader + ", the victor of ")
+                .contains("Final standings: 1. Ruler " + leader)
                 .endsWith("The game lasted 10 turns.");
         assertThat(mailer.sent()).hasSize(8).allMatch(m -> m.subject().endsWith("has ended"));
     }

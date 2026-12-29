@@ -351,7 +351,7 @@ class UC019PlayerVote extends SpringBrowserlessTest {
         assertThat(game.getEndReason()).isEqualTo(EndReason.MAJORITY_ABORT);
         assertThat(game.getWinner()).as("the GNP leader").isNotNull();
         assertThat(news(2)).contains("The remaining empires voted to end the game, 4 of 7.")
-                .anyMatch(n -> n.startsWith("The game is over: the remaining empires voted to end it."));
+                .anyMatch(n -> n.startsWith("The war for the galaxy is over! The remaining empires have voted to lay down their arms."));
     }
 
     @Test
