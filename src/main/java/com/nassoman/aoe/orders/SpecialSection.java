@@ -27,7 +27,7 @@ import java.util.Objects;
 class SpecialSection extends Div {
 
     static final String HOME_HINT = "Retreating and fleeing fleets fly to the home planet.";
-    static final String NAMES_HINT = "At most 15 characters. Leave a field empty to keep the current name.";
+    static final String NAMES_HINT = "At most " + SpecialOrders.MAX_NAME + " characters. Leave a field empty to keep the current name.";
     static final String PP_HINT = "Spying shows a planet as it was at the end of the last turn. Each PP of research "
             + "has a 50 % chance: +0.016 PR, or +1 FM% / TM% up to 150.";
     static final String NO_SPENDING = "No PP spent.";

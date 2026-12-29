@@ -243,7 +243,7 @@ class TurnZero {
         return assigned;
     }
 
-    /** UC-012 shows these until the player renames them (UC-017); at most 15 characters. */
+    /** UC-012 shows these until the player renames them (UC-017); at most 30 characters. */
     static String defaultRulerName(int playerNumber) {
         return "Ruler " + playerNumber;
     }

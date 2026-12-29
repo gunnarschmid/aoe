@@ -18,7 +18,7 @@ public record SpecialOrders(int homePlanet, Integer orderedHome, List<PlanetChoi
 
     public static final SpecialOrders NONE = new SpecialOrders(0, null, List.of(), "", "", null, null, List.of(), 0, List.of());
 
-    /** At most 15 characters (BR-03). */
+    /** At most 30 characters (BR-03). */
     public static final int MAX_NAME = 30;
 
     public List<PlanetChoice> ownPlanets() {
