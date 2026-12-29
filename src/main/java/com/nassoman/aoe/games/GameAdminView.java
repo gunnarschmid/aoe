@@ -16,6 +16,7 @@ import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.nassoman.aoe.turns.TurnManagementView;
+import com.nassoman.aoe.galaxymap.GmGalaxyMapView;
 import com.nassoman.aoe.ui.BrowserTime;
 import com.nassoman.aoe.ui.PublicPage;
 import com.vaadin.flow.component.Component;
@@ -160,6 +161,9 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                 Button media = new Button("Galactic Media", e -> getUI().ifPresent(ui ->
                         ui.navigate(GalacticMediaView.class, GalacticMediaView.game(game.gameNumber())))); // UC-025
                 Div actions = new Div(manage, media);
+                if (role.canChange()) { // UC-035 AF-6
+                    actions.add(mapButton(game.gameNumber()));
+                }
                 Optional<NeutralSetting> setting = neutral.setting(game.gameNumber(), username(), authentication.hasRole("ADMIN"));
                 if (role.canChange()) {
                     setting.ifPresent(n -> actions.add(strategyButton(n))); // UC-026
@@ -176,10 +180,23 @@ public class GameAdminView extends PublicPage implements BeforeEnterObserver, Ha
                     standingsLink.addClassName("game-standings-link");
                     addContent(standingsLink);
                 }
+                if (role.canChange()) { // UC-035 AF-6
+                    Div actions = new Div(mapButton(game.gameNumber()));
+                    actions.addClassName("public-page-actions");
+                    addContent(actions);
+                }
                 addContent(new H2("Empires"), empires(game, false, standings(game, role)));
             }
         }
         addContent(footer(role));
+    }
+
+    /** UC-035 AF-6 */
+    private Button mapButton(int gameNumber) {
+        Button map = new Button("Galaxy map", e -> getUI().ifPresent(ui ->
+                ui.navigate(GmGalaxyMapView.class, GmGalaxyMapView.of(gameNumber))));
+        map.addClassName("game-map-button");
+        return map;
     }
 
     /** UC-003 trigger. */

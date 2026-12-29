@@ -160,7 +160,7 @@ class UC012PlayerViewTurnReport extends SpringBrowserlessTest {
 
         assertThat(getCurrentView()).isInstanceOf(TurnReportView.class);
         assertThat($(H1.class).single().getText()).isEqualTo("Ruler 1, turn 0");
-        assertThat(tabLabels()).containsExactly("Overview", "Planets", "Fleets", "GNP", "Galactic Media");
+        assertThat(tabLabels()).containsExactly("Overview", "Map", "Planets", "Fleets", "GNP", "Galactic Media"); // Map: UC-035
     }
 
     @Test

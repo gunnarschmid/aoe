@@ -1,6 +1,9 @@
 package com.nassoman.aoe.report;
 
 import com.nassoman.aoe.fame.HallOfFameService;
+import com.nassoman.aoe.galaxymap.GalaxyMap;
+import com.nassoman.aoe.galaxymap.GalaxyMapPanel;
+import com.nassoman.aoe.galaxymap.GalaxyMapService;
 import com.nassoman.aoe.fame.FinalStandingsView;
 import com.nassoman.aoe.fame.GameStandings;
 import com.nassoman.aoe.home.StartView;
@@ -21,12 +24,16 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.shared.Tooltip;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.radiobutton.RadioGroupVariant;
+import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.TabSheet;
 import com.vaadin.flow.function.ValueProvider;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.NotFoundException;
+import com.vaadin.flow.router.QueryParameters;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouteParameters;
 import com.vaadin.flow.router.RouterLink;
@@ -82,12 +89,16 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
     private final TurnReportService service;
     private final OrderSheetService orders;
     private final HallOfFameService fame;
+    private final GalaxyMapService maps;
     private final AuthenticationContext authentication;
     private String title = "Turn report | Ashes of Empire";
+    private TabSheet shownTabs;
+    private String requestedTab;
 
     public TurnReportView(TurnReportService service, OrderSheetService orders, HallOfFameService fame,
-                          AuthenticationContext authentication) {
+                          GalaxyMapService maps, AuthenticationContext authentication) {
         this.fame = fame;
+        this.maps = maps;
         this.service = service;
         this.orders = orders;
         this.authentication = authentication;
@@ -107,6 +118,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
     public void beforeEnter(BeforeEnterEvent event) {
         Optional<Integer> game = event.getRouteParameters().getInteger("gameNumber");
         Integer turn = event.getRouteParameters().getInteger("turn").orElse(null);
+        requestedTab = event.getLocation().getQueryParameters().getSingleParameter(TAB_PARAMETER).orElse(null);
         Optional<TurnReport> report = game.flatMap(n -> service.report(n, authentication.getPrincipalName().orElse(null), turn));
         if (report.isEmpty()) {
             event.rerouteToError(NotFoundException.class); // AF-2: nothing about the game is revealed
@@ -139,7 +151,10 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         turnSelect.setValue(report.turnNumber());
         turnSelect.addValueChangeListener(e -> {
             if (e.isFromClient() && e.getValue() != null) {
-                getUI().ifPresent(ui -> ui.navigate(TurnReportView.class, turn(report.gameNumber(), e.getValue())));
+                // UC-035 Main Flow step 11: the open tab stays open in the other turn
+                QueryParameters tab = shownTabs == null || shownTabs.getSelectedTab() == null ? QueryParameters.empty()
+                        : QueryParameters.of(TAB_PARAMETER, shownTabs.getSelectedTab().getLabel());
+                getUI().ifPresent(ui -> ui.navigate(TurnReportView.class, turn(report.gameNumber(), e.getValue()), tab));
             }
         });
         turnSelect.addClassName("turn-report-select");
@@ -178,12 +193,73 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
             note.addClassName("game-read-only-note");
             addContent(note);
         }
-        addContent(tabs(report));
+        TabSheet tabs = tabs(report);
+        if (report.participating()) {
+            addMapTab(tabs, report); // UC-035
+        }
+        shownTabs = tabs;
+        if (requestedTab != null) {
+            selectTab(tabs, requestedTab);
+        }
+        addContent(tabs);
 
         Div footer = new Div(new RouterLink("Back to start", StartView.class),
                 new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
         footer.addClassName("public-page-footer");
         addContent(footer);
+    }
+
+    // --- Galaxy map (UC-035) -------------------------------------------------------------------
+
+    static final String MAP_TAB = "Map";
+    static final String TAB_PARAMETER = "tab";
+    static final String WHAT_I_KNEW = "What I knew";
+    static final String FINAL_STATE = "Final state";
+
+    /** UC-035 Main Flow step 1: the "Map" tab after "Overview", drawn when it is first opened. */
+    private void addMapTab(TabSheet tabs, TurnReport report) {
+        Div holder = new Div();
+        holder.addClassName("turn-report-section");
+        Tab tab = tabs.add(new Tab(MAP_TAB), holder, 1);
+        tabs.addSelectedChangeListener(e -> {
+            if (e.getSelectedTab() == tab && holder.getChildren().findAny().isEmpty()) {
+                showMap(tabs, holder, report, true);
+            }
+        });
+    }
+
+    private void showMap(TabSheet tabs, Div holder, TurnReport report, boolean finalState) {
+        String username = authentication.getPrincipalName().orElse(null);
+        Optional<GalaxyMap> map = maps.forPlayer(report.gameNumber(), username, report.turnNumber(), finalState);
+        holder.removeAll();
+        if (map.isEmpty()) {
+            holder.add(new Paragraph("No map for this turn."));
+            return;
+        }
+        RadioButtonGroup<String> view = null;
+        if (map.get().finalTurn()) { // AF-3
+            view = new RadioButtonGroup<>();
+            view.setAriaLabel("Map view");
+            view.setItems(WHAT_I_KNEW, FINAL_STATE);
+            view.setValue(finalState ? FINAL_STATE : WHAT_I_KNEW);
+            view.addClassName("galaxy-map-final-switch");
+            view.addThemeVariants(RadioGroupVariant.AURA_HORIZONTAL);
+            view.addValueChangeListener(e -> {
+                if (e.getValue() != null) {
+                    showMap(tabs, holder, report, FINAL_STATE.equals(e.getValue()));
+                }
+            });
+        }
+        holder.add(new GalaxyMapPanel(map.get(), view, planet -> selectTab(tabs, "Planets")));
+    }
+
+    private static void selectTab(TabSheet tabs, String label) {
+        for (int i = 0; i < tabs.getTabCount(); i++) {
+            if (label.equals(tabs.getTabAt(i).getLabel())) {
+                tabs.setSelectedIndex(i);
+                return;
+            }
+        }
     }
 
     /** The report's tabs, also for the game master's view of an empire (UC-007 Main Flow step 4). */

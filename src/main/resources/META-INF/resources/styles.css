@@ -1676,3 +1676,388 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     background: var(--vaadin-background-container, rgba(0, 0, 0, 0.04));
     border-radius: var(--vaadin-radius-s, 4px);
 }
+
+/* Galaxy map (UC-035) */
+/* BR-04: one fixed colour per player number (validated categorical palette, fixed order), grey for
+   neutral. --on-owner-N is the ink for the planet number on that colour. */
+.galaxy-map {
+    --owner-0: #b4b4b4;
+    --owner-1: #257de0;
+    --owner-2: #f47230;
+    --owner-3: #00b894;
+    --owner-4: #f2a600;
+    --owner-5: #ee7fac;
+    --owner-6: #008a17;
+    --owner-7: #6a4ce2;
+    --owner-8: #ec4647;
+    --on-dark: #ffffff;
+    --on-light: #191919;
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-s);
+}
+
+.galaxy-map .owner-0 { --owner: var(--owner-0); --on-owner: var(--on-light); }
+.galaxy-map .owner-1 { --owner: var(--owner-1); --on-owner: var(--on-dark); }
+.galaxy-map .owner-2 { --owner: var(--owner-2); --on-owner: var(--on-light); }
+.galaxy-map .owner-3 { --owner: var(--owner-3); --on-owner: var(--on-light); }
+.galaxy-map .owner-4 { --owner: var(--owner-4); --on-owner: var(--on-light); }
+.galaxy-map .owner-5 { --owner: var(--owner-5); --on-owner: var(--on-light); }
+.galaxy-map .owner-6 { --owner: var(--owner-6); --on-owner: var(--on-dark); }
+.galaxy-map .owner-7 { --owner: var(--owner-7); --on-owner: var(--on-dark); }
+.galaxy-map .owner-8 { --owner: var(--owner-8); --on-owner: var(--on-light); }
+
+.galaxy-map-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vaadin-gap-s) var(--vaadin-gap-l);
+}
+
+.galaxy-map-zoom {
+    display: flex;
+    gap: var(--vaadin-gap-xs);
+}
+
+.galaxy-map-layers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--vaadin-gap-m);
+}
+
+.galaxy-map-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    gap: var(--vaadin-gap-m);
+    align-items: start;
+}
+
+@media (max-width: 52rem) {
+    .galaxy-map-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* BR-06: a blank canvas; the drawing keeps the map's proportions */
+aoe-galaxy-map.galaxy-map-canvas {
+    display: block;
+    border: 1px solid var(--vaadin-border-color-secondary);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-color);
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+
+aoe-galaxy-map.galaxy-map-canvas:active {
+    cursor: grabbing;
+}
+
+.galaxy-map-drawing,
+.galaxy-map-drawing svg {
+    display: block;
+    width: 100%;
+}
+
+.galaxy-map-drawing svg {
+    aspect-ratio: 1056 / 778;
+    height: auto;
+}
+
+.galaxy-map-svg text {
+    font-family: inherit;
+    paint-order: stroke;
+    stroke: var(--vaadin-background-color);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+.galaxy-map-svg .planet {
+    cursor: pointer;
+}
+
+.galaxy-map-svg .planet:focus {
+    outline: none;
+}
+
+.galaxy-map-svg .planet:focus-visible .planet-body {
+    stroke: var(--vaadin-focus-ring-color);
+    stroke-width: 3px;
+}
+
+.galaxy-map-svg .planet-hit {
+    fill: transparent;
+}
+
+.galaxy-map-svg .planet-body {
+    fill: var(--owner);
+    stroke: var(--vaadin-text-color);
+    stroke-width: 1.25px;
+}
+
+/* the viewer's own planets: a second ring */
+.galaxy-map-svg .planet.own .planet-body {
+    stroke-width: 3px;
+}
+
+/* The planet whose details are shown: a ring around it. */
+.galaxy-map-svg .planet.selected .planet-hit {
+    stroke: var(--vaadin-text-color);
+    stroke-width: 2px;
+    stroke-dasharray: 4 3;
+}
+
+/* BR-02: owner not seen in this turn */
+.galaxy-map-svg .planet.stale .planet-body {
+    fill-opacity: 0.35;
+    stroke: var(--owner);
+    stroke-width: 2px;
+    stroke-dasharray: 3 2.5;
+}
+
+.galaxy-map-svg .planet-number {
+    font-size: 13px;
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+    fill: var(--on-owner);
+    stroke: none;
+    pointer-events: none;
+}
+
+.galaxy-map-svg .planet.stale .planet-number {
+    fill: var(--vaadin-text-color);
+}
+
+.galaxy-map-svg .planet-name {
+    font-size: 15px;
+    dominant-baseline: central;
+    fill: var(--vaadin-text-color);
+    pointer-events: none;
+}
+
+.galaxy-map-svg .route-line {
+    stroke: var(--owner);
+    stroke-width: 2px;
+}
+
+.galaxy-map-svg .route-head,
+.galaxy-map-svg .route-marker {
+    fill: var(--owner);
+}
+
+.galaxy-map-svg .route.cargo {
+    --owner: var(--vaadin-text-color-secondary);
+}
+
+.galaxy-map-svg .route.cargo .route-line {
+    stroke-width: 1px;
+    stroke-dasharray: 4 3;
+}
+
+.galaxy-map-svg .route-label,
+.galaxy-map-svg .orbit-label {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    fill: var(--vaadin-text-color);
+}
+
+/* A halo in the canvas colour keeps labels readable where they cross a route. */
+.galaxy-map-svg .planet-name,
+.galaxy-map-svg .route-label,
+.galaxy-map-svg .orbit-label {
+    paint-order: stroke;
+    stroke: var(--vaadin-background-color);
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+.galaxy-map-svg .route-label {
+    dominant-baseline: central;
+}
+
+.galaxy-map-svg .orbit-label {
+    dominant-baseline: central;
+}
+
+.galaxy-map-svg .orbit-dot {
+    fill: var(--owner);
+    stroke: var(--vaadin-text-color);
+    stroke-width: 0.75px;
+}
+
+.galaxy-map-svg .orbit.source-spied .orbit-label {
+    font-style: italic;
+    fill: var(--vaadin-text-color-secondary);
+}
+
+/* Main Flow step 5: layers */
+.hide-transit .layer-transit,
+.hide-orbit .layer-orbit,
+.hide-cargo .layer-cargo,
+.hide-names .layer-names {
+    display: none;
+}
+
+/* Main Flow step 8: one empire stands out */
+.highlight .route.cargo,
+.highlight .owned {
+    opacity: 0.15;
+    transition: opacity 0.15s;
+}
+
+.highlight-0 .owner-0,
+.highlight-1 .owner-1,
+.highlight-2 .owner-2,
+.highlight-3 .owner-3,
+.highlight-4 .owner-4,
+.highlight-5 .owner-5,
+.highlight-6 .owner-6,
+.highlight-7 .owner-7,
+.highlight-8 .owner-8 {
+    opacity: 1;
+}
+
+.galaxy-map-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-m);
+}
+
+.galaxy-map-side h3 {
+    margin: 0 0 var(--vaadin-gap-xs);
+    font-size: var(--aura-font-size-m);
+}
+
+.galaxy-map-legend-entries {
+    display: flex;
+    flex-direction: column;
+}
+
+.galaxy-map-legend-entry {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: var(--vaadin-padding-xs) var(--vaadin-padding-s);
+    border: none;
+    border-radius: var(--vaadin-radius-m);
+    background: none;
+    font: inherit;
+    text-align: start;
+    color: var(--vaadin-text-color);
+    cursor: pointer;
+}
+
+.galaxy-map-legend-entry:hover {
+    background: var(--vaadin-background-container);
+}
+
+.galaxy-map-legend-entry:focus-visible {
+    outline: 2px solid var(--vaadin-focus-ring-color);
+    outline-offset: -2px;
+}
+
+.galaxy-map-legend-entry[aria-pressed="true"] {
+    background: var(--aura-accent-surface);
+}
+
+.galaxy-map-legend-entry > div {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+
+.galaxy-map-legend-empire {
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.galaxy-map-swatch {
+    flex: none;
+    display: inline-block;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-inline-end: var(--vaadin-gap-s);
+    border-radius: 50%;
+    background: var(--owner);
+    box-shadow: 0 0 0 1px var(--vaadin-text-color);
+}
+
+.public-page-column p.galaxy-map-key,
+.public-page-column p.galaxy-map-hint,
+.public-page-column .galaxy-map-details p {
+    margin: 0;
+    font-size: var(--aura-font-size-s);
+    color: var(--vaadin-text-color-secondary);
+}
+
+.galaxy-map-details {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vaadin-gap-xs);
+    padding: var(--vaadin-padding-m);
+    border-radius: var(--vaadin-radius-m);
+    background: var(--vaadin-background-container);
+}
+
+.galaxy-map-details-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vaadin-gap-s);
+}
+
+.galaxy-map-details-close {
+    margin: calc(-1 * var(--vaadin-padding-xs));
+}
+
+.galaxy-map-details-owner {
+    display: flex;
+    align-items: center;
+    font-weight: 500;
+}
+
+.public-page-column .galaxy-map-details p.galaxy-map-details-source {
+    margin-top: var(--vaadin-gap-xs);
+    color: var(--vaadin-text-color);
+}
+
+.galaxy-map-values {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    gap: 0 var(--vaadin-gap-s);
+    margin: 0;
+    font-size: var(--aura-font-size-s);
+}
+
+.galaxy-map-values dt {
+    color: var(--vaadin-text-color-secondary);
+}
+
+.galaxy-map-values dd {
+    margin: 0 var(--vaadin-gap-s) 0 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.galaxy-map-details-ships {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--vaadin-gap-xs);
+    font-size: var(--aura-font-size-s);
+}
+
+.galaxy-map-details-open {
+    align-self: start;
+}
+
+.galaxy-map-selects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vaadin-gap-m);
+}
+
+.galaxy-map-view-select {
+    min-width: 16rem;
+}

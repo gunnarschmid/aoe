@@ -285,7 +285,7 @@ public class TurnReportService {
     }
 
     /** 0 = in orbit "I", 1 = "D", … 4 = "D+3" (data model, Fleet). */
-    static String fleetStage(int turnsRemaining) {
+    public static String fleetStage(int turnsRemaining) {
         return turnsRemaining == 0 ? "I" : turnsRemaining == 1 ? "D" : "D+" + (turnsRemaining - 1);
     }
 
@@ -374,16 +374,16 @@ public class TurnReportService {
         return username == null ? Optional.empty() : users.findByUsernameKey(AppUser.usernameKey(username));
     }
 
-    /** Effective PV = min of both declared values; 1 to oneself (§4.3, §6.31). */
-    private static final class Pv {
+    /** Effective PV = min of both declared values; 1 to oneself (§4.3, §6.31). Also for the galaxy map (UC-035). */
+    public static final class Pv {
 
         private final Map<String, Integer> declared = new HashMap<>();
 
-        Pv(List<PoliticalRelation> relations) {
+        public Pv(List<PoliticalRelation> relations) {
             relations.forEach(r -> declared.put(r.getFromEmpire().getId() + ">" + r.getToEmpire().getId(), r.getDeclaredValue()));
         }
 
-        int effective(Empire a, Empire b) {
+        public int effective(Empire a, Empire b) {
             if (a.getId().equals(b.getId())) {
                 return 1;
             }
