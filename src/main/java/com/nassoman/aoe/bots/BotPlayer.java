@@ -75,7 +75,7 @@ public class BotPlayer {
               EmpireTurnStateRepository empireStates, OrderSheetRepository sheets, PlanetTemplateRepository planets,
               PlanetDistanceRepository distances, OrderSheetService orders, TurnReportService reports, BotTypes types,
               Mailer mailer, PlatformTransactionManager transactions,
-              @Value("${aoe.bots.time-limit:PT30S}") Duration timeLimit, @Value("${aoe.base-url}") String baseUrl,
+              @Value("${aoe.bots.time-limit:PT120S}") Duration timeLimit, @Value("${aoe.base-url}") String baseUrl,
               Optional<Clock> clock) {
         this.games = games;
         this.turns = turns;
