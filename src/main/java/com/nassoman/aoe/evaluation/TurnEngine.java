@@ -69,6 +69,8 @@ import com.nassoman.aoe.repository.report.CombatReportRepository;
 import com.nassoman.aoe.repository.report.GnpEntryRepository;
 import com.nassoman.aoe.repository.report.SpyReportRepository;
 import com.nassoman.aoe.repository.vote.VoteRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -100,6 +102,8 @@ import java.util.stream.Collectors;
  */
 @Component
 public class TurnEngine {
+
+    private static final Logger log = LoggerFactory.getLogger(TurnEngine.class);
 
     /** UC-023 Main Flow step 5 */
     public static final int VICTORY_PLANETS = 13;
@@ -1078,6 +1082,17 @@ public class TurnEngine {
             } + ". Final standings: " + finalStandings.record(game, reason, winner, standing, empireById.values(), this::ruler)
                     + ". The game lasted " + turn.getTurnNumber() + (turn.getTurnNumber() == 1 ? " turn." : " turns.");
             publish(NewsCategory.GAME_END, text);
+            log.info("Game {} ended after turn {}. Winner: {}, because {}", game.getGameNumber(), turn.getTurnNumber(),
+                    FinalStandings.describe(winner, winner == null ? null : ruler(winner)), winner == null
+                            ? "no empire was left in the game"
+                            : switch (reason) {
+                                case PLANET_VICTORY -> "it rules more than half of the galaxy";
+                                case TURN_LIMIT -> "it had the best GNP when the last turn was played";
+                                case MAJORITY_ABORT -> abortVoted
+                                        ? "it had the best GNP when the remaining empires voted to end the game"
+                                        : "it was the only empire left";
+                                case GM_ABORT -> "it had the best GNP when the game master ended the game";
+                            });
         }
 
         // --- helpers ------------------------------------------------------------------------

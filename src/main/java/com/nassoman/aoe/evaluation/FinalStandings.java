@@ -73,6 +73,16 @@ public class FinalStandings {
         return text.toString();
     }
 
+    /** For the log: "Ruler 3 (player 3, alice)", or "(player 3, bot builder)" for a bot; "nobody" without a winner. */
+    public static String describe(Empire winner, String ruler) {
+        if (winner == null) {
+            return "nobody";
+        }
+        String player = winner.getBotType() != null ? "bot " + winner.getBotType()
+                : winner.getUser() != null ? winner.getUser().getUsername() : "no account";
+        return ruler + " (player " + winner.getPlayerNumber() + ", " + player + ")";
+    }
+
     private static boolean same(Empire a, Empire b) {
         return a == null ? b == null : b != null && Objects.equals(a.getId(), b.getId());
     }

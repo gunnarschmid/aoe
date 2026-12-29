@@ -143,8 +143,15 @@ public class GameEndService {
             game.setWinner(winner);
             standings.record(game, EndReason.GM_ABORT, winner, standing, empires.findByGameOrderByPlayerNumber(game),
                     e -> rulers.getOrDefault(e.getId(), "Ruler " + e.getPlayerNumber())); // Main Flow step 6
+            log.info("Game {} was ended by the game master after turn {}. Winner: {}, because {}. Game master's reason: {}",
+                    gameNumber, last.getTurnNumber(),
+                    FinalStandings.describe(winner, winner == null ? null
+                            : rulers.getOrDefault(winner.getId(), "Ruler " + winner.getPlayerNumber())),
+                    winner == null ? "no empire was left in the game" : "it had the best GNP", sentence);
         } else {
             game.setWinner(null);
+            log.info("Game {} was cancelled by the game master after turn {}, without a result. Game master's reason: {}",
+                    gameNumber, last.getTurnNumber(), sentence);
         }
         games.save(game);
         mailPlayers(game, choice, sentence, rulers); // Main Flow step 7
