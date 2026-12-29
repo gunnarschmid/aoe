@@ -7,6 +7,7 @@ so use portable SQL only. See `spec/architecture.md`, section 5.
 - `V1__schema.sql`: the whole schema.
 - `V2__galaxy_data.sql`: the galaxy reference data, generated from `spec/datamodel/galaxy/*.csv`
   by `scripts/generate-galaxy-migration.py`; do not edit by hand.
+- `V3__longer_names.sql`: ruler, empire and planet names of up to 30 characters (UC-017 BR-03).
 
 ## Frozen from the first deployment on
 

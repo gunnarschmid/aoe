@@ -54,7 +54,7 @@ Player opens the "Special orders" section of the order sheet.
 ### AF-2: Name too long or inappropriate
 
 **Branches from:** Main Flow step 3
-**Condition:** A name is longer than 15 characters.
+**Condition:** A name is longer than 30 characters.
 
 1. System rejects it.
 2. Returns to Main Flow step 3.
@@ -83,7 +83,7 @@ Player opens the "Special orders" section of the order sheet.
 |----|------|
 | BR-01 | Any owned planet can be the home planet. Losing the home planet has no effect; the system then picks another owned planet. |
 | BR-02 | All retreating and fleeing fleets fly to the home planet, taking distance + 1 turn. |
-| BR-03 | Names have at most 15 characters and may be changed every turn. A pre-emptive planet rename applies only if the conquest succeeds this turn, and the Galactic Media then already uses the new name. |
+| BR-03 | Names have at most 30 characters and may be changed every turn. A pre-emptive planet rename applies only if the conquest succeeds this turn, and the Galactic Media then already uses the new name. |
 | BR-04 | Spying costs 7 PP and returns the planet report as it was in the previous turn. |
 | BR-05 | PR research: each PP has a 50 % chance to raise the planet's PR by 0.016. |
 | BR-06 | FM% / TM% research: each PP has a 50 % chance to raise FM% / TM% by 1 point (e.g. 120 → 121). Morale never goes above 150; points rolled beyond the cap are lost. |

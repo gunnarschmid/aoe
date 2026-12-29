@@ -71,7 +71,7 @@ public class CombatReport extends AbstractEntity {
     @JoinColumn(name = "new_owner_empire_id", nullable = true)
     private Empire newOwner;
 
-    @Column(name = "new_planet_name", nullable = true, length = 15)
+    @Column(name = "new_planet_name", nullable = true, length = 30)
     private String newPlanetName;
 
     @OneToMany(mappedBy = "combatReport", cascade = CascadeType.ALL, orphanRemoval = true)

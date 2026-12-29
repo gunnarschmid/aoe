@@ -32,7 +32,7 @@ public class PlanetTurnState extends AbstractEntity {
     @JoinColumn(name = "owner_empire_id", nullable = true)
     private Empire owner;
 
-    @Column(name = "name", nullable = false, length = 15)
+    @Column(name = "name", nullable = false, length = 30)
     private String name;
 
     @Column(name = "workforce", nullable = false)

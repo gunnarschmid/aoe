@@ -31,7 +31,7 @@ public class RenameOrder extends AbstractEntity {
     @Column(name = "planet_number", nullable = true)
     private Integer planetNumber;
 
-    @Column(name = "new_name", nullable = false, length = 15)
+    @Column(name = "new_name", nullable = false, length = 30)
     private String newName;
 
     /** UC-025 AF-2: the game master rejected the name; the previous one stays. */

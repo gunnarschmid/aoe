@@ -466,7 +466,7 @@ public class OrderSheetService {
     /**
      * UC-017 Main Flow step 3: a new name for the ruler, the empire or a planet (planet is
      * null unless the target is PLANET). An empty name or the current one removes the order;
-     * more than 15 characters is rejected (AF-2). Planets not owned get a pre-emptive rename
+     * more than 30 characters is rejected (AF-2). Planets not owned get a pre-emptive rename
      * (AF-3).
      */
     @Transactional

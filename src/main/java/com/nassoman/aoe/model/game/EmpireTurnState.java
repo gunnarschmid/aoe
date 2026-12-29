@@ -23,10 +23,10 @@ public class EmpireTurnState extends AbstractEntity {
     @JoinColumn(name = "turn_id", nullable = false)
     private GameTurn turn;
 
-    @Column(name = "ruler_name", nullable = false, length = 15)
+    @Column(name = "ruler_name", nullable = false, length = 30)
     private String rulerName;
 
-    @Column(name = "empire_name", nullable = false, length = 15)
+    @Column(name = "empire_name", nullable = false, length = 30)
     private String empireName;
 
     @Column(name = "home_planet_number", nullable = false)

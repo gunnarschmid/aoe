@@ -187,7 +187,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 | **CargoOrder** | id, order_sheet_id, origin_planet, cargo_type, ship_count, destination_planet | Belongs to OrderSheet (notation `37/C2/3/25`, §6.35) |
 | **RelationOrder** | id, order_sheet_id, target_empire_id, new_value (0–2) | Belongs to OrderSheet |
 | **HomePlanetOrder** | id, order_sheet_id, planet_number | Belongs to OrderSheet (0..1 per sheet) |
-| **RenameOrder** | id, order_sheet_id, target (RULER \| EMPIRE \| PLANET), planet_number, new_name (≤ 15 chars), rejected (UC-025 AF-2: the game master refused the name; not applied) | Belongs to OrderSheet |
+| **RenameOrder** | id, order_sheet_id, target (RULER \| EMPIRE \| PLANET), planet_number, new_name (≤ 30 chars), rejected (UC-025 AF-2: the game master refused the name; not applied) | Belongs to OrderSheet |
 | **PoliticalPointsOrder** | id, order_sheet_id, action (SPY \| RESEARCH_PR \| RESEARCH_FM \| RESEARCH_TM), planet_number, points | Belongs to OrderSheet |
 | **VoteBallot** | id, order_sheet_id, vote_id, value | Belongs to OrderSheet and Vote |
 
@@ -255,7 +255,7 @@ GIP goes down when ships are built from stock or when goods, factories or workfo
 
 **Neutral strategies** are code components identified by a key (CLASSIC, DEFENSIVE, AGGRESSIVE, CHAOTIC, …), not a database table; `Game.neutral_strategy` and `PlanetTurnState.neutral_strategy` store the key. Neutral fleets always use FM% = TM% = 100.
 
-Other constants: 8 empires, 40 planets, PM% +10 per turn up to 250 and 50 after a conquest or revolution; FM% and TM% range from 50 to 150; spying costs 7 PP; PR research adds 0.016 per PP at a 50 % chance; FM% / TM% research adds 1 point per PP at a 50 % chance (max 150); game length is voted between 10 and 30 turns, and no extension can go past 30; names have at most 15 characters; player press has at most 8 lines per turn; 1 escort FI is assigned for every 5 TR or part of 5.
+Other constants: 8 empires, 40 planets, PM% +10 per turn up to 250 and 50 after a conquest or revolution; FM% and TM% range from 50 to 150; spying costs 7 PP; PR research adds 0.016 per PP at a 50 % chance; FM% / TM% research adds 1 point per PP at a 50 % chance (max 150); game length is voted between 10 and 30 turns, and no extension can go past 30; names have at most 30 characters; player press has at most 8 lines per turn; 1 escort FI is assigned for every 5 TR or part of 5.
 
 ## Relationships Summary
 

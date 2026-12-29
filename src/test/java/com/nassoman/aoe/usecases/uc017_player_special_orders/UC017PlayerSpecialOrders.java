@@ -229,12 +229,12 @@ class UC017PlayerSpecialOrders extends SpringBrowserlessTest {
     }
 
     @Test
-    void af2_namesHaveAtMost15Characters() {
-        assertThat(service.saveName(gameNumber, "Alpha", RenameTarget.RULER, null, "Sixteen chars!!!"))
-                .isEqualTo(new OrderResult.Rejected("Names have at most 15 characters."));
-        assertThat(service.saveName(gameNumber, "Alpha", RenameTarget.RULER, null, "Fifteen chars!!"))
+    void af2_namesHaveAtMost30Characters() {
+        assertThat(service.saveName(gameNumber, "Alpha", RenameTarget.RULER, null, "Thirty-one characters, too long"))
+                .isEqualTo(new OrderResult.Rejected("Names have at most 30 characters."));
+        assertThat(service.saveName(gameNumber, "Alpha", RenameTarget.RULER, null, "Thirty characters, just right!"))
                 .isInstanceOf(OrderResult.Saved.class);
-        assertThat(renames()).containsExactly("RULER::Fifteen chars!!");
+        assertThat(renames()).containsExactly("RULER::Thirty characters, just right!");
     }
 
     @Test
