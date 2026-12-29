@@ -4,7 +4,7 @@
 
 **Goal:** As a player, I want to see a map of the galaxy that shows everything my turn reports have told me so far, i.e. who owns which planet and which fleets I know of, so that I can plan my orders at a glance.
 
-**Status:** Pending (travel times added 2026-12-29: steps 11–16 and BR-10 … BR-13; the rest is implemented, BR-09 waits for UC-008)
+**Status:** Implemented (2026-12-29; BR-09 waits for UC-008)
 **Date:** 2026-12-29
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
@@ -141,11 +141,9 @@ The player opens the "Map" tab of the turn report (UC-012), or the game master o
 
 > Tests verify the flows and business rules above. There is no separate acceptance-criteria list — the flows and rules *are* the acceptance criteria. The use case's test class, folder, and naming conventions are defined by the `/use-case-tests` skill — do not name a test class here.
 
-- [x] Main Flow covered (steps 1–10, 17–18)
-- [ ] Main Flow covered (steps 11–16, travel times)
+- [x] Main Flow covered (steps 1–18)
 - [x] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6 covered
-- [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08 covered
-- [ ] BR-10, BR-11, BR-12, BR-13 covered
+- [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08, BR-10, BR-11, BR-12, BR-13 covered
 - [ ] BR-09 covered (once UC-008 is implemented)
 
 ---

@@ -140,7 +140,7 @@ public class GalaxyMapService {
             if (finalTurn && finalState) {
                 return trueState(game.get(), turn, evaluated, me.getPlayerNumber(), true);
             }
-            return knowledge(game.get(), me, turn, evaluated, finalTurn);
+            return knowledge(game.get(), me, turn, evaluated, finalTurn, true);
         });
     }
 
@@ -185,7 +185,7 @@ public class GalaxyMapService {
                 .filter(e -> e.getPlayerNumber() == asPlayer)
                 .filter(e -> empireStates.findByEmpireAndTurn(e, turn).isPresent())
                 .findFirst()
-                .map(e -> knowledge(game.get(), e, turn, evaluated, false));
+                .map(e -> knowledge(game.get(), e, turn, evaluated, false, false));
     }
 
     // --- Access ------------------------------------------------------------------------------
@@ -224,7 +224,14 @@ public class GalaxyMapService {
         }
     }
 
-    private GalaxyMap knowledge(Game game, Empire me, GameTurn turn, List<GameTurn> evaluated, boolean finalTurn) {
+    /**
+     * @param ownView true when the player looks at their own map; the game master's "as player N"
+     *                shows no arrival turns (BR-13)
+     */
+    private GalaxyMap knowledge(Game game, Empire me, GameTurn turn, List<GameTurn> evaluated, boolean finalTurn,
+                                boolean ownView) {
+        Integer ordersTurn = ownView && game.getStatus() == GameStatus.ACTIVE && me.getStatus() == EmpireStatus.ACTIVE
+                && turn.getTurnNumber() == evaluated.getLast().getTurnNumber() ? turn.getTurnNumber() + 1 : null;
         List<PlanetTemplate> galaxy = templates.findAllByOrderByPlanetNumber();
         Map<Integer, Known> known = new TreeMap<>();
         galaxy.forEach(p -> known.put(p.getPlanetNumber(), new Known( // AF-4: the start position of the rulebook
@@ -242,7 +249,8 @@ public class GalaxyMapService {
                     k.lastSeen == turn.getTurnNumber(), k.details, fled(me, turn, p.getPlanetNumber(), rulers));
         }).toList();
         return new GalaxyMap(game.getGameNumber(), turn.getTurnNumber(), turnNumbers(me, evaluated), me.getPlayerNumber(),
-                false, finalTurn, legend(game, turn, me.getPlayerNumber()), planets, knownFleets(me, turn), cargo(turn));
+                false, finalTurn, legend(game, turn, me.getPlayerNumber()), planets, knownFleets(me, turn), cargo(turn),
+                travelTable(), ordersTurn);
     }
 
     /** Everything one turn's report of the empire told about the planets (BR-01). */
@@ -431,7 +439,7 @@ public class GalaxyMapService {
                 .map(f -> fleet(f, GalaxyMap.Source.TRUE_STATE)).toList());
         return new GalaxyMap(game.getGameNumber(), turn.getTurnNumber(),
                 evaluated.stream().map(GameTurn::getTurnNumber).toList(), viewer, true, finalTurn,
-                legend(game, turn, viewer), planets, all, cargo(turn));
+                legend(game, turn, viewer), planets, all, cargo(turn), travelTable(), null);
     }
 
     // --- Helpers ------------------------------------------------------------------------------
@@ -483,19 +491,21 @@ public class GalaxyMapService {
     }
 
     private int flightTurns(int from, int to) {
-        if (from == to) {
-            return 1;
-        }
+        return from == to ? 1 : travelTable().getOrDefault(from * 100 + to, 1);
+    }
+
+    /** BR-10: travel turns by {@code from * 100 + to}; reference data, the same for every game, loaded once. */
+    private Map<Integer, Integer> travelTable() {
         Map<Integer, Integer> table = flightTurns;
-        if (table == null) { // reference data: the same for every game, loaded once
+        if (table == null) {
             Map<Integer, Integer> loaded = new HashMap<>();
             for (PlanetDistance d : distances.findAll()) {
                 loaded.put(d.getFromPlanet() * 100 + d.getToPlanet(), d.getTurns());
             }
-            flightTurns = loaded;
-            table = loaded;
+            table = Map.copyOf(loaded);
+            flightTurns = table;
         }
-        return table.getOrDefault(from * 100 + to, 1);
+        return table;
     }
 
     private static String label(Empire empire, Map<Integer, String> rulers) {

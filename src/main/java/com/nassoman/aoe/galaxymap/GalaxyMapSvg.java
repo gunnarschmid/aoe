@@ -22,6 +22,7 @@ public final class GalaxyMapSvg {
     private static final int MARGIN = 28;
     private static final int NAME_GAP = 6;
     private static final int ORBIT_LINE = 17;
+    static final int BADGE_RADIUS = 9;
 
     /** Where a planet's name goes when to its right it would run into a neighbour. */
     private enum Side { RIGHT, LEFT, ABOVE, BELOW }
@@ -61,7 +62,8 @@ public final class GalaxyMapSvg {
                 default -> "middle";
             };
             layout.take(Box.text(x, y, nameWidth(p.name()), 18, anchor));
-            names.append("<text class=\"planet-name owned owner-").append(p.owner()).append("\" x=\"").append(x)
+            names.append("<text class=\"planet-name owned owner-").append(p.owner()).append("\" data-name=\"")
+                    .append(p.number()).append("\" x=\"").append(x)
                     .append("\" y=\"").append(y).append("\" text-anchor=\"").append(anchor).append("\">")
                     .append(escape(p.name())).append("</text>");
         }
@@ -138,8 +140,30 @@ public final class GalaxyMapSvg {
                     .append("<text class=\"planet-number\" x=\"").append(p.x()).append("\" y=\"").append(p.y())
                     .append("\">").append(p.number()).append("</text></g>");
         }
-        svg.append("</g>").append(names).append(orbit);
+        svg.append("</g>").append(names).append(orbit).append(travel(map, layout));
         return svg.append("</svg>").toString();
+    }
+
+    /**
+     * Travel times (BR-10, BR-11): an empty badge at a free corner of every planet and an empty
+     * group for the dashed line; {@code galaxy-map.js} fills them for the planet selected.
+     */
+    private static String travel(GalaxyMap map, Layout layout) {
+        StringBuilder svg = new StringBuilder("<g class=\"layer-travel\" aria-hidden=\"true\"><g class=\"travel-line\"></g>");
+        double d = (PLANET_RADIUS + 1) / Math.sqrt(2);
+        for (GalaxyMap.Planet p : map.planets()) {
+            List<Box> corners = new ArrayList<>();
+            for (double[] c : new double[][] {{1, -1}, {-1, -1}, {1, 1}, {-1, 1}}) {
+                corners.add(Box.around(p.x() + c[0] * d, p.y() + c[1] * d, BADGE_RADIUS));
+            }
+            Box b = layout.place(corners);
+            double cx = (b.x1() + b.x2()) / 2;
+            double cy = (b.y1() + b.y2()) / 2;
+            svg.append("<g class=\"travel-badge owned owner-").append(p.owner()).append("\" data-badge=\"").append(p.number()).append("\"><circle cx=\"")
+                    .append(num(cx)).append("\" cy=\"").append(num(cy)).append("\" r=\"").append(BADGE_RADIUS)
+                    .append("\"/><text x=\"").append(num(cx)).append("\" y=\"").append(num(cy)).append("\"></text></g>");
+        }
+        return svg.append("</g>").toString();
     }
 
     /** Where the ships in orbit at a planet may go, best first: left of it, then around it. */

@@ -7,7 +7,11 @@ import com.vaadin.flow.component.Svg;
 import com.vaadin.flow.component.Tag;
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.function.SerializableConsumer;
+import com.vaadin.flow.internal.JacksonUtils;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.Map;
 
 /**
  * The drawn map (UC-035 Main Flow steps 2–6): the SVG of {@link GalaxyMapSvg} inside an element
@@ -25,6 +29,8 @@ public class GalaxyMapCanvas extends Component implements HasStyle, HasSize {
 
     private final Svg svg = new Svg();
     private String drawing = "";
+    private Map<Integer, Integer> travelTurns = Map.of();
+    private Map<Integer, String> travelLabels = Map.of();
 
     public GalaxyMapCanvas() {
         addClassName("galaxy-map-canvas");
@@ -67,6 +73,42 @@ public class GalaxyMapCanvas extends Component implements HasStyle, HasSize {
     /** Rings the planet whose details are shown; {@code null} removes the ring. */
     public void markSelected(Integer planet) {
         getElement().callJsFunction("markSelected", planet);
+    }
+
+    /**
+     * Steps 11 and 15: numbers the badges of every planet with its travel time from the selected
+     * one and gives the dashed line its labels; {@code null} removes the badges.
+     *
+     * @param turns  travel turns by planet number, without the selected planet
+     * @param labels the line's label by planet number, e.g. "2 turns · arrives with turn 7"
+     */
+    public void showTravel(Integer selected, Map<Integer, Integer> turns, Map<Integer, String> labels) {
+        travelTurns = selected == null ? Map.of() : Map.copyOf(turns);
+        travelLabels = selected == null ? Map.of() : Map.copyOf(labels);
+        if (selected == null) {
+            getElement().callJsFunction("showTravel", (Object) null);
+            return;
+        }
+        ObjectNode planets = JacksonUtils.createObjectNode();
+        turns.forEach((planet, t) -> {
+            ObjectNode entry = planets.putObject(String.valueOf(planet));
+            entry.put("turns", t);
+            entry.put("label", labels.get(planet));
+        });
+        ObjectNode data = JacksonUtils.createObjectNode();
+        data.put("selected", selected);
+        data.set("planets", planets);
+        getElement().callJsFunction("showTravel", data);
+    }
+
+    /** For tests: the travel turns the badges show; empty without a selection. */
+    public Map<Integer, Integer> travelTurns() {
+        return travelTurns;
+    }
+
+    /** For tests: the labels of the dashed line. */
+    public Map<Integer, String> travelLabels() {
+        return travelLabels;
     }
 
     public void fit() {

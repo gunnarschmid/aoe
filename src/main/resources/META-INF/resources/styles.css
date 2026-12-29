@@ -1710,7 +1710,7 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 .galaxy-map-toolbar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: end;
     gap: var(--vaadin-gap-s) var(--vaadin-gap-l);
 }
 
@@ -1917,6 +1917,103 @@ aoe-galaxy-map.galaxy-map-canvas:active {
 .highlight-7 .owner-7,
 .highlight-8 .owner-8 {
     opacity: 1;
+}
+
+/* Steps 11–15: travel times from the selected planet (BR-11, BR-12) */
+.galaxy-map-svg .travel-badge {
+    display: none;
+    pointer-events: none;
+}
+
+.galaxy-map-svg.travel-on .travel-badge:is(.travel-1, .travel-2, .travel-3, .travel-4) {
+    display: inline;
+}
+
+.galaxy-map-svg .travel-badge circle {
+    stroke-width: 1.5px;
+}
+
+.galaxy-map-svg .travel-badge text {
+    font-size: 12px;
+    font-weight: 600;
+    stroke: none;
+    text-anchor: middle;
+    dominant-baseline: central;
+    font-variant-numeric: tabular-nums;
+}
+
+.galaxy-map-svg .travel-badge.travel-1 circle {
+    fill: var(--vaadin-text-color);
+    stroke: var(--vaadin-background-color);
+}
+
+.galaxy-map-svg .travel-badge.travel-2 circle {
+    fill: color-mix(in srgb, var(--vaadin-text-color) 55%, var(--vaadin-background-color));
+    stroke: var(--vaadin-background-color);
+}
+
+.galaxy-map-svg .travel-badge:is(.travel-1, .travel-2) text {
+    fill: var(--vaadin-background-color);
+}
+
+.galaxy-map-svg .travel-badge:is(.travel-3, .travel-4) circle {
+    fill: var(--vaadin-background-color);
+    stroke: var(--vaadin-text-color-secondary);
+}
+
+.galaxy-map-svg .travel-badge.travel-4 circle {
+    stroke-dasharray: 3 2;
+}
+
+.galaxy-map-svg .travel-badge:is(.travel-3, .travel-4) text {
+    fill: var(--vaadin-text-color);
+}
+
+.galaxy-map-svg .travel-path {
+    stroke: var(--vaadin-text-color);
+    stroke-width: 1.5px;
+    stroke-dasharray: 6 4;
+    pointer-events: none;
+}
+
+.galaxy-map-svg .travel-label {
+    font-size: 13px;
+    font-weight: 600;
+    stroke: none;
+    fill: var(--vaadin-text-color);
+    dominant-baseline: central;
+    pointer-events: none;
+}
+
+.galaxy-map-svg .travel-label-box {
+    fill: var(--vaadin-background-color);
+    stroke: var(--vaadin-text-color-secondary);
+    stroke-width: 1px;
+    pointer-events: none;
+}
+
+/* Higher specificity than the highlight, so a planet is dimmed if either one dims it. */
+.galaxy-map-drawing.reach-1 .galaxy-map-svg.travel-on :is(.travel-2, .travel-3, .travel-4),
+.galaxy-map-drawing.reach-2 .galaxy-map-svg.travel-on :is(.travel-3, .travel-4),
+.galaxy-map-drawing.reach-3 .galaxy-map-svg.travel-on .travel-4 {
+    opacity: 0.15;
+    transition: opacity 0.15s;
+}
+
+/* the radios sit on the line of the layer checkboxes; the label stays above */
+.galaxy-map-reach::part(group-field) {
+    padding-block: 0;
+}
+
+.galaxy-map-details-travel {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--vaadin-gap-xs);
+    font-size: var(--aura-font-size-s);
+}
+
+.galaxy-map-travel-turns {
+    font-weight: 600;
 }
 
 .galaxy-map-side {

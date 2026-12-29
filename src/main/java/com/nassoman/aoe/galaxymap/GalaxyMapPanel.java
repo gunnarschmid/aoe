@@ -12,13 +12,17 @@ import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
+import com.vaadin.flow.component.radiobutton.RadioGroupVariant;
 import com.vaadin.flow.function.SerializableConsumer;
 
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 /**
@@ -30,6 +34,7 @@ public class GalaxyMapPanel extends Composite<Div> {
     static final String NO_PLANET = "Select a planet to see what is known about it.";
     static final String PALE_NOTE = "Pale: owner not seen in this turn.";
     static final String SHIPS_NOTE = "Ships: FI/TR. In transit: the stage D … D+3.";
+    static final String TRAVEL_NOTE = "Badges: travel time in turns from the selected planet.";
 
     /** Layer switches (Main Flow step 5): label and the class that hides the layer. */
     static final Map<String, String> LAYERS = layers();
@@ -48,6 +53,7 @@ public class GalaxyMapPanel extends Composite<Div> {
     private final GalaxyMapCanvas canvas = new GalaxyMapCanvas();
     private final Div details = new Div();
     private final Div legend = new Div();
+    private final RadioButtonGroup<Integer> reach = new RadioButtonGroup<>("Reach");
     private Integer highlighted;
     private Integer selected;
 
@@ -78,7 +84,18 @@ public class GalaxyMapPanel extends Composite<Div> {
             box.addValueChangeListener(e -> canvas.setDrawingClass(hidden, !e.getValue()));
             layers.add(box);
         });
-        toolbar.add(zoom, layers);
+        reach.setItems(0, 1, 2, 3);
+        reach.setItemLabelGenerator(GalaxyMapPanel::reachLabel);
+        reach.setValue(0);
+        reach.addThemeVariants(RadioGroupVariant.AURA_HORIZONTAL);
+        reach.addClassName("galaxy-map-reach");
+        reach.setTooltipText("Select a planet to see what is within reach of it.");
+        reach.addValueChangeListener(e -> {
+            for (int r = 1; r <= 3; r++) {
+                canvas.setDrawingClass("reach-" + r, e.getValue() != null && e.getValue() == r);
+            }
+        });
+        toolbar.add(zoom, layers, reach);
 
         canvas.setMap(map);
         canvas.addPlanetClickListener(this::select);
@@ -111,7 +128,7 @@ public class GalaxyMapPanel extends Composite<Div> {
                     empire.empireName() + (empire.own() ? " · you" : "")));
         }
         entries.add(legendEntry(0, "Neutral", null));
-        Paragraph pale = new Paragraph(map.trueState() ? SHIPS_NOTE : PALE_NOTE + " " + SHIPS_NOTE);
+        Paragraph pale = new Paragraph((map.trueState() ? "" : PALE_NOTE + " ") + SHIPS_NOTE + " " + TRAVEL_NOTE);
         pale.addClassName("galaxy-map-key");
         legend.add(entries, pale);
     }
@@ -168,9 +185,57 @@ public class GalaxyMapPanel extends Composite<Div> {
         return selected;
     }
 
+    /** Step 12, BR-12: 0 for "All", else the most turns a planet within reach may take. */
+    public RadioButtonGroup<Integer> reach() {
+        return reach;
+    }
+
+    static String reachLabel(int turns) {
+        return switch (turns) {
+            case 0 -> "All";
+            case 1 -> "1 turn";
+            default -> "up to " + turns + " turns";
+        };
+    }
+
+    static String turns(int turns) {
+        return turns == 1 ? "1 turn" : turns + " turns";
+    }
+
+    /** Step 16: the other planets by travel time from the selected one, 1 to 4 turns, in planet order. */
+    public Map<Integer, List<GalaxyMap.Planet>> travelTimes() {
+        Map<Integer, List<GalaxyMap.Planet>> groups = new TreeMap<>();
+        if (selected != null) {
+            map.planets().stream().filter(p -> p.number() != selected)
+                    .forEach(p -> groups.computeIfAbsent(map.travelTurns(selected, p.number()), t -> new ArrayList<>()).add(p));
+        }
+        return groups;
+    }
+
+    /** Steps 11, 13, 15: badges, reach and the dashed line's labels for the selected planet (BR-13). */
+    private void showTravel() {
+        reach.setEnabled(selected != null);
+        if (selected == null) {
+            canvas.showTravel(null, Map.of(), Map.of());
+            return;
+        }
+        Map<Integer, Integer> turns = new TreeMap<>();
+        Map<Integer, String> labels = new TreeMap<>();
+        for (GalaxyMap.Planet p : map.planets()) {
+            if (p.number() != selected) {
+                int t = map.travelTurns(selected, p.number());
+                Integer arrival = map.arrival(selected, p.number());
+                turns.put(p.number(), t);
+                labels.put(p.number(), turns(t) + (arrival == null ? "" : " · arrives with turn " + arrival));
+            }
+        }
+        canvas.showTravel(selected, turns, labels);
+    }
+
     private void showDetails() {
         details.removeAll();
         canvas.markSelected(selected);
+        showTravel();
         if (selected == null) {
             Paragraph hint = new Paragraph(NO_PLANET);
             hint.addClassName("galaxy-map-hint");
@@ -239,6 +304,18 @@ public class GalaxyMapPanel extends Composite<Div> {
             open.addClassName("galaxy-map-details-open");
             details.add(open);
         }
+
+        Div travel = new Div();
+        travel.addClassName("galaxy-map-details-travel");
+        travel.add(new Span("Travel times:"));
+        travelTimes().forEach((t, planets) -> {
+            Span group = new Span(turns(t) + ": ");
+            group.addClassName("galaxy-map-travel-turns");
+            Paragraph line = new Paragraph(group, new Span(planets.stream().map(q -> q.number() + " " + q.name())
+                    .collect(Collectors.joining(", "))));
+            travel.add(line);
+        });
+        details.add(travel);
     }
 
     private String ownerLabel(int player) {

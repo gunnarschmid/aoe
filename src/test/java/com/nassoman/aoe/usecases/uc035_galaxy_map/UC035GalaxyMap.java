@@ -36,6 +36,7 @@ import com.nassoman.aoe.neutral.NeutralStrategies;
 import com.nassoman.aoe.report.TurnReportView;
 import com.nassoman.aoe.repository.communication.NewsItemRepository;
 import com.nassoman.aoe.repository.galaxy.CargoTypeRepository;
+import com.nassoman.aoe.repository.galaxy.PlanetDistanceRepository;
 import com.nassoman.aoe.repository.galaxy.PlanetTemplateRepository;
 import com.nassoman.aoe.repository.game.CargoShipmentRepository;
 import com.nassoman.aoe.repository.game.EmpireRepository;
@@ -80,8 +81,10 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -129,6 +132,7 @@ class UC035GalaxyMap extends SpringBrowserlessTest {
     @Autowired SpyReportRepository spies;
     @Autowired NewsItemRepository news;
     @Autowired PlanetTemplateRepository templates;
+    @Autowired PlanetDistanceRepository distances;
     @Autowired AppUserRepository users;
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired JdbcTemplate jdbc;
@@ -255,7 +259,53 @@ class UC035GalaxyMap extends SpringBrowserlessTest {
     }
 
     @Test
-    void mainFlow_steps11and12_anotherTurnKeepsTheMapOpen() {
+    void mainFlow_steps11to16_travelTimesFromTheSelectedPlanet() {
+        openMapTab();
+        GalaxyMapPanel panel = $(GalaxyMapPanel.class).single();
+        @SuppressWarnings("unchecked") RadioButtonGroup<Integer> reach = $(RadioButtonGroup.class).single();
+        assertThat(reach.getLabel()).isEqualTo("Reach");
+        assertThat(reach.isEnabled()).as("BR-12: only with a planet selected").isFalse();
+        assertThat(panel.canvas().travelTurns()).isEmpty();
+
+        panel.select(1); // step 11: badges
+        assertThat(panel.canvas().travelTurns()).hasSize(39).doesNotContainKey(1)
+                .containsEntry(9, 1).containsEntry(2, 2).containsEntry(8, 3).containsEntry(3, 4);
+
+        // steps 12 and 13: the reach
+        assertThat(reach.isEnabled()).isTrue();
+        assertThat(reach.getValue()).isZero();
+        assertThat(reach.getListDataView().getItems().map(i -> reach.getItemLabelGenerator().apply(i)).toList())
+                .containsExactly("All", "1 turn", "up to 2 turns", "up to 3 turns");
+        test(reach).selectItem("up to 2 turns");
+        assertThat(panel.canvas().hasDrawingClass("reach-2")).isTrue();
+        assertThat(panel.canvas().hasDrawingClass("reach-1")).isFalse();
+        assertThat(panel.canvas().hasDrawingClass("reach-3")).isFalse();
+
+        // step 15: the dashed line's label, here on the latest turn of a running game
+        assertThat(panel.canvas().travelLabels()).containsEntry(2, "2 turns · arrives with turn 2")
+                .containsEntry(9, "1 turn · arrives with turn 1").containsEntry(3, "4 turns · arrives with turn 4");
+
+        // step 16: the list in the planet panel
+        assertThat(panel.travelTimes().keySet()).containsExactly(1, 2, 3, 4);
+        assertThat(panel.travelTimes().get(1)).extracting(GalaxyMap.Planet::number).containsExactly(9);
+        assertThat(panel.travelTimes().get(2)).extracting(GalaxyMap.Planet::number)
+                .containsExactly(2, 17, 18, 19, 20, 21, 22, 23, 24, 27, 39);
+        assertThat(travelLines()).hasSize(4).first().asString().startsWith("1 turn: 9 ");
+        assertThat(travelLines().get(1)).startsWith("2 turns: 2 ");
+
+        panel.select(2);
+        assertThat(reach.getValue()).as("BR-12: the reach stays").isEqualTo(2);
+        assertThat(panel.canvas().hasDrawingClass("reach-2")).isTrue();
+        assertThat(panel.canvas().travelTurns()).containsEntry(10, 1).doesNotContainKey(2);
+
+        panel.select(null); // closing the panel removes the badges
+        assertThat(panel.canvas().travelTurns()).isEmpty();
+        assertThat(reach.isEnabled()).isFalse();
+        assertThat(travelLines()).isEmpty();
+    }
+
+    @Test
+    void mainFlow_steps17and18_anotherTurnKeepsTheMapOpen() {
         addTurn(1, game -> { });
         navigate("games/" + gameNumber + "/report", TurnReportView.class);
         TabSheet tabs = $(TabSheet.class).single();
@@ -326,7 +376,8 @@ class UC035GalaxyMap extends SpringBrowserlessTest {
         assertThat(service.forPlayer(gameNumber, "Alpha", 0, true).orElseThrow().trueState()).isFalse();
 
         openMapTab();
-        @SuppressWarnings("unchecked") RadioButtonGroup<String> view = $(RadioButtonGroup.class).single();
+        @SuppressWarnings("unchecked") RadioButtonGroup<String> view = $(RadioButtonGroup.class).all().stream()
+                .filter(g -> !g.hasClassName("galaxy-map-reach")).findFirst().orElseThrow();
         assertThat(view.getValue()).isEqualTo("Final state");
         assertThat($(GalaxyMapPanel.class).single().canvas().drawing()).contains("data-planet=\"17\" data-owner=\"3\"");
         test(view).selectItem("What I knew");
@@ -377,7 +428,9 @@ class UC035GalaxyMap extends SpringBrowserlessTest {
         test(view).selectItem("As player 2 sees it (Ruler 2)");
         assertThat(paragraphs()).contains("Read-only: the map exactly as player 2 sees it.");
         GalaxyMap asBravo = service.forGameMaster(gameNumber, "Hydra", null, 2).orElseThrow();
-        assertThat(asBravo).isEqualTo(service.forPlayer(gameNumber, "Bravo", null, false).orElseThrow());
+        assertThat(asBravo).usingRecursiveComparison().ignoringFields("ordersTurn")
+                .isEqualTo(service.forPlayer(gameNumber, "Bravo", null, false).orElseThrow());
+        assertThat(asBravo.ordersTurn()).as("BR-13: no arrival turns on the game master's map").isNull();
         assertThat($(GalaxyMapPanel.class).single().canvas().drawing()).isEqualTo(svg(asBravo));
     }
 
@@ -546,7 +599,77 @@ class UC035GalaxyMap extends SpringBrowserlessTest {
         assertThat(whole.planets()).allMatch(GalaxyMap.Planet::current);
         assertThat(whole.planet(2).details().source()).isEqualTo("Game state");
         assertThat(service.forGameMaster(gameNumber, "Hydra", 1, 1).orElseThrow())
-                .isEqualTo(map(1));
+                .usingRecursiveComparison().ignoringFields("ordersTurn").isEqualTo(map(1));
+    }
+
+    @Test
+    void br10_travelTimesFromTheDistanceTable() {
+        addTurn(1, game -> conquer(game, 1, 17, 3));
+
+        Map<Integer, Integer> table = new HashMap<>();
+        distances.findAll().forEach(d -> table.put(d.getFromPlanet() * 100 + d.getToPlanet(), d.getTurns()));
+        assertThat(table).hasSize(40 * 39);
+        for (GalaxyMap map : List.of(map(0), map(1), service.forGameMaster(gameNumber, "Hydra", 1, null).orElseThrow(),
+                service.forGameMaster(gameNumber, "Hydra", 1, 4).orElseThrow())) {
+            assertThat(map.travel()).as("the same on every map, in every turn and view").isEqualTo(table);
+        }
+        assertThat(map(1).travelTurns(1, 9)).isEqualTo(1);
+        assertThat(map(1).travelTurns(1, 3)).isEqualTo(4);
+        assertThat(table.values()).allMatch(t -> t >= 1 && t <= 4);
+    }
+
+    @Test
+    void br11_badgesShowTheNumberInNeutralColours() throws IOException {
+        String svg = svg(map(null));
+        assertThat(Pattern.compile("<g class=\"travel-badge owned owner-\\d\" data-badge=\"\\d+\">").matcher(svg).results())
+                .as("one badge per planet, filled in for the planet selected").hasSize(40);
+        assertThat(svg).contains("<g class=\"travel-badge owned owner-1\" data-badge=\"1\">", "<g class=\"travel-line\"></g>");
+        String css = stylesheet();
+        String badges = css.substring(css.indexOf(".galaxy-map-svg .travel-badge {"), css.indexOf(".galaxy-map-svg .travel-path {"));
+        assertThat(badges).contains(".travel-badge.travel-1 circle", ".travel-badge.travel-2 circle",
+                ".travel-badge:is(.travel-3, .travel-4) circle").doesNotContain("--owner");
+    }
+
+    @Test
+    void br12_reachWorksTogetherWithTheHighlight() throws IOException {
+        openMapTab();
+        GalaxyMapPanel panel = $(GalaxyMapPanel.class).single();
+        panel.select(1);
+        @SuppressWarnings("unchecked") RadioButtonGroup<Integer> reach = $(RadioButtonGroup.class).single();
+        test(reach).selectItem("1 turn");
+        panel.highlight(3);
+
+        assertThat(panel.canvas().hasDrawingClass("reach-1")).isTrue();
+        assertThat(panel.canvas().hasDrawingClass("highlight-3")).isTrue();
+        assertThat(stylesheet()).contains(".galaxy-map-drawing.reach-1 .galaxy-map-svg.travel-on :is(.travel-2, .travel-3, .travel-4)",
+                ".galaxy-map-drawing.reach-3 .galaxy-map-svg.travel-on .travel-4");
+        test(reach).selectItem("All");
+        assertThat(IntStream.rangeClosed(1, 3).mapToObj(r -> panel.canvas().hasDrawingClass("reach-" + r))).containsOnly(false);
+    }
+
+    @Test
+    void br13_arrivalTurnOnlyOnTheLatestTurnOfARunningGame() {
+        addTurn(1, game -> { });
+
+        assertThat(map(1).ordersTurn()).isEqualTo(2);
+        assertThat(map(1).arrival(1, 2)).as("T + 1 + distance").isEqualTo(3);
+        assertThat(map(0).ordersTurn()).as("an earlier turn").isNull();
+        assertThat(map(0).arrival(1, 2)).isNull();
+        assertThat(service.forGameMaster(gameNumber, "Hydra", 1, null).orElseThrow().ordersTurn()).isNull();
+        assertThat(service.forGameMaster(gameNumber, "Hydra", 1, 1).orElseThrow().ordersTurn()).isNull();
+
+        navigate("games/" + gameNumber + "/report/0", TurnReportView.class);
+        $(TabSheet.class).single().setSelectedIndex(1);
+        GalaxyMapPanel panel = $(GalaxyMapPanel.class).single();
+        panel.select(1);
+        assertThat(panel.canvas().travelLabels()).containsEntry(2, "2 turns").containsEntry(9, "1 turn");
+
+        inGame(game -> {
+            game.setStatus(GameStatus.ENDED);
+            games.save(game);
+        });
+        assertThat(map(1).ordersTurn()).as("an ended game").isNull();
+        assertThat(service.forPlayer(gameNumber, "Alpha", 1, true).orElseThrow().ordersTurn()).isNull();
     }
 
     // --- Helpers ----------------------------------------------------------------------------
@@ -746,6 +869,11 @@ class UC035GalaxyMap extends SpringBrowserlessTest {
 
     private static List<String> tabLabels(TabSheet tabs) {
         return IntStream.range(0, tabs.getTabCount()).mapToObj(i -> tabs.getTabAt(i).getLabel()).toList();
+    }
+
+    private List<String> travelLines() {
+        return $(Paragraph.class).all().stream().filter(p -> p.getParent().map(d -> d.hasClassName("galaxy-map-details-travel")).orElse(false))
+                .map(p -> p.getElement().getTextRecursively()).toList();
     }
 
     private List<String> paragraphs() {
