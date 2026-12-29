@@ -48,7 +48,6 @@ import com.nassoman.aoe.repository.user.AppUserRepository;
 import com.nassoman.aoe.repository.vote.VoteRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.event.Level;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -582,12 +581,10 @@ public class OrderSheetService {
         boolean submitted = sheet.getStatus() == OrderSheetStatus.SUBMITTED;
         if (submitted) {
             sheet.setSubmittedAt(Instant.now(clock));
+            log.info("Player {} updated submitted orders for turn {} of game {}", sheet.getEmpire().getPlayerNumber(),
+                    sheet.getTurn().getTurnNumber(), sheet.getTurn().getGame().getGameNumber());
         }
         sheets.save(sheet);
-        log.atLevel(sheet.getEmpire().getBotType() == null ? Level.INFO : Level.DEBUG) // a bot changes many orders per turn
-                .log("Player {} updated {} orders for turn {} of game {}", sheet.getEmpire().getPlayerNumber(),
-                        submitted ? "submitted" : "draft", sheet.getTurn().getTurnNumber(),
-                        sheet.getTurn().getGame().getGameNumber());
         return new OrderResult.Saved(submitted);
     }
 
