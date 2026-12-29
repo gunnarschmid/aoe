@@ -118,6 +118,9 @@ public class TurnEvaluationService {
                             return start != null && !start.isAfter(now);
                         }).stream())
                 .map(GameTurn::getId).toList());
+        if (!due.isEmpty()) {
+            log.info("{} turn(s) due for evaluation", due.size());
+        }
         return due.stream().map(id -> evaluate(id, false)).toList();
     }
 
@@ -127,15 +130,23 @@ public class TurnEvaluationService {
      * @param retry also evaluates a turn whose last evaluation failed
      */
     public Result evaluate(long turnId, boolean retry) {
-        Integer claimed = transaction.execute(status -> turns.claim(turnId, retry));
-        if (claimed == null || claimed == 0) {
+        record Claimed(int gameNumber, int turnNumber) {
+        }
+        Claimed claimed = transaction.execute(status -> turns.claim(turnId, retry) == 0 ? null
+                : turns.findById(turnId).map(t -> new Claimed(t.getGame().getGameNumber(), t.getTurnNumber())).orElse(null));
+        if (claimed == null) {
+            log.debug("Evaluation of turn id {} not started: it is not open or already being evaluated", turnId);
             return new Result.NotStarted();
         }
+        log.info("Evaluation of turn {} of game {} started{}", claimed.turnNumber(), claimed.gameNumber(),
+                retry ? " (retry)" : "");
+        long startedAt = System.nanoTime();
         TurnEngine.Outcome outcome;
         try {
             outcome = transaction.execute(status -> engine.evaluate(turnId));
         } catch (RuntimeException e) {
-            log.error("Evaluation of turn {} failed", turnId, e);
+            log.error("Evaluation of turn {} of game {} failed after {} ms and was rolled back", claimed.turnNumber(),
+                    claimed.gameNumber(), (System.nanoTime() - startedAt) / 1_000_000, e);
             String message = describe(e);
             transaction.executeWithoutResult(status -> {
                 GameTurn turn = turns.findById(turnId).orElseThrow();
@@ -146,6 +157,10 @@ public class TurnEvaluationService {
             mailGameMaster(turnId, message);
             return new Result.Failed(message);
         }
+        log.info("Evaluation of turn {} of game {} finished in {} ms{}", outcome.turnNumber(), outcome.gameNumber(),
+                (System.nanoTime() - startedAt) / 1_000_000,
+                outcome.ended() ? "; the game has ended" : "; orders for turn " + (outcome.turnNumber() + 1) + " are due by "
+                        + outcome.nextDeadline());
         mailPlayers(outcome);
         if (!outcome.ended()) {
             mailMissedTurns(outcome);
