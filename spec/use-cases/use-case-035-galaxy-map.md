@@ -4,7 +4,7 @@
 
 **Goal:** As a player, I want to see a map of the galaxy that shows everything my turn reports have told me so far, i.e. who owns which planet and which fleets I know of, so that I can plan my orders at a glance.
 
-**Status:** Implemented (2026-12-29; BR-09 waits for UC-008)
+**Status:** Pending (travel times added 2026-12-29: steps 11–16 and BR-10 … BR-13; the rest is implemented, BR-09 waits for UC-008)
 **Date:** 2026-12-29
 
 > A use case cannot be marked as **Implemented** unless all criteria in the use-case implementation workflow are fulfilled.
@@ -44,8 +44,14 @@ The player opens the "Map" tab of the turn report (UC-012), or the game master o
 8. System dims all planets and fleets of the other empires, so that empire's territory stands out. Clicking it again, or clicking another empire, undoes or moves the highlight.
 9. Player clicks or taps a planet.
 10. System shows a panel for the planet: number, name, owner, "last seen in turn X", the values from the newest report that showed it (own planet report, spy report or combat report), the fleets known there, ships that fled from a combat there in turn T ("fled to their home planet"), and, for an own planet, a link to it in the Planets tab.
-11. Player picks another turn in the report's turn selector.
-12. System shows the map as it was known after that turn was evaluated. Continues with step 2.
+11. With a planet selected, System marks every other planet with a badge showing the travel time from the selected planet in turns, 1 to 4 (BR-10, BR-11). The empire colours stay unchanged.
+12. Player picks a reach above the map: "All", "1 turn", "up to 2 turns" or "up to 3 turns".
+13. System dims the planets that are farther from the selected planet than the chosen reach, so the planets within reach stand out (BR-12).
+14. Player points at another planet with the mouse.
+15. System draws a thin dashed line from the selected planet to it, labelled with the travel time and, on the latest turn of a running game, the arrival turn, e.g. "2 turns · arrives with turn 7" (BR-13). The line goes away when the pointer leaves the planet.
+16. System lists the travel times in the planet panel, grouped by turns ("1 turn: 4 Rigel, 12 Vega … / 2 turns: …"); this is also how travel times are read on touch screens. Closing the panel removes the badges and the dimming.
+17. Player picks another turn in the report's turn selector.
+18. System shows the map as it was known after that turn was evaluated. Continues with step 2.
 
 ---
 
@@ -123,6 +129,10 @@ The player opens the "Map" tab of the turn report (UC-012), or the game master o
 | BR-06 | The map is drawn entirely by the application on a blank canvas of 1000 × 722 units: no background image, no grid, nothing printed from the original map. Planets are placed at `map_x` / `map_y` of `PlanetTemplate`, and every label comes from the game data. The original map `spec/datamodel/galaxy/ashesmapgross.jpg` is only the source of these coordinates, used to cross-check them; it is never shown. The positions are for display only; distances and travel times always come from the distance table. |
 | BR-07 | The map of an evaluated turn never changes, because it is derived from reports that never change (UC-012 BR-05). |
 | BR-08 | For the game master, "Whole galaxy" shows the true state of turn T: all owners, names, fleets in orbit and in transit (including neutral fleets) and cargo. "As player N sees it" is exactly player N's map. |
+| BR-10 | Travel times come from the distance table (`PlanetDistance`): distance D … D+3 means 1 … 4 turns (distance + 1). They are rulebook knowledge (UC-034 BR-02), so they are the same on every map, for players and the game master, in every turn and view, and reveal nothing about the game. The map positions never decide a travel time (BR-06). |
+| BR-11 | A travel-time badge always shows the number of turns, so it is readable without colour. Its style gets weaker with distance: 1 turn solid dark, 2 turns solid light, 3 and 4 turns outlined. Badges use the page's text and neutral colours, never an empire colour, and do not change the planet's fill. |
+| BR-12 | The reach applies only while a planet is selected; without a selection it is disabled. It dims planets and their names beyond the reach; fleets, cargo and the legend are not affected. It works together with the empire highlight (step 8): a planet is dimmed if either one dims it. The chosen reach stays when another planet is selected. |
+| BR-13 | The arrival turn is the one a flight ordered now would arrive with (UC-014 step 3): for the latest evaluated turn T of a running game, orders are for turn T+1, so a planet at distance d arrives with turn T+1+d. On earlier turns, ended games and the game master's map, only the travel time is shown. |
 | BR-09 | The REST API offers the map data of the player's empire as `GET /api/games/{gameId}/turns/{turnNumber}/map` (`latest` allowed): every planet with known owner, name and last-seen turn, and the known fleets and cargo, by the same rules. The drawn map is part of the web UI only. This endpoint is built together with UC-008 (on hold). |
 
 ---
@@ -131,9 +141,11 @@ The player opens the "Map" tab of the turn report (UC-012), or the game master o
 
 > Tests verify the flows and business rules above. There is no separate acceptance-criteria list — the flows and rules *are* the acceptance criteria. The use case's test class, folder, and naming conventions are defined by the `/use-case-tests` skill — do not name a test class here.
 
-- [x] Main Flow covered (steps 1–12)
+- [x] Main Flow covered (steps 1–10, 17–18)
+- [ ] Main Flow covered (steps 11–16, travel times)
 - [x] AF-1, AF-2, AF-3, AF-4, AF-5, AF-6 covered
 - [x] BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-07, BR-08 covered
+- [ ] BR-10, BR-11, BR-12, BR-13 covered
 - [ ] BR-09 covered (once UC-008 is implemented)
 
 ---
@@ -146,7 +158,8 @@ The player opens the "Map" tab of the turn report (UC-012), or the game master o
 - **Planets:** a circle in the owner's colour (paler when not seen in turn T), with the number inside and the name next to it.
 - **Fleets:** a small marker beside the planet for ships in orbit (FI/TR); an arrow from origin to destination for ships in transit, labelled with FI/TR and the stage; thin neutral arrows for cargo. Spied orbits are marked "spied".
 - **Controls:** zoom in/out buttons, mouse wheel and pinch zoom, drag to pan, "fit to width"; checkboxes for the layers fleets in transit, fleets in orbit, cargo and planet names; a legend with a colour swatch, ruler and empire name per empire (own empire marked "you", click to highlight); on the final turn of an ended game the switch "What I knew" / "Final state" (AF-3).
-- **Planet panel:** opens on click or tap, next to the map on wide screens and below it on small ones; closes with a close button or a click on empty space.
+- **Planet panel:** opens on click or tap, next to the map on wide screens and below it on small ones; closes with a close button or a click on empty space. It ends with the section "Travel times", grouped by turns (step 16).
+- **Travel times:** with a planet selected, a small numbered badge (1–4) beside every other planet (BR-11); the selected planet keeps its selection ring. Above the map, next to the layer switches, the reach control "All · 1 turn · up to 2 · up to 3" (BR-12). Pointing at a planet draws a dashed line with the travel time and arrival turn (BR-13). The 780 planet pairs are never all drawn at once.
 - Colours follow the design system: the 8 empire colours and the neutral grey are defined once and used for map, legend and any other place that shows empires.
 
 | Page | Access |
