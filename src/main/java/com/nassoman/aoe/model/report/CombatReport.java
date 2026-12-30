@@ -7,11 +7,15 @@ import com.nassoman.aoe.model.game.GameTurn;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -73,6 +77,11 @@ public class CombatReport extends AbstractEntity {
 
     @Column(name = "new_planet_name", nullable = true, length = 30)
     private String newPlanetName;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "outcome", nullable = false, length = 10)
+    private CombatOutcome outcome = CombatOutcome.HELD;
 
     @OneToMany(mappedBy = "combatReport", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CombatParticipant> participants = new ArrayList<>();
@@ -199,6 +208,23 @@ public class CombatReport extends AbstractEntity {
 
     public void setNewPlanetName(String newPlanetName) {
         this.newPlanetName = newPlanetName;
+    }
+
+    public CombatOutcome getOutcome() {
+        return outcome;
+    }
+
+    public void setOutcome(CombatOutcome outcome) {
+        this.outcome = outcome;
+    }
+
+    /** The planet's owner after the combat; null for the neutrals. */
+    public Empire getOwnerAfter() {
+        return switch (outcome) {
+            case HELD -> owner;
+            case CONQUERED -> newOwner;
+            case BROKE_AWAY -> null;
+        };
     }
 
     public List<CombatParticipant> getParticipants() {

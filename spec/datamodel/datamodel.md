@@ -203,7 +203,7 @@ The rulebook's D+3 cap explains why far-apart planets (geometrically 4–7 steps
 
 | Entity | Key Fields | Relationships |
 |--------|-----------|---------------|
-| **CombatReport** | id, game_id, turn_id, planet_number, owner_empire_id, pdu, attack_strength (AS), attacking_fighters (AF), defense_strength (DS), defending_fighters (DF), superiority (AD), landing_attack_strength, landing_defense_strength, pdu_lost, new_owner_empire_id, new_planet_name | Belongs to Game and Turn; has many CombatParticipants |
+| **CombatReport** | id, game_id, turn_id, planet_number, owner_empire_id, pdu, attack_strength (AS), attacking_fighters (AF), defense_strength (DS), defending_fighters (DF), superiority (AD), landing_attack_strength, landing_defense_strength, pdu_lost, new_owner_empire_id, new_planet_name, outcome (HELD / CONQUERED / BROKE_AWAY) | Belongs to Game and Turn; has many CombatParticipants |
 | **CombatParticipant** | id, combat_report_id, empire_id (NULL = neutral), stance (ATTACKS \| NEUTRAL \| DEFENDS), fighters, transporters, fighters_lost, transporters_lost, fled_to_home_planet | Belongs to CombatReport |
 | **SpyReport** | id, game_id, turn_id, empire_id, planet_number, snapshot_planet_turn_state_id | Belongs to Empire; points to the planet snapshot of the previous turn |
 | **GnpEntry** | id, game_id, turn_id, empire_id, planets, fuel_plants, ore_plants, rare_plants, fighter_yards, transporter_yards, pdu, stock_piles, fighters, transporters, gip, political_points, 12 × rank_…, gnp (average rank), position | Belongs to Game, Turn, Empire |

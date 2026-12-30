@@ -293,7 +293,7 @@ public class GalaxyMapService {
                 continue;
             }
             Known k = known.get(combat.getPlanetNumber());
-            k.owner = player(combat.getNewOwner() != null ? combat.getNewOwner() : combat.getOwner());
+            k.owner = player(combat.getOwnerAfter());
             k.name = names.get(combat.getPlanetNumber());
             k.lastSeen = turn;
             k.details = new GalaxyMap.Details(COMBAT_REPORT, turn, null, null, null, null, null, combat.getPdu(), null, null);

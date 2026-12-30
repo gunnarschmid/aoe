@@ -14,6 +14,7 @@ import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.Fleet;
 import com.nassoman.aoe.model.game.Game;
 import com.nassoman.aoe.model.game.GameTurn;
+import com.nassoman.aoe.model.report.CombatOutcome;
 import com.nassoman.aoe.model.report.CombatReport;
 import com.nassoman.aoe.model.report.CombatStance;
 import com.nassoman.aoe.model.user.AppUser;
@@ -219,6 +220,7 @@ class UC022SystemResolveCombat {
         assertThat(report.getParticipants()).extracting(p -> p.getStance()).containsExactlyInAnyOrder(
                 CombatStance.DEFENDS, CombatStance.ATTACKS);
         assertThat(report.getNewOwner().getPlayerNumber()).isEqualTo(2);
+        assertThat(report.getOutcome()).isEqualTo(CombatOutcome.CONQUERED);
         assertThat(jdbc.queryForObject("SELECT owner_empire_id FROM planet_turn_state WHERE turn_id = ? AND planet_number = 1",
                 Long.class, turn(1).getId())).isEqualTo(empire(2).getId());
         assertThat(jdbc.queryForObject("SELECT morale FROM planet_turn_state WHERE turn_id = ? AND planet_number = 1",
@@ -239,6 +241,25 @@ class UC022SystemResolveCombat {
     }
 
     @Test
+    void inTheEvaluation_aConquestByTheNeutralsIsReportedAsAConquest() {
+        startGame();
+        // A neutral fleet of 40 FI, 20 TR attacks Earth, Alpha's home (every empire has PV 0 to the neutrals).
+        jdbc.update("INSERT INTO fleet (game_id, turn_id, owner_empire_id, fighters, transporters, origin_planet, "
+                        + "destination_planet, turns_remaining) VALUES (?, ?, NULL, 40, 20, 17, 1, 0)",
+                game().getId(), turn(0).getId());
+
+        evaluateTurnOne();
+
+        CombatReport report = report(1);
+        assertThat(report.getOutcome()).isEqualTo(CombatOutcome.CONQUERED);
+        assertThat(report.getNewOwner()).isNull();
+        assertThat(report.getOwnerAfter()).as("the neutrals").isNull();
+        assertThat(jdbc.queryForObject("SELECT owner_empire_id FROM planet_turn_state WHERE turn_id = ? AND planet_number = 1",
+                Long.class, turn(1).getId())).isNull();
+        assertThat(newsBodies(NewsCategory.OWNERSHIP_CHANGE)).containsExactly("Earth falls to the neutrals.");
+    }
+
+    @Test
     void inTheEvaluation_observersOnlyScout() {
         startGame();
         fleetAt(2, 1, 5, 0); // PV 1: Bravo watches
@@ -250,6 +271,7 @@ class UC022SystemResolveCombat {
         assertThat(report.getParticipants()).extracting(p -> p.getStance() + ":" + p.getFightersLost())
                 .containsExactlyInAnyOrder("DEFENDS:0", "NEUTRAL:0");
         assertThat(report.getNewOwner()).isNull();
+        assertThat(report.getOutcome()).isEqualTo(CombatOutcome.HELD);
     }
 
     @Test

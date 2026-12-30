@@ -319,13 +319,13 @@ public class TurnReportService {
             if (!involved) {
                 continue;
             }
-            String result;
-            if (report.getNewOwner() != null) {
-                result = "Conquered by " + ownerLabel(report.getNewOwner(), rulers)
+            String result = switch (report.getOutcome()) {
+                case CONQUERED -> "Conquered by " + (report.getNewOwner() == null ? "the neutrals" : ownerLabel(report.getNewOwner(), rulers))
                         + (report.getNewPlanetName() == null ? "." : " and renamed " + report.getNewPlanetName() + ".");
-            } else {
-                result = "The planet stays with " + ownerLabel(report.getOwner(), rulers) + ".";
-            }
+                case BROKE_AWAY -> "The landing is repelled, but the population revolts: the planet breaks away from "
+                        + ownerLabel(report.getOwner(), rulers) + " and becomes neutral.";
+                case HELD -> "The planet stays with " + ownerLabel(report.getOwner(), rulers) + ".";
+            };
             List<TurnReport.Participant> participants = report.getParticipants().stream()
                     .sorted(Comparator.comparing(CombatParticipant::getStance))
                     .map(p -> new TurnReport.Participant(ownerLabel(p.getEmpire(), rulers),

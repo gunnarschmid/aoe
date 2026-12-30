@@ -86,7 +86,7 @@ For each planet, after movement there are fleets of empires other than the owner
 | BR-05 | FM% −1 per own FI lost, +1 per enemy FI destroyed, +1 per space combat won, −1 per one lost; TM% −1 per TR lost, +1 per PDU destroyed. Both stay within 50–150. |
 | BR-06 | A planet without a fighting fleet loses air superiority (§7.8). |
 | BR-07 | Ownership changes are published in the Galactic Media as "(planet name) falls to (ruler name)". |
-| BR-08 | The combat report lists the planet, owner, PDU, AS/AF, DS/DF, landing AS/DS, and per empire: stance (attacks / is neutral / defends), FI, TR, (−FI), (−TR), fled ships, and the new owner if it changed. |
+| BR-08 | The combat report lists the planet, owner, PDU, AS/AF, DS/DF, landing AS/DS, and per empire: stance (attacks / is neutral / defends), FI, TR, (−FI), (−TR), fled ships, and the result for the planet, which matches the Galactic Media (BR-07): it stays with its owner, it is conquered by the new owner (the neutrals included), or, after a repelled landing, the population revolts and it breaks away to the neutrals. |
 
 ---
 

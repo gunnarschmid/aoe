@@ -20,6 +20,7 @@ import com.nassoman.aoe.model.game.Game;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.game.PlanetTurnState;
 import com.nassoman.aoe.model.game.TurnStatus;
+import com.nassoman.aoe.model.report.CombatOutcome;
 import com.nassoman.aoe.model.report.CombatParticipant;
 import com.nassoman.aoe.model.report.CombatReport;
 import com.nassoman.aoe.model.report.CombatStance;
@@ -281,6 +282,28 @@ class UC012PlayerViewTurnReport extends SpringBrowserlessTest {
         });
         navigate("games/" + gameNumber + "/report", TurnReportView.class);
         assertThat(tabLabels()).contains("Combat");
+    }
+
+    @Test
+    void mainFlow_step8_theCombatResultMatchesTheGalacticMedia() {
+        inGame(game -> {
+            GameTurn turn0 = turn(game, 0);
+            CombatReport conquest = combat(game, turn0, 9, empire(game, 1), empire(game, 4));
+            conquest.setOutcome(CombatOutcome.CONQUERED);
+            conquest.setNewOwner(empire(game, 4));
+            combats.save(conquest);
+            CombatReport neutrals = combat(game, turn0, 1, empire(game, 1), null);   // "Earth falls to the neutrals."
+            neutrals.setOutcome(CombatOutcome.CONQUERED);
+            combats.save(neutrals);
+            CombatReport revolution = combat(game, turn0, 3, empire(game, 1), empire(game, 2)); // "Revolution on …!"
+            revolution.setOutcome(CombatOutcome.BROKE_AWAY);
+            combats.save(revolution);
+        });
+
+        assertThat(report(null).combats()).extracting(TurnReport.Combat::result).containsExactlyInAnyOrder(
+                "Conquered by Ruler 4.",
+                "Conquered by the neutrals.",
+                "The landing is repelled, but the population revolts: the planet breaks away from Ruler 1 and becomes neutral.");
     }
 
     @Test

@@ -31,6 +31,7 @@ import com.nassoman.aoe.model.orders.RelationOrder;
 import com.nassoman.aoe.model.orders.RenameOrder;
 import com.nassoman.aoe.model.orders.RenameTarget;
 import com.nassoman.aoe.model.report.SpyReport;
+import com.nassoman.aoe.model.report.CombatOutcome;
 import com.nassoman.aoe.model.report.CombatParticipant;
 import com.nassoman.aoe.model.report.CombatReport;
 import com.nassoman.aoe.model.report.CombatStance;
@@ -821,6 +822,7 @@ public class TurnEngine {
                 planet.setMorale(Economy.CONQUERED_MORALE);
                 planet.setNeutralStrategy(conqueror == null ? strategies.forPlanet(game.getNeutralStrategy(), random) : null);
                 report.setNewOwner(conqueror);
+                report.setOutcome(CombatOutcome.CONQUERED);
                 preemptiveRenames.getOrDefault(planet.getPlanetNumber(), List.of()).stream()
                         .filter(r -> same(r.getOrderSheet().getEmpire(), conqueror)).findFirst()
                         .ifPresent(r -> planet.setName(r.getNewName())); // UC-017 BR-03: the news already uses it
@@ -832,6 +834,7 @@ public class TurnEngine {
                 pduLost += revolt(planet);
                 if (planet.getPdu() == 0 && owner != null) {
                     becomeNeutral(planet);
+                    report.setOutcome(CombatOutcome.BROKE_AWAY);
                     publish(NewsCategory.REVOLUTION, "Revolution on " + planet.getName() + "! The planet breaks away from "
                             + ruler(owner) + ".");
                 }
