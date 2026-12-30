@@ -471,6 +471,36 @@ class UC034GmAssignBots extends SpringBrowserlessTest {
     }
 
     @Test
+    void br04_aBotBuildsThePduMissingUpToHomeDefenceFirst_soThatAConquestDoesNotRevolt() {
+        start(PLAYERS, List.of("BALANCED", "CONQUEROR", "BUILDER"));
+        int bot = jdbc.queryForObject("SELECT player_number FROM empire WHERE game_id = ? AND bot_type = 'CONQUEROR'",
+                Integer.class, game().getId());
+        // Two planets just conquered by the bot, without PDU: a small one (one PDU is most of its
+        // workforce) and one whose HD costs more than 40 % of its workforce.
+        List<Integer> planets = jdbc.queryForList("SELECT planet_number FROM planet_turn_state WHERE turn_id = "
+                + "(SELECT id FROM game_turn WHERE game_id = ? AND turn_number = 0) AND owner_empire_id IS NULL "
+                + "AND (workforce BETWEEN 15 AND 39 OR (home_defense * 15 > workforce * 0.4 AND workforce > 40)) "
+                + "ORDER BY workforce", Integer.class, game().getId());
+        int small = planets.getFirst();
+        int large = planets.getLast();
+        jdbc.update("UPDATE planet_turn_state SET owner_empire_id = (SELECT id FROM empire WHERE game_id = ? AND player_number = ?), "
+                + "pdu = 0, morale = 50, neutral_strategy = NULL WHERE turn_id = (SELECT id FROM game_turn WHERE game_id = ? "
+                + "AND turn_number = 0) AND planet_number IN (?, ?)", game().getId(), bot, game().getId(), small, large);
+        jdbc.update("DELETE FROM order_sheet WHERE empire_id IN (SELECT id FROM empire WHERE bot_type IS NOT NULL)");
+        jdbc.update("DELETE FROM rename_order");
+        runner.playAfterCommit(gameNumber);
+        runner.awaitIdle();
+
+        for (int planet : List.of(small, large)) {
+            int hd = sql1("SELECT home_defense FROM planet_turn_state WHERE planet_number = ? AND turn_id = "
+                    + "(SELECT id FROM game_turn WHERE game_id = ? AND turn_number = 0)", planet, game().getId());
+            assertThat(sql1("SELECT p.pdu FROM production_order p JOIN order_sheet s ON s.id = p.order_sheet_id "
+                    + "JOIN empire e ON e.id = s.empire_id WHERE e.game_id = ? AND e.player_number = ? AND p.planet_number = ?",
+                    game().getId(), bot, planet)).as("planet " + planet + ": at least HD").isGreaterThanOrEqualTo(hd);
+        }
+    }
+
+    @Test
     void br08_theSameReportGivesTheSameOrders() {
         start(PLAYERS, List.of("BALANCED", "CONQUEROR", "BUILDER"));
         List<String> first = botOrders();

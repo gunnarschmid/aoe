@@ -284,10 +284,14 @@ abstract class StandardBot implements BotType {
             int a = stock.workforce();
             double pr = planet.productionRate().doubleValue();
 
-            // PDU: never below HD, which would let the planet revolt.
-            int pdu = stock.homeDefense() + style.extraPdu + (known.threatened(planet.number()) ? 2 : 0) + (home ? 1 : 0)
-                    - stock.pdu();
-            pdu = Math.max(0, Math.min(pdu, (int) (a * 0.4) / ProductionItem.PDU.workforce()));
+            // PDU: never below HD, which would let the planet revolt (UC-021 step 6), so the PDU missing up to HD
+            // come first, whatever they cost; a freshly conquered planet has none left. Only the PDU above HD
+            // stay within 40 % of the workforce.
+            int cost = ProductionItem.PDU.workforce();
+            int missing = Math.max(0, stock.homeDefense() - stock.pdu());
+            int wanted = Math.max(0, stock.homeDefense() + style.extraPdu + (known.threatened(planet.number()) ? 2 : 0)
+                    + (home ? 1 : 0) - stock.pdu());
+            int pdu = Math.min(Math.min(wanted, Math.max(missing, (int) (a * 0.4) / cost)), a / cost);
             amounts.put(ProductionItem.PDU, pdu);
             a -= pdu * ProductionItem.PDU.workforce();
 
