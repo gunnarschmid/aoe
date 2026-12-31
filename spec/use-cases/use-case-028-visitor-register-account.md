@@ -130,8 +130,8 @@ The visitor clicks "Create account" on the login page (`/login`) or the sign-up 
 **Condition:** An admin opens the admin settings page.
 
 1. System shows the current state of "registration open" as a toggle.
-2. Admin switches it and saves.
-3. System stores the new value; it applies immediately to the sign-up page, the login-page link and the landing-page button.
+2. Admin switches it.
+3. System stores the new value at once, without a separate save step, and confirms it in a notification; it applies immediately to the sign-up page, the login-page link and the landing-page button.
 4. Use case ends.
 
 ---
@@ -180,7 +180,7 @@ Test class: `src/test/java/com/nassoman/aoe/usecases/uc028_visitor_register_acco
 - **Confirmation page:** shows one of "Account confirmed", "Link expired" (with "Send a new link"), "Already confirmed" or "Link not valid", each with the matching button.
 - **Login page (UC-001):** gets a "Create account" link, visible only while registration is open.
 - **Landing page:** a public start page with a prominent "Create account" button (visible only while registration is open) and a link to the login page.
-- **Admin settings page:** a toggle "Registration open" with a save button.
+- **Admin settings page:** a toggle "Registration open" that saves as soon as it is switched (no save button, so the toggle never shows a state that is not in effect).
 - **Technology:** all pages are Vaadin Flow views, like the login page.
 
 | Page | Access |

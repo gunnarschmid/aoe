@@ -415,10 +415,10 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
         navigate(AdminSettingsView.class);
         Switch registrationOpen = $(Switch.class).withLabel("Registration open").single();
         assertThat(registrationOpen.getValue()).isTrue();
+        assertThat($(Button.class).withText("Save").exists()).as("no separate save step to forget").isFalse();
         registrationOpen.setValue(false);
-        test($(Button.class).withText("Save").single()).click();
 
-        assertThat(test($(Notification.class).single()).getText()).isEqualTo("Settings saved");
+        assertThat(test($(Notification.class).single()).getText()).isEqualTo(AdminSettingsView.SAVED_CLOSED);
         assertThat(settings.isRegistrationOpen()).isFalse();
         AppSetting setting = settingsRepository.findById(AppSetting.REGISTRATION_OPEN).orElseThrow();
         assertThat(setting.getUpdatedAt()).isNotNull();
@@ -437,9 +437,9 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
 
         navigate(AdminSettingsView.class);
         $(Switch.class).withLabel("Registration open").single().setValue(true);
-        test($(Button.class).withText("Save").single()).click();
 
         assertThat(settings.isRegistrationOpen()).isTrue();
+        assertThat(test($(Notification.class).single()).getText()).isEqualTo(AdminSettingsView.SAVED_OPEN);
     }
 
     @Test
