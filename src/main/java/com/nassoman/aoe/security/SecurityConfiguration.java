@@ -32,10 +32,14 @@ public class SecurityConfiguration {
      */
     static final String[] BROWSER_ICONS = {"/apple-touch-icon*"};
 
+    /** The web fonts of the theme (styles.css): the public pages need them too. */
+    static final String FONTS = "/fonts/**";
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         // Before the Vaadin configurer, which ends the rules with "any other request".
-        http.authorizeHttpRequests(auth -> auth.requestMatchers(BROWSER_ICONS).permitAll());
+        http.authorizeHttpRequests(auth -> auth.requestMatchers(BROWSER_ICONS).permitAll()
+                .requestMatchers(FONTS).permitAll());
         http.with(VaadinSecurityConfigurer.vaadin(), configurer -> configurer
                 // After a logout: the login page with its note (UC-009 Main Flow step 3).
                 .loginView(LoginView.class, "/login?" + LoginView.LOGGED_OUT)

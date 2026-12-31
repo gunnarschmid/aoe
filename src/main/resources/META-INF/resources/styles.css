@@ -1,3 +1,95 @@
+/* ==========================================================================
+   Command console theme: dark only (see spec/design-system.md)
+   Deep-space navy, console cyan for actions, signal amber for what needs the
+   player's attention, Oxanium for the bridge readouts and headings.
+   ========================================================================== */
+
+/* Oxanium (SIL Open Font License, see fonts/OFL-Oxanium.txt), served by the application itself */
+@font-face {
+    font-family: 'Oxanium';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 200 800;
+    src: url(fonts/oxanium-latin-ext-wght-normal.woff2) format('woff2-variations');
+    unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: 'Oxanium';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 200 800;
+    src: url(fonts/oxanium-latin-wght-normal.woff2) format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+        U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+html {
+    color-scheme: dark;
+
+    /* Base colours: everything else in Aura is computed from these */
+    --aoe-void: #070c15;          /* space behind everything */
+    --aoe-hull: #0d1522;          /* the page tone panels are lifted from */
+    --aoe-console: #3ecfc7;       /* console cyan: actions, focus, selection */
+    --aoe-signal: #f2a63b;        /* signal amber: orders due, warnings */
+    --aoe-readout: #d6e3ee;       /* main text */
+
+    --aura-background-color-dark: var(--aoe-hull);
+    --aura-neutral-dark: var(--aoe-readout);
+    --aura-accent-color-dark: var(--aoe-console);
+    --aura-orange: var(--aoe-signal);
+    --aura-contrast-level: 1.5;
+    --aura-base-radius: 2;
+
+    --aoe-font-display: 'Oxanium', var(--aura-font-family-instrument-sans);
+
+    /* A still starfield over a faint nebula: stars scattered over three tiles of different,
+       coprime sizes, so no pattern repeats visibly, and two soft glows. */
+    --aura-app-background:
+        radial-gradient(1.1px 1.1px at 115px 238px, rgb(214 227 238 / 0.56), transparent 70%),
+        radial-gradient(1.1px 1.1px at 47px 262px, rgb(214 227 238 / 0.5), transparent 70%),
+        radial-gradient(1.1px 1.1px at 24px 228px, rgb(255 255 255 / 0.37), transparent 70%),
+        radial-gradient(1.2px 1.2px at 152px 202px, rgb(214 227 238 / 0.51), transparent 70%),
+        radial-gradient(1.2px 1.2px at 159px 7px, rgb(255 255 255 / 0.37), transparent 70%),
+        radial-gradient(1.1px 1.1px at 48px 123px, rgb(190 235 232 / 0.54), transparent 70%),
+        radial-gradient(1.5px 1.5px at 225px 302px, rgb(190 235 232 / 0.61), transparent 70%),
+        radial-gradient(1.4px 1.4px at 255px 2px, rgb(190 235 232 / 0.59), transparent 70%),
+        radial-gradient(1.6px 1.6px at 208px 282px, rgb(190 235 232 / 0.7), transparent 70%),
+        radial-gradient(1.3px 1.3px at 161px 117px, rgb(255 255 255 / 0.46), transparent 70%),
+        radial-gradient(1.5px 1.5px at 205px 55px, rgb(255 255 255 / 0.57), transparent 70%),
+        radial-gradient(1.4px 1.4px at 433px 350px, rgb(255 255 255 / 0.61), transparent 70%),
+        radial-gradient(2.0px 2.0px at 240px 192px, rgb(255 255 255 / 0.67), transparent 70%),
+        radial-gradient(1.5px 1.5px at 289px 322px, rgb(190 235 232 / 0.75), transparent 70%),
+        radial-gradient(1.6px 1.6px at 44px 159px, rgb(255 255 255 / 0.84), transparent 70%),
+        radial-gradient(ellipse 60% 45% at 85% 0%, rgb(62 207 199 / 0.09), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 0% 100%, rgb(242 166 59 / 0.05), transparent 70%),
+        var(--aoe-void);
+    background-size:
+        239px 263px, 239px 263px, 239px 263px, 239px 263px,
+        239px 263px, 239px 263px, 347px 331px, 347px 331px,
+        347px 331px, 347px 331px, 347px 331px, 461px 433px,
+        461px 433px, 461px 433px, 461px 433px, 100% 100%,
+        100% 100%, auto;
+    background-attachment: fixed;
+}
+
+/* Headings and readouts speak the console's typeface; running text stays in Instrument Sans. */
+h1, h2, h3,
+vaadin-login-form::part(form-title),
+vaadin-dialog::part(title),
+vaadin-confirm-dialog::part(title) {
+    font-family: var(--aoe-font-display);
+    letter-spacing: 0.01em;
+}
+
+h1 {
+    font-weight: 600;
+}
+
+h2, h3 {
+    font-weight: 500;
+}
+
 /* Standalone pages (start page, login, sign-up, settings): see ui/PublicPage.java */
 .public-page {
     box-sizing: border-box;
@@ -15,6 +107,22 @@
     display: flex;
     flex-direction: column;
     gap: var(--vaadin-gap-m);
+    /* The console deck: a solid pane behind the content, so the stars stay around it and never
+       behind text. Drawn with spread shadows, so it adds no padding and moves nothing. */
+    border-radius: var(--vaadin-radius-l);
+    background: var(--aoe-hull);
+    box-shadow:
+        0 0 0 var(--vaadin-padding-l) var(--aoe-hull),
+        0 0 0 calc(var(--vaadin-padding-l) + 1px) var(--vaadin-border-color-secondary),
+        0 24px 60px 10px rgb(0 0 0 / 0.55);
+}
+
+/* On a phone the deck fills the screen: no frame and no corners to be cut off at its edges. */
+@media (max-width: 40rem) {
+    .public-page-column {
+        border-radius: 0;
+        box-shadow: 0 0 0 var(--vaadin-padding-l) var(--aoe-hull);
+    }
 }
 
 .public-page-column-wide {
@@ -136,12 +244,12 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 
 /* BR-03: orders are due. An inset shadow, so the content does not shift. */
 .dashboard-game.orders-due {
-    box-shadow: inset 4px 0 0 var(--aura-accent-color);
+    box-shadow: inset 3px 0 0 var(--aoe-signal);
 }
 
 .dashboard-game.orders-due:hover,
 .dashboard-game.orders-due:focus-visible {
-    box-shadow: inset 4px 0 0 var(--aura-accent-color), var(--aura-shadow-s);
+    box-shadow: inset 3px 0 0 var(--aoe-signal), var(--aura-shadow-s);
 }
 
 .dashboard-game-head {
@@ -152,6 +260,7 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 }
 
 .dashboard-game-title {
+    font-family: var(--aoe-font-display);
     font-weight: 600;
     font-size: var(--aura-font-size-l);
 }
@@ -169,8 +278,8 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     font-size: var(--aura-font-size-s);
     font-weight: 600;
     white-space: nowrap;
-    background: var(--aura-accent-surface);
-    color: var(--aura-accent-text-color);
+    background: rgb(242 166 59 / 0.14);
+    color: var(--aoe-signal);
 }
 
 .dashboard-game-facts {
@@ -206,6 +315,7 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 }
 
 .dashboard-fact-value {
+    font-family: var(--aoe-font-display);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
@@ -1271,7 +1381,8 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     flex-direction: column;
     padding: var(--vaadin-padding-s) var(--vaadin-padding-m);
     border-radius: var(--vaadin-radius-m);
-    background: var(--vaadin-background-container);
+    border: 1px solid var(--vaadin-border-color-secondary);
+    background: rgb(7 12 21 / 0.55);
 }
 
 .turn-report-stat-label {
@@ -1281,8 +1392,10 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 }
 
 .turn-report-stat-value {
-    font-size: var(--aura-font-size-l);
+    font-family: var(--aoe-font-display);
+    font-size: var(--aura-font-size-xl);
     font-weight: 600;
+    color: var(--aura-accent-text-color);
     font-variant-numeric: tabular-nums;
 }
 
@@ -1464,12 +1577,30 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     color: var(--vaadin-text-color-secondary);
 }
 
+/* The bridge bar: the wordmark with an orbit glyph, on a hairline that fades out to the right */
 .public-page-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--vaadin-gap-s);
+    padding-bottom: var(--vaadin-padding-s);
+    font-family: var(--aoe-font-display);
+    font-size: var(--aura-font-size-l);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    font-size: 0.8125rem;
-    color: var(--vaadin-text-color-secondary);
+    letter-spacing: 0.08em;
+    color: var(--vaadin-text-color);
+    border-bottom: 1px solid transparent;
+    border-image: linear-gradient(90deg, var(--aura-accent-color), transparent 70%) 1;
+}
+
+.public-page-brand::before {
+    content: "";
+    flex-shrink: 0;
+    width: 0.9em;
+    height: 0.9em;
+    border-radius: 50%;
+    border: 1.5px solid var(--aura-accent-color);
+    background: radial-gradient(circle, var(--aura-accent-color) 0 22%, transparent 26%);
+    box-shadow: 0 0 6px rgb(62 207 199 / 0.45);
 }
 
 .public-page-column h1,
@@ -1678,34 +1809,35 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
 }
 
 /* Galaxy map (UC-035) */
-/* BR-04: one fixed colour per player number (validated categorical palette, fixed order), grey for
-   neutral. --on-owner-N is the ink for the planet number on that colour. */
+/* BR-04: one fixed colour per player number (validated categorical palette, fixed order, its
+   dark-surface steps; all pass on #0d1522), grey for neutral. --on-owner is the ink for the planet
+   number on that colour: the dark ink has at least 5:1 on every one. */
 .galaxy-map {
-    --owner-0: #b4b4b4;
-    --owner-1: #257de0;
-    --owner-2: #f47230;
-    --owner-3: #00b894;
-    --owner-4: #f2a600;
-    --owner-5: #ee7fac;
-    --owner-6: #008a17;
-    --owner-7: #6a4ce2;
-    --owner-8: #ec4647;
-    --on-dark: #ffffff;
-    --on-light: #191919;
+    --owner-0: #9aa5b1;
+    --owner-1: #338ced;
+    --owner-2: #e76624;
+    --owner-3: #00a888;
+    --owner-4: #d28e05;
+    --owner-5: #e24d8b;
+    --owner-6: #0aac23;
+    --owner-7: #9887ef;
+    --owner-8: #eb6263;
+    --on-owner-ink: #0b111b;
     display: flex;
     flex-direction: column;
     gap: var(--vaadin-gap-s);
 }
 
-.galaxy-map .owner-0 { --owner: var(--owner-0); --on-owner: var(--on-light); }
-.galaxy-map .owner-1 { --owner: var(--owner-1); --on-owner: var(--on-dark); }
-.galaxy-map .owner-2 { --owner: var(--owner-2); --on-owner: var(--on-light); }
-.galaxy-map .owner-3 { --owner: var(--owner-3); --on-owner: var(--on-light); }
-.galaxy-map .owner-4 { --owner: var(--owner-4); --on-owner: var(--on-light); }
-.galaxy-map .owner-5 { --owner: var(--owner-5); --on-owner: var(--on-light); }
-.galaxy-map .owner-6 { --owner: var(--owner-6); --on-owner: var(--on-dark); }
-.galaxy-map .owner-7 { --owner: var(--owner-7); --on-owner: var(--on-dark); }
-.galaxy-map .owner-8 { --owner: var(--owner-8); --on-owner: var(--on-light); }
+.galaxy-map [class*="owner-"] { --on-owner: var(--on-owner-ink); }
+.galaxy-map .owner-0 { --owner: var(--owner-0); }
+.galaxy-map .owner-1 { --owner: var(--owner-1); }
+.galaxy-map .owner-2 { --owner: var(--owner-2); }
+.galaxy-map .owner-3 { --owner: var(--owner-3); }
+.galaxy-map .owner-4 { --owner: var(--owner-4); }
+.galaxy-map .owner-5 { --owner: var(--owner-5); }
+.galaxy-map .owner-6 { --owner: var(--owner-6); }
+.galaxy-map .owner-7 { --owner: var(--owner-7); }
+.galaxy-map .owner-8 { --owner: var(--owner-8); }
 
 .galaxy-map-toolbar {
     display: flex;
@@ -1743,7 +1875,7 @@ aoe-galaxy-map.galaxy-map-canvas {
     display: block;
     border: 1px solid var(--vaadin-border-color-secondary);
     border-radius: var(--vaadin-radius-m);
-    background: var(--vaadin-background-color);
+    background: var(--aoe-void);
     overflow: hidden;
     touch-action: none;
     user-select: none;

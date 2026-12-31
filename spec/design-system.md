@@ -8,6 +8,25 @@
 
 - **Base theme:** Vaadin Aura
 - **Custom CSS:** `src/main/resources/META-INF/resources/styles.css`
+- **Look:** a starship's command console, **dark only** (`color-scheme: dark`). Deep-space navy
+  behind everything with a still starfield and a faint nebula; the content sits on a solid console
+  deck (the `.public-page-column`), so stars never show behind text. Console cyan marks actions,
+  focus and selection; signal amber marks what needs the player's attention (orders due, warnings).
+- **Theme tokens** (top of `styles.css`, on `html`); Aura computes everything else from them:
+
+  | Token | Value | Role |
+  |-------|-------|------|
+  | `--aoe-void` | `#070c15` | Space: page background, the galaxy map canvas |
+  | `--aoe-hull` | `#0d1522` | Console deck; `--aura-background-color-dark` |
+  | `--aoe-console` | `#3ecfc7` | Console cyan; `--aura-accent-color-dark` |
+  | `--aoe-signal` | `#f2a63b` | Signal amber; `--aura-orange` |
+  | `--aoe-readout` | `#d6e3ee` | Main text; `--aura-neutral-dark` |
+
+  `--aura-contrast-level: 1.5` and `--aura-base-radius: 2` (tighter, engineered corners).
+- **Typefaces:** **Oxanium** (`--aoe-font-display`, self-hosted under `fonts/`, SIL OFL) for the
+  brand, headings, dialog titles and readout numbers; Aura's Instrument Sans for running text.
+- **Galaxy map:** the empire colours are the dark-surface steps of the validated categorical
+  palette (all clear 3:1 on the deck), with dark ink for the planet numbers.
 
 **Aura and Lumo are two different, incompatible design systems.** This project uses **Aura**. Do not use `--lumo-*` CSS variables — they belong to the Lumo theme and must not be mixed with Aura. Use `--aura-*` variables for Aura-specific properties (typography, shadows) and `--vaadin-*` variables for base properties shared across all themes (spacing, radius, colors).
 
