@@ -127,9 +127,11 @@ class UC001PlayerLogin extends SpringBrowserlessTest {
         users.save(account("Boss", "boss@example.org", Role.ADMIN, true, true));
         MockHttpSession session = new MockHttpSession();
 
-        // Safari fetches these by itself while the login page is open. They pass security
+        // Safari fetches these by itself while the login page is open, and the app's own icons
+        // show on the login page too (Application.configurePage). They pass security
         // (behind it MockMvc has no Vaadin servlet to answer with 404) and are not remembered.
-        for (String icon : new String[] {"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"}) {
+        for (String icon : new String[] {"/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/favicon.ico",
+                "/icons/favicon.svg", "/icons/apple-touch-icon.png"}) {
             assertThatThrownBy(() -> mvc().perform(get(icon).session(session)))
                     .as(icon + " is not sent to the login page").hasMessageContaining("springServlet");
         }

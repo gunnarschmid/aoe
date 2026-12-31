@@ -145,3 +145,23 @@ Aura computes gap and padding from `--aura-base-size` (unitless, range 12–24).
 - **Tablet** (640–1024px): Two-column grid, side-by-side content
 - **Desktop** (> 1024px): Multi-column grid, admin grid+form side by side
 
+
+## 7. Icon
+
+The app icon repeats the brand mark beside "Ashes of Empire" on every page: a console-cyan
+(`#3ecfc7`) world in its ring on the hull tone (`#0d1522`), with a signal-amber (`#f2a63b`)
+moon, the colour of "orders due". The rounded square keeps it readable on light and dark
+browser tabs down to 16 px.
+
+| File (`META-INF/resources`) | Use |
+|------|-----|
+| `favicon.ico` | 16, 32 and 48 px: Safari, and browsers that fetch it on their own |
+| `icons/favicon.svg` | Browser tab in browsers with SVG icons, any size (the source of the others) |
+| `icons/apple-touch-icon.png` | Home screens, 180 × 180, square (iOS rounds it) |
+
+`Application.configurePage` links them, the ICO first with `sizes="32x32"` (Safari may not show
+SVG icons and does not fall back from them), with `theme-color` set to the space tone (`#070c15`).
+Safari keeps icons in a cache of its own per domain, ignoring the port: after a change on
+`localhost`, empty `~/Library/Safari/Favicon Cache/` or check in a private window.
+The files are public (`SecurityConfiguration.BROWSER_ICONS`), so the login page shows the icon
+too. When the SVG changes, render the PNGs and the ICO from it again.

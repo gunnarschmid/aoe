@@ -26,11 +26,12 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfiguration {
 
     /**
-     * Icons that browsers fetch on their own, such as Safari's touch icons. They are public,
+     * Icons that browsers fetch on their own, such as Safari's touch icons, and the app's own
+     * icons (Application.configurePage), which the login page shows too. They are public,
      * so a missing one is a plain 404: otherwise the request is sent to the login page and
      * remembered as the page to show after login (UC-001 Main Flow step 6).
      */
-    static final String[] BROWSER_ICONS = {"/apple-touch-icon*"};
+    static final String[] BROWSER_ICONS = {"/apple-touch-icon*", "/favicon.ico", "/icons/**"};
 
     /** The web fonts of the theme (styles.css): the public pages need them too. */
     static final String FONTS = "/fonts/**";
