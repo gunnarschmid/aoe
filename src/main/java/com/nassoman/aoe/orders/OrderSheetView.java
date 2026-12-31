@@ -1,7 +1,5 @@
 package com.nassoman.aoe.orders;
 
-import com.nassoman.aoe.seats.SeatService;
-import com.nassoman.aoe.seats.SeatResult;
 import com.nassoman.aoe.model.orders.PoliticalPointsAction;
 import com.nassoman.aoe.model.orders.RenameTarget;
 import com.nassoman.aoe.home.StartView;
@@ -63,12 +61,10 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     public static final String SAVE_FAILED = "orders.sheet.saveFailed";
     public static final String HAS_ERRORS = "orders.sheet.hasErrors";
     public static final String NOT_AVAILABLE = "orders.sheet.notAvailable";
-    static final String LEAVE_TEXT = "orders.sheet.leaveText";
     /** UC-020 AF-2; {0} is the time of the early evaluation. */
     public static final String EARLY = "orders.sheet.early";
 
     private final OrderSheetService service;
-    private final SeatService seats;
     private final AuthenticationContext authentication;
     private final Div banner = new Div();
     private final Div summary = new Div();
@@ -86,9 +82,8 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private int gameNumber;
     private String title;
 
-    public OrderSheetView(OrderSheetService service, SeatService seats, AuthenticationContext authentication) {
+    public OrderSheetView(OrderSheetService service, AuthenticationContext authentication) {
         this.service = service;
-        this.seats = seats;
         this.authentication = authentication;
         useWideColumn();
         addClassName("turn-report-page");
@@ -196,9 +191,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         Div links = new Div(new RouterLink(getTranslation("orders.sheet.turnReport"), TurnReportView.class,
                 TurnReportView.latest(gameNumber)), new RouterLink(getTranslation("common.backToStart"), StartView.class));
         links.addClassName("order-footer-links");
-        Button leave = new Button(getTranslation("orders.sheet.leaveGame"), e -> confirmLeave()); // UC-024 AF-1
-        leave.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.ERROR);
-        Div buttons = new Div(leave, new Button(getTranslation("common.logOut"), e -> authentication.logout())); // UC-009 BR-03
+        Div buttons = new Div(new Button(getTranslation("common.logOut"), e -> authentication.logout())); // UC-009 BR-03
         buttons.addClassName("order-footer-buttons");
         Div footer = new Div(links, buttons);
         footer.addClassName("public-page-footer");
@@ -539,25 +532,6 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             }
         }
         reload();
-    }
-
-    /** UC-024 AF-1, BR-02: the player leaves at once, without a reason. */
-    private void confirmLeave() {
-        ConfirmDialog dialog = new ConfirmDialog(getTranslation("orders.sheet.leaveTitle", gameNumber), getTranslation(LEAVE_TEXT),
-                getTranslation("orders.sheet.leave"), e -> {
-            SeatResult result = seats.leave(gameNumber, username());
-            switch (result) {
-                case SeatResult.Done done -> {
-                    notify(done.message(), false);
-                    getUI().ifPresent(ui -> ui.navigate(StartView.class));
-                }
-                case SeatResult.Rejected rejected -> notify(rejected.message(), true);
-                case SeatResult.NotFound ignored -> getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
-            }
-        });
-        dialog.setConfirmButtonTheme("error primary");
-        dialog.setCancelable(true);
-        dialog.open();
     }
 
     private void reload() {

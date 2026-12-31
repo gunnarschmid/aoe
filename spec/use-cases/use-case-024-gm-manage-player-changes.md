@@ -146,10 +146,10 @@ Decisions where the rules are silent (2026-12-23):
 ## UI Surface
 
 - GM players page: seats with user, status, NMR counter, "Remove", "Offer to stand-by" and "Withdraw offer" (with confirmation) actions.
-- Player: "Leave game" action with confirmation; stand-by offer card (accept / decline) with "Answer by <date>".
+- Player: "Leave game" on the game's card on the start page, for running games the player still rules, with confirmation (moved from the order sheet on 2026-12-31); stand-by offer card (accept / decline) with "Answer by <date>".
 
 | Page | Access |
 |------|--------|
 | Game players (`/games/{gameNumber}/admin`, the Empires table) | Game master of the game (the admin reads only) |
 | Stand-by offer (start page `/`) | Authenticated (offered player) |
-| Leave game (order sheet `/games/{gameNumber}/orders`) | Authenticated player (own empire) |
+| Leave game (game card on the start page `/`) | Authenticated player (own empire) |

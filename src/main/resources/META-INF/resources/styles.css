@@ -223,33 +223,52 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     gap: var(--vaadin-gap-s);
 }
 
+/* A game's card: the link to its latest report, and below it the actions of a running game
+   (UC-024 AF-1), which can't sit inside the link. */
+.dashboard-game-box {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--vaadin-border-color-secondary);
+    border-radius: var(--vaadin-radius-l);
+    background: var(--aura-surface-color);
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dashboard-game-box:has(> .dashboard-game:hover),
+.dashboard-game-box:has(> .dashboard-game:focus-visible) {
+    border-color: var(--aura-accent-border-color);
+    box-shadow: var(--aura-shadow-s);
+}
+
 .dashboard-game {
     display: flex;
     flex-direction: column;
     gap: var(--vaadin-gap-xs);
     padding: var(--vaadin-padding-m);
-    border: 1px solid var(--vaadin-border-color-secondary);
-    border-radius: var(--vaadin-radius-l);
-    background: var(--aura-surface-color);
+    border-radius: inherit;
     color: var(--vaadin-text-color);
     text-decoration: none;
-    transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.dashboard-game:hover,
 .dashboard-game:focus-visible {
-    border-color: var(--aura-accent-border-color);
-    box-shadow: var(--aura-shadow-s);
+    outline: none;
 }
 
 /* BR-03: orders are due. An inset shadow, so the content does not shift. */
-.dashboard-game.orders-due {
+.dashboard-game-box.orders-due {
     box-shadow: inset 3px 0 0 var(--aoe-signal);
 }
 
-.dashboard-game.orders-due:hover,
-.dashboard-game.orders-due:focus-visible {
+.dashboard-game-box.orders-due:has(> .dashboard-game:hover),
+.dashboard-game-box.orders-due:has(> .dashboard-game:focus-visible) {
     box-shadow: inset 3px 0 0 var(--aoe-signal), var(--aura-shadow-s);
+}
+
+.dashboard-game-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: calc(-1 * var(--vaadin-padding-m));
+    padding: 0 var(--vaadin-padding-s) var(--vaadin-padding-s);
 }
 
 .dashboard-game-head {

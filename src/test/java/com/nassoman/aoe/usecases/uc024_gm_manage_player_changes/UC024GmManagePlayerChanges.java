@@ -220,11 +220,18 @@ class UC024GmManagePlayerChanges extends SpringBrowserlessTest {
     @Test
     void af1_thePlayerLeaves() {
         service.saveRelation(gameNumber, "Alpha", 2, 2);
+        // the order sheet no longer offers it: "Leave game" is on the game's card on the start page
         openOrders();
+        assertThat($(Button.class).withText("Leave game").exists()).isFalse();
+
+        navigate(StartView.class);
         test($(Button.class).withText("Leave game").single()).click();
-        test($(ConfirmDialog.class).single()).confirm();
+        ConfirmDialog dialog = $(ConfirmDialog.class).single();
+        assertThat(dialog.getElement().getProperty("header")).isEqualTo("Leave game " + gameNumber + ", \"" + game().getName() + "\"?");
+        test(dialog).confirm();
 
         assertThat(getCurrentView()).isInstanceOf(StartView.class);
+        assertThat($(Button.class).withText("Leave game").exists()).as("the game left the dashboard").isFalse();
         assertThat(sqlText("SELECT status FROM empire WHERE id = ?", empireId(1))).isEqualTo("VACANT");
         assertThat(service.state(gameNumber, "Alpha")).isEmpty();
         assertThat(news(0)).contains("Ruler 1 has left the game. The empire waits for a new ruler.");
@@ -455,6 +462,21 @@ class UC024GmManagePlayerChanges extends SpringBrowserlessTest {
 
     private int sql1(String query, Object... args) {
         return jdbc.queryForObject(query, Integer.class, args);
+    }
+
+    @Test
+    void af1_onlyRunningGamesOfferLeaving_andCancelKeepsTheSeat() {
+        navigate(StartView.class);
+        UI.getCurrent().refreshCurrentRoute(true); // the test UI starts on this page, drawn before the game existed
+        test($(Button.class).withText("Leave game").single()).click();
+        ConfirmDialog dialog = $(ConfirmDialog.class).single();
+        test(dialog).cancel();
+        assertThat(sqlText("SELECT status FROM empire WHERE id = ?", empireId(1))).isEqualTo("ACTIVE");
+
+        // a seat the player already left shows no button
+        seatService.leave(gameNumber, "Alpha");
+        UI.getCurrent().refreshCurrentRoute(true);
+        assertThat($(Button.class).withText("Leave game").exists()).isFalse();
     }
 
     private String sqlText(String query, Object... args) {

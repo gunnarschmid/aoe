@@ -11,6 +11,7 @@ import com.nassoman.aoe.accounts.AccountsView;
 import com.nassoman.aoe.games.GamesView;
 import com.nassoman.aoe.games.MyGamesView;
 import com.nassoman.aoe.dashboard.DashboardService;
+import com.nassoman.aoe.dashboard.DashboardGame;
 import com.nassoman.aoe.dashboard.PlayerDashboard;
 import com.nassoman.aoe.waitinglist.WaitingListService;
 import com.nassoman.aoe.waitinglist.WaitingListView;
@@ -21,6 +22,7 @@ import com.nassoman.aoe.settings.ApplicationSettingsService;
 import com.nassoman.aoe.profile.MyAccountView;
 import com.nassoman.aoe.ui.PublicPage;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.confirmdialog.ConfirmDialog;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
@@ -73,7 +75,8 @@ public class StartView extends PublicPage {
                     }
                     getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
                 })));
-                addContent(new PlayerDashboard(dashboard.gamesOf(username), waitingLists.overview(username)));
+                addContent(new PlayerDashboard(dashboard.gamesOf(username), waitingLists.overview(username),
+                        game -> confirmLeave(seats, username, game)));
                 // UC-010: everyone but the admin can join a waiting list.
                 Button join = new Button(getTranslation("start.joinGame"), e -> getUI().ifPresent(ui -> ui.navigate(WaitingListView.class)));
                 join.addThemeVariants(ButtonVariant.PRIMARY);
@@ -102,4 +105,26 @@ public class StartView extends PublicPage {
         }
         addContent(actions);
     }
+
+    /** UC-024 AF-1, BR-02: the player leaves at once, without a reason, after confirming. */
+    private void confirmLeave(SeatService seats, String username, DashboardGame game) {
+        ConfirmDialog dialog = new ConfirmDialog(getTranslation("dashboard.leaveTitle", game.gameNumber(), game.name()),
+                getTranslation(LEAVE_TEXT), getTranslation("dashboard.leave"), e -> {
+            SeatResult result = seats.leave(game.gameNumber(), username);
+            if (result instanceof SeatResult.Done done) {
+                Notification.show(done.message(), 3000, Notification.Position.BOTTOM_START);
+            } else if (result instanceof SeatResult.Rejected rejected) {
+                Notification.show(rejected.message(), 6000, Notification.Position.BOTTOM_START)
+                        .addThemeVariants(NotificationVariant.ERROR);
+            }
+            getUI().ifPresent(ui -> ui.refreshCurrentRoute(false));
+        });
+        dialog.setConfirmButtonTheme("error primary");
+        dialog.setCancelable(true);
+        dialog.setCancelText(getTranslation("common.cancel"));
+        dialog.open();
+    }
+
+    /** Text key of the confirmation (UC-036). */
+    public static final String LEAVE_TEXT = "dashboard.leaveText";
 }

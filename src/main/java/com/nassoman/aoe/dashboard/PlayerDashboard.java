@@ -9,6 +9,8 @@ import com.nassoman.aoe.waitinglist.OwnEntry;
 import com.nassoman.aoe.waitinglist.WaitingListOverview;
 import com.nassoman.aoe.waitinglist.WaitingListView;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
@@ -17,18 +19,25 @@ import com.vaadin.flow.router.RouterLink;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The player dashboard on the start page (UC-005): one card per game, leading to its latest
- * turn report (step 5–6), and the player's waiting-list entries (step 4).
+ * turn report (step 5–6), with "Leave game" on running games (UC-024 AF-1), and the player's
+ * waiting-list entries (step 4).
  */
 public class PlayerDashboard extends Div {
 
     /** Text keys (UC-036). */
     public static final String NO_GAMES = "dashboard.noGames";
     public static final String ORDERS_DUE = "dashboard.ordersDue";
+    public static final String LEAVE_GAME = "dashboard.leaveGame";
 
-    public PlayerDashboard(List<DashboardGame> games, WaitingListOverview waiting) {
+    /**
+     * @param onLeave called when the player clicks "Leave game" on a running game (UC-024 AF-1);
+     *                the caller asks for confirmation
+     */
+    public PlayerDashboard(List<DashboardGame> games, WaitingListOverview waiting, Consumer<DashboardGame> onLeave) {
         addClassName("dashboard");
         add(new H2(Texts.t("dashboard.yourGames")));
         if (games.isEmpty()) {
@@ -40,7 +49,7 @@ public class PlayerDashboard extends Div {
         } else {
             Div cards = new Div();
             cards.addClassName("dashboard-games");
-            games.forEach(game -> cards.add(card(game)));
+            games.forEach(game -> cards.add(card(game, onLeave)));
             add(cards);
         }
         List<String> entries = waitingEntries(waiting);
@@ -53,9 +62,12 @@ public class PlayerDashboard extends Div {
         }
     }
 
-    private static Component card(DashboardGame game) {
+    /** The card: the link to the latest report and, for a running game, its actions. */
+    private static Component card(DashboardGame game, Consumer<DashboardGame> onLeave) {
         RouterLink card = new RouterLink(TurnReportView.class, TurnReportView.latest(game.gameNumber()));
         card.addClassName("dashboard-game");
+        Div box = new Div(card);
+        box.addClassName("dashboard-game-box");
 
         Div head = new Div();
         head.addClassName("dashboard-game-head");
@@ -65,6 +77,7 @@ public class PlayerDashboard extends Div {
         if (game.ordersDue()) {
             // BR-03
             card.addClassName("orders-due");
+            box.addClassName("orders-due");
             head.add(badge(Texts.t(ORDERS_DUE)));
         }
         Span ruler = new Span(Texts.t("dashboard.rulerPlayer", game.rulerName(), game.playerNumber()));
@@ -84,7 +97,16 @@ public class PlayerDashboard extends Div {
                     : BrowserTime.format(game.deadline()), "deadline"));
         }
         card.add(head, ruler, facts);
-        return card;
+        if (game.playing() && onLeave != null) {
+            // UC-024 AF-1: a button can't sit inside the link, so the actions get a row of their own
+            Button leave = new Button(Texts.t(LEAVE_GAME), e -> onLeave.accept(game));
+            leave.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.ERROR, ButtonVariant.SMALL);
+            leave.getElement().setAttribute("aria-label", Texts.t("dashboard.leaveGameAria", game.gameNumber(), game.name()));
+            Div actions = new Div(leave);
+            actions.addClassName("dashboard-game-actions");
+            box.add(actions);
+        }
+        return box;
     }
 
     public static String statusLabel(DashboardGame game) {
