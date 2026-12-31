@@ -1,0 +1,10 @@
+${AnsiColor.BRIGHT_CYAN}
+       █████╗   ██████╗  ███████╗
+      ██╔══██╗ ██╔═══██╗ ██╔════╝
+      ███████║ ██║   ██║ █████╗
+      ██╔══██║ ██║   ██║ ██╔══╝
+      ██║  ██║ ╚██████╔╝ ███████╗
+      ╚═╝  ╚═╝  ╚═════╝  ╚══════╝
+${AnsiColor.CYAN}   ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·  ·
+${AnsiColor.YELLOW}        A S H E S   O F   E M P I R E
+${AnsiColor.DEFAULT}${AnsiStyle.FAINT}   Spring Boot ${spring-boot.version}${AnsiStyle.NORMAL}
