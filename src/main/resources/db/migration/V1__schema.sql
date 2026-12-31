@@ -1,4 +1,4 @@
--- Ashes of Empire: schema (consolidated from the former V1, V3–V6 before the first deployment).
+-- Ashes of Empire: schema (consolidated before the first deployment).
 -- Source of truth: spec/datamodel/datamodel.md.
 -- Portable SQL for MariaDB and H2 (MariaDB mode). Enumerations are VARCHAR + CHECK.
 -- Reserved words avoided: user, value, key, rank, number, text, turn.
@@ -19,6 +19,7 @@
 -- link (UC-028), a password reset (UC-030) or for the initial admin (UC-029).
 -- signup_warning_sent_at: when the owner was last warned that someone tried to sign
 -- up with their email address (UC-028 BR-12); NULL: never warned.
+-- language: the account's language (UC-036 BR-04); NULL: follow the browser.
 
 CREATE TABLE app_user (
     id                      BIGINT       NOT NULL AUTO_INCREMENT,
@@ -32,6 +33,7 @@ CREATE TABLE app_user (
     email_confirmed_at      DATETIME(6),
     signup_warning_sent_at  DATETIME(6),
     anonymized_at           DATETIME(6),
+    language                VARCHAR(10),
     PRIMARY KEY (id),
     CONSTRAINT uq_app_user_username UNIQUE (username),
     CONSTRAINT uq_app_user_username_key UNIQUE (username_key),
@@ -80,6 +82,27 @@ CREATE TABLE password_reset (
 );
 
 CREATE INDEX ix_password_reset_user ON password_reset (user_id, created_at);
+
+-- Pending changes of an account's email address (UC-037 BR-06).
+-- Same shape as email_confirmation and password_reset, plus the new address: the
+-- account's address changes only when the link sent to the new address is clicked.
+
+CREATE TABLE email_change (
+    id              BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id         BIGINT       NOT NULL,
+    new_email       VARCHAR(255) NOT NULL,
+    token_hash      VARCHAR(64)  NOT NULL,
+    created_at      DATETIME(6)  NOT NULL,
+    expires_at      DATETIME(6)  NOT NULL,
+    used_at         DATETIME(6),
+    invalidated_at  DATETIME(6),
+    PRIMARY KEY (id),
+    CONSTRAINT uq_email_change_token UNIQUE (token_hash),
+    CONSTRAINT fk_email_change_user FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE,
+    CONSTRAINT ck_email_change_expiry CHECK (expires_at > created_at)
+);
+
+CREATE INDEX ix_email_change_user ON email_change (user_id, created_at);
 
 -- Application settings (UC-028 AF-10, BR-11).
 -- Key/value store for settings the admin changes at runtime. Values are text;
@@ -291,8 +314,8 @@ CREATE TABLE empire_turn_state (
     id                 BIGINT      NOT NULL AUTO_INCREMENT,
     empire_id          BIGINT      NOT NULL,
     turn_id            BIGINT      NOT NULL,
-    ruler_name         VARCHAR(15) NOT NULL,
-    empire_name        VARCHAR(15) NOT NULL,
+    ruler_name         VARCHAR(30) NOT NULL, -- UC-017 BR-03: names of up to 30 characters
+    empire_name        VARCHAR(30) NOT NULL,
     home_planet_number INT         NOT NULL,
     political_points   INT         NOT NULL,
     fighter_morale     INT         NOT NULL,
@@ -333,7 +356,7 @@ CREATE TABLE planet_turn_state (
     turn_id           BIGINT       NOT NULL,
     planet_number     INT          NOT NULL,
     owner_empire_id   BIGINT,
-    name              VARCHAR(15)  NOT NULL,
+    name              VARCHAR(30)  NOT NULL,
     workforce         INT          NOT NULL,
     production_rate   DECIMAL(7,3) NOT NULL,
     morale            INT          NOT NULL,
@@ -504,7 +527,7 @@ CREATE TABLE rename_order (
     order_sheet_id BIGINT      NOT NULL,
     target         VARCHAR(10) NOT NULL,
     planet_number  INT,
-    new_name       VARCHAR(15) NOT NULL,
+    new_name       VARCHAR(30) NOT NULL,
     -- UC-025 AF-2: rejected by the game master; the previous name stays
     rejected       BOOLEAN     NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
@@ -572,6 +595,10 @@ CREATE TABLE news_item (
     author_empire_id    BIGINT,
     signature           VARCHAR(50),
     body                TEXT         NOT NULL,
+    -- System news as a message with parameters, shown in each reader's language (UC-036 BR-07);
+    -- body keeps the English text. NULL for news written by people.
+    message_key         VARCHAR(100),
+    message_args        TEXT,
     recipient_empire_id BIGINT,
     review_status       VARCHAR(10)  NOT NULL DEFAULT 'PENDING',
     rejection_reason    VARCHAR(255),
@@ -626,7 +653,9 @@ CREATE TABLE combat_report (
     landing_defense_strength DECIMAL(12,2),
     pdu_lost                 INT,
     new_owner_empire_id      BIGINT,
-    new_planet_name          VARCHAR(15),
+    new_planet_name          VARCHAR(30),
+    -- What became of the planet (UC-022 BR-08): HELD, CONQUERED or BROKE_AWAY
+    outcome                  VARCHAR(10)   NOT NULL DEFAULT 'HELD',
     PRIMARY KEY (id),
     CONSTRAINT fk_combat_report_game      FOREIGN KEY (game_id) REFERENCES game (id),
     CONSTRAINT fk_combat_report_turn      FOREIGN KEY (turn_id) REFERENCES game_turn (id),
