@@ -44,6 +44,17 @@ public class ActiveSessions implements HttpSessionListener {
      * @return the number of ended sessions
      */
     public int endSessionsOf(String username) {
+        return endSessionsOf(username, null);
+    }
+
+    /**
+     * UC-037 BR-03: as {@link #endSessionsOf(String)}, but keeps the session with the given id,
+     * the one that made the change.
+     *
+     * @param keptSessionId the id of the session to keep, or null to end all
+     * @return the number of ended sessions
+     */
+    public int endSessionsOf(String username, String keptSessionId) {
         String key = AppUser.usernameKey(username);
         int ended = 0;
         for (HttpSession session : sessions) {
@@ -54,7 +65,8 @@ public class ActiveSessions implements HttpSessionListener {
                 sessions.remove(session);
                 continue;
             }
-            if (loggedIn != null && Objects.equals(AppUser.usernameKey(loggedIn), key)) {
+            if (loggedIn != null && Objects.equals(AppUser.usernameKey(loggedIn), key)
+                    && !Objects.equals(idOf(session), keptSessionId)) {
                 try {
                     session.invalidate();
                     ended++;
@@ -65,6 +77,14 @@ public class ActiveSessions implements HttpSessionListener {
             }
         }
         return ended;
+    }
+
+    private static String idOf(HttpSession session) {
+        try {
+            return session.getId();
+        } catch (IllegalStateException alreadyInvalid) {
+            return null;
+        }
     }
 
     private static String loggedInUsername(HttpSession session) {

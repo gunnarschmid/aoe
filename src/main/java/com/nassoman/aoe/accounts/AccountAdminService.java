@@ -19,6 +19,7 @@ import com.nassoman.aoe.repository.game.SeatDepartureRepository;
 import com.nassoman.aoe.repository.report.HallOfFameEntryRepository;
 import com.nassoman.aoe.repository.user.AppUserRepository;
 import com.nassoman.aoe.repository.user.EmailConfirmationRepository;
+import com.nassoman.aoe.repository.user.EmailChangeRepository;
 import com.nassoman.aoe.repository.user.PasswordResetRepository;
 import com.nassoman.aoe.repository.waitinglist.WaitingListEntryRepository;
 import com.nassoman.aoe.security.ActiveSessions;
@@ -74,6 +75,7 @@ public class AccountAdminService {
     private final WaitingListEntryRepository entries;
     private final EmailConfirmationRepository confirmations;
     private final PasswordResetRepository resets;
+    private final EmailChangeRepository emailChanges;
     private final SeatService seats;
     private final RegistrationService registration;
     private final ActiveSessions sessions;
@@ -85,7 +87,7 @@ public class AccountAdminService {
     public AccountAdminService(AppUserRepository users, EmpireRepository empires, GameRepository games,
                                SeatDepartureRepository departures, HallOfFameEntryRepository fame,
                                WaitingListEntryRepository entries, EmailConfirmationRepository confirmations,
-                               PasswordResetRepository resets, SeatService seats, RegistrationService registration,
+                               PasswordResetRepository resets, EmailChangeRepository emailChanges, SeatService seats, RegistrationService registration,
                                ActiveSessions sessions, Mailer mailer, PlatformTransactionManager transactionManager,
                                @Value("${aoe.base-url}") String baseUrl, Optional<Clock> clock) {
         this.users = users;
@@ -96,6 +98,7 @@ public class AccountAdminService {
         this.entries = entries;
         this.confirmations = confirmations;
         this.resets = resets;
+        this.emailChanges = emailChanges;
         this.seats = seats;
         this.registration = registration;
         this.sessions = sessions;
@@ -217,6 +220,7 @@ public class AccountAdminService {
             removeWaitingListEntries(user);
             confirmations.deleteByUser(user);
             resets.deleteByUser(user);
+            emailChanges.deleteByUser(user); // UC-037: a pending address is personal data too
             if (anonymize) {
                 user.anonymize(clock.instant());
             } else {

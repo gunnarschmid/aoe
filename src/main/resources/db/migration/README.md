@@ -10,6 +10,7 @@ so use portable SQL only. See `spec/architecture.md`, section 5.
 - `V3__longer_names.sql`: ruler, empire and planet names of up to 30 characters (UC-017 BR-03).
 - `V4__combat_outcome.sql`: what became of the planet in a combat (UC-022 BR-08).
 - `V5__languages.sql`: the account's language and translatable system news (UC-036).
+- `V6__email_change.sql`: pending changes of an account's email address (UC-037).
 
 ## Frozen from the first deployment on
 

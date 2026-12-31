@@ -1681,6 +1681,14 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     color: var(--vaadin-text-color-secondary);
 }
 
+.my-account-section {
+    margin-top: var(--vaadin-gap-m);
+}
+
+.my-account-status {
+    margin: 0;
+}
+
 @media (max-width: 30rem) {
     .my-account-facts p {
         grid-template-columns: 1fr;
