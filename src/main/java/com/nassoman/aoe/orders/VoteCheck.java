@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.orders.OrderSheet;
@@ -21,9 +22,9 @@ import java.util.Optional;
 @Component
 class VoteCheck implements OrderCheck {
 
-    static final String NO_GAME_LENGTH = "You have not voted on the game length. Without a ballot your vote is not counted.";
-    static final String NO_RULE_BALLOT = "You have not voted on the rule question \"%s\".";
-    static final String OUT_OF_RANGE = "Your ballot on \"%s\" must be between %d and %d.";
+    static final String NO_GAME_LENGTH = "orders.vote.noGameLength";
+    static final String NO_RULE_BALLOT = "orders.vote.noRuleBallot";
+    static final String OUT_OF_RANGE = "orders.vote.outOfRange";
 
     private final VoteRepository votes;
 
@@ -39,10 +40,10 @@ class VoteCheck implements OrderCheck {
                     .filter(b -> b.getVote().getId().equals(vote.getId())).findFirst();
             if (ballot.isEmpty()) {
                 issues.add(OrderIssue.warning(OrderSection.VOTES, vote.getVoteType() == VoteType.GAME_LENGTH
-                        ? NO_GAME_LENGTH : NO_RULE_BALLOT.formatted(vote.getQuestion())));
+                        ? Texts.t(NO_GAME_LENGTH) : Texts.t(NO_RULE_BALLOT, VoteRequests.question(vote))));
             } else if (ballot.get().getBallotValue() < vote.getMinValue() || ballot.get().getBallotValue() > vote.getMaxValue()) {
                 issues.add(OrderIssue.error(OrderSection.VOTES,
-                        OUT_OF_RANGE.formatted(vote.getQuestion(), vote.getMinValue(), vote.getMaxValue())));
+                        Texts.t(OUT_OF_RANGE, VoteRequests.question(vote), vote.getMinValue(), vote.getMaxValue())));
             }
         }
         return issues;

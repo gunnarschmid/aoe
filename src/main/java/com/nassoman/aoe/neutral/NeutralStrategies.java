@@ -1,5 +1,6 @@
 package com.nassoman.aoe.neutral;
 
+import com.nassoman.aoe.i18n.Texts;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -20,8 +21,8 @@ public class NeutralStrategies {
     /** Option, not a strategy: one random draw per neutral planet (UC-026 BR-03). */
     public static final String RANDOM = "RANDOM";
 
-    static final String RANDOM_LABEL = "Random";
-    static final String RANDOM_DESCRIPTION = "Every neutral planet draws one of the strategies above. Players do not see which.";
+    static final String RANDOM_LABEL = "neutral.RANDOM.label";
+    static final String RANDOM_DESCRIPTION = "neutral.RANDOM.description";
 
     private final List<NeutralStrategy> strategies;
 
@@ -45,11 +46,13 @@ public class NeutralStrategies {
     }
 
     public String label(String option) {
-        return RANDOM.equals(option) ? RANDOM_LABEL : find(option).map(NeutralStrategy::label).orElse(option);
+        return RANDOM.equals(option) ? Texts.t(RANDOM_LABEL)
+                : find(option).map(st -> translated("neutral." + st.key() + ".label", st.label())).orElse(option);
     }
 
     public String description(String option) {
-        return RANDOM.equals(option) ? RANDOM_DESCRIPTION : find(option).map(NeutralStrategy::description).orElse("");
+        return RANDOM.equals(option) ? Texts.t(RANDOM_DESCRIPTION)
+                : find(option).map(st -> translated("neutral." + st.key() + ".description", st.description())).orElse("");
     }
 
     /** True for a registered key or {@link #RANDOM}. */
@@ -63,5 +66,10 @@ public class NeutralStrategies {
             return strategies.get(random.nextInt(strategies.size())).key();
         }
         return find(option).orElseThrow(() -> new IllegalArgumentException("Unknown neutral strategy " + option)).key();
+    }
+
+    /** UC-036: in the language in effect; a strategy without texts in the bundles keeps its own. */
+    private static String translated(String key, String own) {
+        return Texts.has(key) ? Texts.t(key) : own;
     }
 }

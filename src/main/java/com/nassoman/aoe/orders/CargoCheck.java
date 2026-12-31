@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.orders.FlightOrder;
@@ -17,7 +18,7 @@ import java.util.Optional;
 @Component
 class CargoCheck implements OrderCheck {
 
-    static final String FLIGHTS_CUT = "At %s cargo takes %d TR first, so your flights from there get only %d of the %d TR ordered.";
+    static final String FLIGHTS_CUT = "orders.cargo.flightsCut";
 
     private final CargoPlanner cargo;
 
@@ -38,7 +39,7 @@ class CargoCheck implements OrderCheck {
                     .filter(f -> f.getOriginPlanet() == origin.planet()).mapToInt(FlightOrder::getTransporters).sum();
             int left = origin.transporters() - used;
             if (used > 0 && flying > left) {
-                issues.add(OrderIssue.warning(OrderSection.CARGO, FLIGHTS_CUT.formatted(origin.label(), used, left, flying)));
+                issues.add(OrderIssue.warning(OrderSection.CARGO, Texts.t(FLIGHTS_CUT, origin.label(), used, left, flying)));
             }
         }
         return issues;

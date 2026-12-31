@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.orders.OrderSheet;
@@ -12,7 +13,7 @@ import java.util.Optional;
 @Component
 class SpecialCheck implements OrderCheck {
 
-    static final String OVERSPENT = "You spend %d PP but have only %d.";
+    static final String OVERSPENT = "orders.special.overspent";
 
     private final SpecialPlanner special;
 
@@ -25,7 +26,7 @@ class SpecialCheck implements OrderCheck {
         SpecialOrders orders = special.of(empire, turn, sheet);
         if (orders.spent() > Math.max(0, orders.politicalPoints())) {
             return List.of(OrderIssue.error(OrderSection.SPECIAL,
-                    OVERSPENT.formatted(orders.spent(), Math.max(0, orders.politicalPoints()))));
+                    Texts.t(OVERSPENT, orders.spent(), Math.max(0, orders.politicalPoints()))));
         }
         return List.of();
     }

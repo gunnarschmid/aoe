@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -23,10 +24,9 @@ import java.util.Objects;
  */
 class CargoSection extends Div {
 
-    static final String HINT = "Cargo is loaded before production and before flights leave; each ship takes one TR. "
-            + "It is unloaded after combat if the destination's owner has own FI in orbit there.";
-    static final String NO_ORIGINS = "You have no planet with own FI and TR in orbit, so no cargo can be loaded.";
-    static final String NO_CARGO = "No cargo ordered.";
+    static final String HINT = "orders.cargo.hint";
+    static final String NO_ORIGINS = "orders.cargo.noOrigins";
+    static final String NO_CARGO = "orders.cargo.noCargo";
 
     /** A new cargo order as entered in the form. */
     record NewCargo(int origin, String cargoType, int ships, int destination) implements Serializable {
@@ -39,10 +39,10 @@ class CargoSection extends Div {
 
     private final Div origins = new Div();
     private final Div orders = new Div();
-    private final ComboBox<CargoOrigin> origin = new ComboBox<>("From");
-    private final ComboBox<CargoKind> kind = new ComboBox<>("Cargo");
-    private final IntegerField ships = new IntegerField("Ships");
-    private final ComboBox<FlightDestination> destination = new ComboBox<>("To");
+    private final ComboBox<CargoOrigin> origin = new ComboBox<>(Texts.t("orders.from"));
+    private final ComboBox<CargoKind> kind = new ComboBox<>(Texts.t("orders.cargo.cargo"));
+    private final IntegerField ships = new IntegerField(Texts.t("orders.cargo.ships"));
+    private final ComboBox<FlightDestination> destination = new ComboBox<>(Texts.t("orders.to"));
     private final Div preview = new Div();
     private final Div form = new Div();
 
@@ -53,27 +53,27 @@ class CargoSection extends Div {
         addClassName("turn-report-section");
         addClassName("cargo-section");
         if (editable) {
-            add(muted(OrderSheetView.AUTOSAVE + " " + HINT));
+            add(muted(Texts.t(OrderSheetView.AUTOSAVE) + " " + Texts.t(HINT)));
         }
         origins.addClassName("cargo-origins");
         orders.addClassName("cargo-orders");
         buildForm();
-        add(heading("Where cargo can be loaded"), origins);
+        add(heading(Texts.t("orders.cargo.origins")), origins);
         if (editable) {
             add(form);
         }
-        add(heading("Cargo orders"), orders);
+        add(heading(Texts.t("orders.cargo.orders")), orders);
         update(plan);
     }
 
     private void buildForm() {
         form.addClassName("cargo-form");
         origin.setItemLabelGenerator(CargoOrigin::label);
-        origin.setPlaceholder("Planet");
+        origin.setPlaceholder(Texts.t("orders.planet"));
         kind.setItemLabelGenerator(CargoKind::label);
-        kind.setPlaceholder("Type");
+        kind.setPlaceholder(Texts.t("orders.cargo.type"));
         destination.setItemLabelGenerator(d -> d.label() + " · " + d.stage());
-        destination.setPlaceholder("Planet");
+        destination.setPlaceholder(Texts.t("orders.planet"));
         ships.setMin(1);
         ships.setPlaceholder("0");
         origin.addValueChangeListener(e -> {
@@ -89,7 +89,7 @@ class CargoSection extends Div {
         ships.addValueChangeListener(e -> showPreview());
         destination.addValueChangeListener(e -> showPreview());
         preview.addClassName("cargo-preview");
-        Button submit = new Button("Add cargo", e -> submit());
+        Button submit = new Button(Texts.t("orders.cargo.add"), e -> submit());
         submit.addThemeVariants(ButtonVariant.PRIMARY);
         submit.addClassName("cargo-add");
         form.add(origin, kind, ships, destination, submit, preview);
@@ -105,17 +105,17 @@ class CargoSection extends Div {
             return;
         }
         int most = plan.preview(new CargoRequest(null, from.planet(), type.code(), Integer.MAX_VALUE, 0)).loaded();
-        ships.setHelperText("Up to " + most);
+        ships.setHelperText(Texts.t("orders.cargo.upTo", most));
         int count = Objects.requireNonNullElse(ships.getValue(), 0);
         FlightDestination target = destination.getValue();
         if (count < 1 || target == null) {
             return;
         }
         CargoItem item = plan.preview(new CargoRequest(null, from.planet(), type.code(), count, target.planet()));
-        Span load = new Span("Load " + item.load());
+        Span load = new Span(Texts.t("orders.cargo.load", item.load()));
         load.addClassName("cargo-preview-load");
-        preview.add(load, new Span("Travel " + item.stage() + ", arrives with turn " + item.arrivalTurn()),
-                new Span("Left at " + from.label() + ": " + item.left() + " " + type.unit()));
+        preview.add(load, new Span(Texts.t("orders.cargo.travel", item.stage(), item.arrivalTurn())),
+                new Span(Texts.t("orders.cargo.leftAt", from.label(), item.left(), type.unit())));
         if (!item.warnings().isEmpty()) {
             preview.add(warnings(item.warnings()));
         }
@@ -125,7 +125,7 @@ class CargoSection extends Div {
         int count = Objects.requireNonNullElse(ships.getValue(), 0);
         if (origin.getValue() == null || kind.getValue() == null || destination.getValue() == null || count < 1) {
             preview.removeAll();
-            preview.add(new Span("Pick where the cargo is loaded, what, how many ships and where it goes."));
+            preview.add(new Span(Texts.t("orders.cargo.pickAll")));
             return;
         }
         add.accept(new NewCargo(origin.getValue().planet(), kind.getValue().code(), count, destination.getValue().planet()));
@@ -136,14 +136,14 @@ class CargoSection extends Div {
         this.plan = plan;
         origins.removeAll();
         if (plan.origins().isEmpty()) {
-            origins.add(muted(NO_ORIGINS));
+            origins.add(muted(Texts.t(NO_ORIGINS)));
             form.setVisible(false);
         }
         for (CargoOrigin o : plan.origins()) {
             int left = plan.transportersLeft(o.planet());
-            Span total = new Span(o.fighters() + " FI · " + o.transporters() + " TR in orbit");
+            Span total = new Span(Texts.t("orders.inOrbit", o.fighters(), o.transporters()));
             total.addClassName("flight-eta");
-            Span free = new Span(left + " TR left");
+            Span free = new Span(Texts.t("orders.cargo.trLeft", left));
             free.addClassName(left == 0 ? "order-muted" : "order-ballot-value");
             origins.add(row("cargo-origin", new Span(o.label()), total, free));
         }
@@ -160,7 +160,7 @@ class CargoSection extends Div {
 
         orders.removeAll();
         if (plan.orders().isEmpty()) {
-            orders.add(muted(NO_CARGO));
+            orders.add(muted(Texts.t(NO_CARGO)));
         }
         for (CargoItem item : plan.orders()) {
             Span route = new Span(item.route());
@@ -170,14 +170,14 @@ class CargoSection extends Div {
             what.addClassName("cargo-order-route");
             Span load = new Span(item.load());
             load.addClassName(item.loaded() == 0 ? "order-muted" : "order-ballot-value");
-            Span eta = new Span(item.stage() + " · turn " + item.arrivalTurn());
+            Span eta = new Span(Texts.t("orders.stageTurn", item.stage(), item.arrivalTurn()));
             eta.addClassName("flight-eta");
             Div row = new Div(what, load, eta);
             row.addClassName("cargo-order");
             if (editable) {
-                Button drop = new Button("Remove", e -> remove.accept(item.id()));
+                Button drop = new Button(Texts.t("orders.remove"), e -> remove.accept(item.id()));
                 drop.addThemeVariants(ButtonVariant.TERTIARY);
-                drop.setAriaLabel("Remove cargo " + item.notation());
+                drop.setAriaLabel(Texts.t("orders.cargo.removeAria", item.notation()));
                 row.add(drop);
             }
             if (!item.warnings().isEmpty()) {

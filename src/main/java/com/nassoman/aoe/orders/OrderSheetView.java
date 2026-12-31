@@ -5,6 +5,7 @@ import com.nassoman.aoe.seats.SeatResult;
 import com.nassoman.aoe.model.orders.PoliticalPointsAction;
 import com.nassoman.aoe.model.orders.RenameTarget;
 import com.nassoman.aoe.home.StartView;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.vote.VoteType;
 import com.nassoman.aoe.report.TurnReportView;
 import com.nassoman.aoe.ui.BrowserTime;
@@ -52,19 +53,19 @@ import java.util.function.Supplier;
 @PermitAll
 public class OrderSheetView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    public static final String LOCKED = "The deadline for turn %d has passed. Orders can no longer be changed.";
-    public static final String SUBMITTED = "Orders submitted. You can change them until %s.";
-    public static final String UPDATED = "Orders updated.";
-    public static final String AUTOSAVE = "Every change is saved at once.";
-    public static final String WITHDRAWN = "Submission withdrawn. Submit again before the deadline, or your empire counts as not having sent orders.";
-    public static final String SAVE_FAILED = "Failed to save orders. Please try again.";
-    public static final String HAS_ERRORS = "Your orders have errors. Correct them before submitting.";
-    public static final String NOT_AVAILABLE = "Not available yet";
-    static final String LEAVE_TEXT = "You give up your empire for good: you can no longer see its reports or send "
-            + "orders. Its planets and ships stay in the game, and a stand-by player can take it over. Your orders "
-            + "for this turn are dropped.";
-    /** UC-020 AF-2 */
-    public static final String EARLY = "All orders are in. The turn is evaluated at %s unless orders change.";
+    /** Text keys (UC-036); {0} is the turn number. */
+    public static final String LOCKED = "orders.sheet.locked";
+    /** {0} is the deadline. */
+    public static final String SUBMITTED = "orders.sheet.submittedNote";
+    public static final String UPDATED = "orders.sheet.updated";
+    public static final String AUTOSAVE = "orders.sheet.autosave";
+    public static final String WITHDRAWN = "orders.sheet.withdrawn";
+    public static final String SAVE_FAILED = "orders.sheet.saveFailed";
+    public static final String HAS_ERRORS = "orders.sheet.hasErrors";
+    public static final String NOT_AVAILABLE = "orders.sheet.notAvailable";
+    static final String LEAVE_TEXT = "orders.sheet.leaveText";
+    /** UC-020 AF-2; {0} is the time of the early evaluation. */
+    public static final String EARLY = "orders.sheet.early";
 
     private final OrderSheetService service;
     private final SeatService seats;
@@ -83,7 +84,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private Object shownVotes;
     private final Map<OrderSection, Tab> sectionTabs = new EnumMap<>(OrderSection.class);
     private int gameNumber;
-    private String title = "Orders | Ashes of Empire";
+    private String title;
 
     public OrderSheetView(OrderSheetService service, SeatService seats, AuthenticationContext authentication) {
         this.service = service;
@@ -112,17 +113,17 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
 
     @Override
     public String getPageTitle() {
-        return title;
+        return title == null ? getTranslation("orders.sheet.pageTitle") : title;
     }
 
     private void show(OrderSheetState state) {
         clearContent();
         gameNumber = state.gameNumber();
-        title = "Orders, turn " + state.turnNumber() + " · Game " + state.gameNumber() + " | Ashes of Empire";
+        title = getTranslation("orders.sheet.title", state.turnNumber(), state.gameNumber());
 
-        H1 heading = new H1("Orders for turn " + state.turnNumber());
-        Paragraph subtitle = new Paragraph("Game " + state.gameNumber() + ": " + state.gameName()
-                + " · " + state.rulerName() + " · Player " + state.playerNumber());
+        H1 heading = new H1(getTranslation("orders.sheet.heading", state.turnNumber()));
+        Paragraph subtitle = new Paragraph(getTranslation("orders.sheet.subtitle", state.gameNumber(), state.gameName(),
+                state.rulerName(), state.playerNumber()));
         subtitle.addClassName("turn-report-subtitle");
         Div header = new Div(heading, subtitle);
         header.addClassName("turn-report-header");
@@ -131,23 +132,23 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         tabs = new TabSheet(); // the view may be reused for another game
         tabs.addClassName("turn-report-tabs");
         sectionTabs.clear();
-        tabs.add("Summary", summary);
+        tabs.add(getTranslation("orders.sheet.summary"), summary);
         production = new ProductionSection(state.production(), state.editable(), (planet, amounts) ->
                 act(() -> service.saveProduction(gameNumber, username(), planet, amounts)));
-        sectionTabs.put(OrderSection.PRODUCTION, tabs.add("Production", production));
+        sectionTabs.put(OrderSection.PRODUCTION, tabs.add(OrderSection.PRODUCTION.label(), production));
         flights = new FlightSection(state.flights(), state.turnNumber(), state.editable(),
                 flight -> act(() -> service.addFlight(gameNumber, username(), flight.origin(), flight.destination(),
                         flight.fighters(), flight.transporters())),
                 id -> act(() -> service.removeFlight(gameNumber, username(), id)));
-        sectionTabs.put(OrderSection.FLIGHTS, tabs.add("Flights", flights));
+        sectionTabs.put(OrderSection.FLIGHTS, tabs.add(OrderSection.FLIGHTS.label(), flights));
         cargo = new CargoSection(state.cargo(), state.editable(),
                 order -> act(() -> service.addCargo(gameNumber, username(), order.origin(), order.cargoType(),
                         order.ships(), order.destination())),
                 id -> act(() -> service.removeCargo(gameNumber, username(), id)));
-        sectionTabs.put(OrderSection.CARGO, tabs.add("Cargo", cargo));
+        sectionTabs.put(OrderSection.CARGO, tabs.add(OrderSection.CARGO.label(), cargo));
         diplomacy = new DiplomacySection(state.diplomacy(), state.editable(),
                 (player, value) -> act(() -> service.saveRelation(gameNumber, username(), player, value)));
-        sectionTabs.put(OrderSection.DIPLOMACY, tabs.add("Diplomacy", diplomacy));
+        sectionTabs.put(OrderSection.DIPLOMACY, tabs.add(OrderSection.DIPLOMACY.label(), diplomacy));
         special = new SpecialSection(state.special(), state.editable(), new SpecialSection.Actions() {
             @Override
             public void home(int planet) {
@@ -169,7 +170,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
                 act(() -> service.removePoints(gameNumber, username(), id));
             }
         });
-        sectionTabs.put(OrderSection.SPECIAL, tabs.add("Special orders", special));
+        sectionTabs.put(OrderSection.SPECIAL, tabs.add(OrderSection.SPECIAL.label(), special));
         press = new PressSection(state.press(), state.editable(), new PressSection.Actions() {
             @Override
             public void savePress(String body, String signature) {
@@ -186,18 +187,18 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
                 act(() -> service.removeMessage(gameNumber, username(), messageId));
             }
         });
-        sectionTabs.put(OrderSection.PRESS, tabs.add("Press & messages", press));
+        sectionTabs.put(OrderSection.PRESS, tabs.add(OrderSection.PRESS.label(), press));
         voteSection.addClassName("turn-report-section");
         voteSection.addClassName("order-votes");
-        sectionTabs.put(OrderSection.VOTES, tabs.add("Votes", voteSection));
+        sectionTabs.put(OrderSection.VOTES, tabs.add(OrderSection.VOTES.label(), voteSection));
         addContent(tabs);
 
-        Div links = new Div(new RouterLink("Turn report", TurnReportView.class, TurnReportView.latest(gameNumber)),
-                new RouterLink("Back to start", StartView.class));
+        Div links = new Div(new RouterLink(getTranslation("orders.sheet.turnReport"), TurnReportView.class,
+                TurnReportView.latest(gameNumber)), new RouterLink(getTranslation("common.backToStart"), StartView.class));
         links.addClassName("order-footer-links");
-        Button leave = new Button("Leave game", e -> confirmLeave()); // UC-024 AF-1
+        Button leave = new Button(getTranslation("orders.sheet.leaveGame"), e -> confirmLeave()); // UC-024 AF-1
         leave.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.ERROR);
-        Div buttons = new Div(leave, new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
+        Div buttons = new Div(leave, new Button(getTranslation("common.logOut"), e -> authentication.logout())); // UC-009 BR-03
         buttons.addClassName("order-footer-buttons");
         Div footer = new Div(links, buttons);
         footer.addClassName("public-page-footer");
@@ -214,28 +215,26 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         Paragraph text = new Paragraph();
         if (!state.editable()) {
             banner.addClassName("order-status-locked");
-            label.setText("Locked");
-            text.setText(LOCKED.formatted(state.turnNumber())
-                    + (state.submitted() ? " Your submitted orders count." : " Your orders were not submitted."));
+            label.setText(getTranslation("orders.sheet.lockedLabel"));
+            text.setText(getTranslation(LOCKED, state.turnNumber()) + " " + getTranslation(state.submitted()
+                    ? "orders.sheet.submittedCount" : "orders.sheet.notSubmitted"));
             banner.add(label, text);
         } else if (state.submitted()) {
             banner.addClassName("order-status-submitted");
-            label.setText("Submitted");
-            text.setText("Submitted at " + BrowserTime.format(state.submittedAt()) + ". You can change them until "
-                    + deadline + ".");
-            Button withdraw = new Button("Withdraw submission", e -> act(() -> service.withdraw(gameNumber, username())));
+            label.setText(getTranslation("orders.sheet.submittedLabel"));
+            text.setText(getTranslation("orders.sheet.submittedAt", BrowserTime.format(state.submittedAt()), deadline));
+            Button withdraw = new Button(getTranslation("orders.sheet.withdraw"), e -> act(() -> service.withdraw(gameNumber, username())));
             banner.add(label, text);
             if (state.earlyStart() != null) { // UC-020 AF-2
-                Paragraph early = new Paragraph(EARLY.formatted(BrowserTime.format(state.earlyStart())));
+                Paragraph early = new Paragraph(getTranslation(EARLY, BrowserTime.format(state.earlyStart())));
                 early.addClassName("order-status-early");
                 banner.add(early);
             }
             banner.add(withdraw);
         } else {
             banner.addClassName("order-status-draft");
-            label.setText("Draft");
-            text.setText("Not submitted yet. Submit your orders by " + deadline
-                    + ", or your empire counts as not having sent orders.");
+            label.setText(getTranslation("orders.sheet.draftLabel"));
+            text.setText(getTranslation("orders.sheet.draft", deadline));
             banner.add(label, text);
         }
 
@@ -251,12 +250,12 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             summary.add(summarySection(section, state));
         }
         if (state.editable() && !state.submitted()) {
-            Button submit = new Button("Submit orders", e -> act(() -> service.submit(gameNumber, username())));
+            Button submit = new Button(getTranslation("orders.sheet.submit"), e -> act(() -> service.submit(gameNumber, username())));
             submit.addThemeVariants(ButtonVariant.PRIMARY);
             Div actions = new Div(submit);
             actions.addClassName("order-actions");
             if (state.blocked()) {
-                Paragraph hint = new Paragraph(HAS_ERRORS);
+                Paragraph hint = new Paragraph(getTranslation(HAS_ERRORS));
                 hint.addClassName("order-issue-error");
                 actions.addComponentAsFirst(hint);
             }
@@ -274,11 +273,12 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         Tab tab = sectionTabs.get(section);
         if (tab == null) {
             block.addClassName("order-summary-unavailable");
-            Span note = new Span(NOT_AVAILABLE);
+            Span note = new Span(getTranslation(NOT_AVAILABLE));
             note.addClassName("order-muted");
             head.add(note);
         } else {
-            Button open = new Button(state.editable() ? "Edit" : "View", e -> tabs.setSelectedTab(tab));
+            Button open = new Button(getTranslation(state.editable() ? "orders.sheet.edit" : "orders.sheet.view"),
+                    e -> tabs.setSelectedTab(tab));
             open.addThemeVariants(ButtonVariant.TERTIARY);
             head.add(open);
         }
@@ -303,10 +303,10 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             if (section == OrderSection.PRESS) { // the texts themselves, which the summary only counts
                 PressOrders p = state.press();
                 if (p.hasPress()) {
-                    block.add(quote("Press", p.body()));
+                    block.add(quote(Texts.t("orders.press.press"), p.body()));
                 }
-                p.sent().forEach(m -> block.add(quote("To " + m.other() + (m.showSender() ? ", signed" : ", unsigned"),
-                        m.body())));
+                p.sent().forEach(m -> block.add(quote(Texts.t(m.showSender() ? "orders.sheet.toSigned" : "orders.sheet.toUnsigned",
+                        m.other()), m.body())));
             }
             summary.add(block);
         }
@@ -326,68 +326,71 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     private static void addOrders(Div block, OrderSection section, OrderSheetState state) {
         if (section == OrderSection.VOTES) {
             if (state.ballots().isEmpty()) {
-                block.add(muted("No open votes."));
+                block.add(muted(Texts.t("orders.sheet.noVotes")));
             }
             state.ballots().forEach(b -> block.add(ballotRow(b)));
         } else if (section == OrderSection.PRODUCTION) {
             List<ProductionPlanet> ordered = state.production().stream().filter(p -> !p.ordered().isEmpty()).toList();
             if (ordered.isEmpty()) {
-                block.add(muted("No orders."));
+                block.add(muted(Texts.t("orders.sheet.noOrders")));
             }
             ordered.forEach(p -> block.add(row(p.label(), p.ordered().describe(), "order-ballot-value")));
         } else if (section == OrderSection.FLIGHTS) {
             if (state.flights().orders().isEmpty()) {
-                block.add(muted(FlightSection.NO_FLIGHTS));
+                block.add(muted(Texts.t(FlightSection.NO_FLIGHTS)));
             }
             state.flights().orders().forEach(f -> block.add(row(f.route(),
-                    f.ships() + " · turn " + f.arrivalTurn(), "order-ballot-value")));
+                    Texts.t("orders.shipsTurn", f.ships(), f.arrivalTurn()), "order-ballot-value")));
         } else if (section == OrderSection.DIPLOMACY) {
             List<DiplomacyRow> changed = state.diplomacy().stream().filter(d -> d.ordered() != null).toList();
             if (changed.isEmpty()) {
-                block.add(muted("No changes."));
+                block.add(muted(Texts.t("orders.sheet.noChanges")));
             }
             changed.forEach(d -> block.add(row(d.label(), "PV " + d.declared() + " → " + d.ordered() + " "
                     + DiplomacyRow.name(d.ordered()), "order-ballot-value")));
         } else if (section == OrderSection.PRESS) {
             PressOrders p = state.press();
             if (!p.hasPress() && p.sent().isEmpty()) {
-                block.add(muted("No press or messages."));
+                block.add(muted(Texts.t("orders.sheet.noPress")));
             }
             if (p.hasPress()) {
-                block.add(row("Press", PressOrders.lines(p.body()) + " of " + PressOrders.MAX_LINES + " lines, signed "
-                        + (p.signature() == null || p.signature().isBlank() ? "Anonymous" : p.signature()), "order-ballot-value"));
+                block.add(row(Texts.t("orders.press.press"), Texts.t("orders.sheet.pressLines", PressOrders.lines(p.body()),
+                        PressOrders.MAX_LINES, p.signature() == null || p.signature().isBlank()
+                                ? Texts.t("orders.sheet.anonymous") : p.signature()), "order-ballot-value"));
             }
-            p.sent().forEach(m -> block.add(row("To " + m.other(), m.express() ? "Express, delivered" : "Queued",
+            p.sent().forEach(m -> block.add(row(Texts.t("orders.press.to", m.other()),
+                    Texts.t(m.express() ? "orders.press.expressDelivered" : "orders.press.queued"),
                     "order-ballot-value")));
         } else if (section == OrderSection.SPECIAL) {
             SpecialOrders s = state.special();
             if (!s.hasOrders()) {
-                block.add(muted("No orders."));
+                block.add(muted(Texts.t("orders.sheet.noOrders")));
             }
             if (s.orderedHome() != null) {
-                block.add(row("Home planet", s.planet(s.orderedHome()).map(PlanetChoice::label).orElse(""), "order-ballot-value"));
+                block.add(row(Texts.t("orders.special.homePlanet"), s.planet(s.orderedHome()).map(PlanetChoice::label).orElse(""), "order-ballot-value"));
             }
             if (s.orderedRuler() != null) {
-                block.add(row("Ruler", s.ruler() + " → " + s.orderedRuler(), "order-ballot-value"));
+                block.add(row(Texts.t("orders.special.ruler"), s.ruler() + " → " + s.orderedRuler(), "order-ballot-value"));
             }
             if (s.orderedEmpire() != null) {
-                block.add(row("Empire", s.empire() + " → " + s.orderedEmpire(), "order-ballot-value"));
+                block.add(row(Texts.t("orders.special.empire"), s.empire() + " → " + s.orderedEmpire(), "order-ballot-value"));
             }
-            s.renames().forEach(r -> block.add(row("Planet", r.label(), "order-ballot-value")));
+            s.renames().forEach(r -> block.add(row(Texts.t("orders.planet"), r.label(), "order-ballot-value")));
             s.spending().forEach(p -> block.add(row(p.describe(), p.points() + " PP", "order-ballot-value")));
         } else if (section == OrderSection.CARGO) {
             if (state.cargo().orders().isEmpty()) {
-                block.add(muted(CargoSection.NO_CARGO));
+                block.add(muted(Texts.t(CargoSection.NO_CARGO)));
             }
             state.cargo().orders().forEach(c -> block.add(row(c.route(),
-                    c.load() + " · turn " + c.arrivalTurn(), "order-ballot-value")));
+                    Texts.t("orders.shipsTurn", c.load(), c.arrivalTurn()), "order-ballot-value")));
         }
         List<OrderIssue> issues = state.issues().stream().filter(i -> i.section() == section).toList();
         if (!issues.isEmpty()) {
             UnorderedList list = new UnorderedList();
             list.addClassName("order-issues");
             issues.forEach(issue -> {
-                ListItem item = new ListItem((issue.blocking() ? "Error: " : "Warning: ") + issue.message());
+                ListItem item = new ListItem(Texts.t(issue.blocking() ? "orders.sheet.error" : "orders.sheet.warning",
+                        issue.message()));
                 item.addClassName(issue.blocking() ? "order-issue-error" : "order-issue-warning");
                 list.add(item);
             });
@@ -396,7 +399,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
     }
 
     private static Component ballotRow(BallotItem ballot) {
-        return row(ballot.type() == VoteType.GAME_LENGTH ? "Game length" : ballot.question(), answer(ballot),
+        return row(ballot.type() == VoteType.GAME_LENGTH ? Texts.t("orders.sheet.gameLength") : ballot.question(), answer(ballot),
                 ballot.value() == null ? "order-muted" : "order-ballot-value");
     }
 
@@ -411,12 +414,12 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
 
     static String answer(BallotItem ballot) {
         if (ballot.value() == null) {
-            return "Not voted";
+            return Texts.t("orders.sheet.notVoted");
         }
         if (ballot.type() == VoteType.GAME_LENGTH) {
-            return ballot.value() + " turns";
+            return Texts.t("orders.sheet.turns", ballot.value());
         }
-        return ballot.yesNo() ? (ballot.value() == 1 ? "Yes" : "No") : String.valueOf(ballot.value());
+        return ballot.yesNo() ? Texts.t(ballot.value() == 1 ? "orders.yes" : "orders.no") : String.valueOf(ballot.value());
     }
 
     /** UC-019: one card per open vote; every change is saved at once. */
@@ -430,10 +433,10 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         Div section = voteSection;
         section.removeAll();
         if (state.editable()) {
-            section.add(muted(AUTOSAVE));
+            section.add(muted(getTranslation(AUTOSAVE)));
         }
         if (state.ballots().isEmpty()) {
-            section.add(muted("No open votes."));
+            section.add(muted(getTranslation("orders.sheet.noVotes")));
         }
         for (BallotItem ballot : state.ballots()) {
             Div card = new Div();
@@ -441,10 +444,10 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             if (ballot.yesNo()) {
                 RadioButtonGroup<Integer> choice = new RadioButtonGroup<>(ballot.question());
                 if (ballot.type() == VoteType.ABORT) {
-                    choice.setHelperText("The game ends if most of the remaining empires vote yes. Not voting counts as no.");
+                    choice.setHelperText(getTranslation("orders.vote.abortHelp"));
                 }
                 choice.setItems(1, 0);
-                choice.setItemLabelGenerator(v -> v == 1 ? "Yes" : "No");
+                choice.setItemLabelGenerator(v -> getTranslation(v == 1 ? "orders.yes" : "orders.no"));
                 choice.setValue(ballot.value());
                 choice.setReadOnly(!state.editable());
                 choice.addValueChangeListener(e -> {
@@ -459,12 +462,11 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
                 number.setMax(ballot.max());
                 number.setStepButtonsVisible(true);
                 number.setHelperText(switch (ballot.type()) {
-                    case GAME_LENGTH -> ballot.min() + " to " + ballot.max() + " turns. The result stays secret.";
-                    case EXTENSION -> "0 (no extension) to " + ballot.max() + " more turns. If most empires vote 0, "
-                            + "the game is not extended. Only the decision is published, not the number of turns.";
-                    default -> ballot.min() + " to " + ballot.max() + ".";
+                    case GAME_LENGTH -> getTranslation("orders.vote.gameLengthHelp", ballot.min(), ballot.max());
+                    case EXTENSION -> getTranslation("orders.vote.extensionHelp", ballot.max());
+                    default -> getTranslation("orders.vote.rangeHelp", ballot.min(), ballot.max());
                 });
-                number.setErrorMessage("Enter a value from " + ballot.min() + " to " + ballot.max() + ".");
+                number.setErrorMessage(getTranslation("orders.vote.enterValue", ballot.min(), ballot.max()));
                 number.setValue(ballot.value());
                 number.setReadOnly(!state.editable());
                 number.addValueChangeListener(e -> {
@@ -477,9 +479,11 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
             section.add(card);
         }
         if (state.editable()) {
-            section.add(requestCard("Request extension", "Request", "Request an extension?", state.requests().extension(),
+            section.add(requestCard(getTranslation("orders.vote.requestExtension"), getTranslation("orders.vote.request"),
+                    getTranslation("orders.vote.requestExtensionTitle"), state.requests().extension(),
                     () -> act(() -> service.requestExtension(gameNumber, username()))));
-            section.add(requestCard("Propose ending the game", "Propose", "Propose ending the game?", state.requests().abort(),
+            section.add(requestCard(getTranslation("orders.vote.proposeAbort"), getTranslation("orders.vote.propose"),
+                    getTranslation("orders.vote.proposeAbortTitle"), state.requests().abort(),
                     () -> act(() -> service.proposeAbort(gameNumber, username()))));
         }
     }
@@ -491,7 +495,7 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         card.addClassName("order-vote-request");
         card.setVisible(request.visible());
         Button button = new Button(label, e -> {
-            ConfirmDialog dialog = new ConfirmDialog(title, request.note() + " The request cannot be taken back.",
+            ConfirmDialog dialog = new ConfirmDialog(title, request.note() + " " + getTranslation("orders.vote.final"),
                     confirm, confirmed -> action.run());
             dialog.setCancelable(true);
             dialog.open();
@@ -508,23 +512,23 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
         try {
             result = action.get();
         } catch (DataAccessException e) {
-            notify(SAVE_FAILED, true);
+            notify(Texts.t(SAVE_FAILED), true);
             reload();
             return;
         }
         switch (result) {
             case OrderResult.Saved saved -> {
                 if (saved.stillSubmitted()) {
-                    notify(UPDATED, false); // AF-2; drafts are saved silently (AUTOSAVE)
+                    notify(Texts.t(UPDATED), false); // AF-2; drafts are saved silently (AUTOSAVE)
                 }
             }
-            case OrderResult.Submitted ignored -> notify(SUBMITTED.formatted(
+            case OrderResult.Submitted ignored -> notify(Texts.t(SUBMITTED,
                     BrowserTime.format(service.state(gameNumber, username()).map(OrderSheetState::deadline).orElse(null))),
                     false);
-            case OrderResult.Withdrawn ignored -> notify(WITHDRAWN, false);
-            case OrderResult.Blocked ignored -> notify(HAS_ERRORS, true);
+            case OrderResult.Withdrawn ignored -> notify(Texts.t(WITHDRAWN), false);
+            case OrderResult.Blocked ignored -> notify(Texts.t(HAS_ERRORS), true);
             case OrderResult.Locked locked -> {
-                notify(LOCKED.formatted(locked.turnNumber()), true);
+                notify(Texts.t(LOCKED, locked.turnNumber()), true);
                 getUI().ifPresent(ui -> ui.refreshCurrentRoute(false)); // AF-4: the sheet becomes read-only
                 return;
             }
@@ -539,7 +543,8 @@ public class OrderSheetView extends PublicPage implements BeforeEnterObserver, H
 
     /** UC-024 AF-1, BR-02: the player leaves at once, without a reason. */
     private void confirmLeave() {
-        ConfirmDialog dialog = new ConfirmDialog("Leave game " + gameNumber + "?", LEAVE_TEXT, "Leave", e -> {
+        ConfirmDialog dialog = new ConfirmDialog(getTranslation("orders.sheet.leaveTitle", gameNumber), getTranslation(LEAVE_TEXT),
+                getTranslation("orders.sheet.leave"), e -> {
             SeatResult result = seats.leave(gameNumber, username());
             switch (result) {
                 case SeatResult.Done done -> {

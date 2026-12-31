@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.galaxy.CargoGood;
 
 import java.io.Serializable;
@@ -18,13 +19,13 @@ import java.util.Optional;
 public record CargoPlan(int turnNumber, List<CargoOrigin> origins, List<CargoKind> kinds, Map<Integer, CargoPlanet> planets,
                         List<CargoRequest> requests, List<CargoItem> orders) implements Serializable {
 
-    static final String NOT_AN_ORIGIN = "Nothing can be loaded at %s: you need own FI and TR in orbit there.";
-    static final String NOTHING = "No ship can be loaded: %s.";
-    static final String PARTLY = "Only %d of %d ships can be loaded: %s. Ships are never partly loaded.";
-    static final String BELOW_HD = "PDU at %s drop to %d, below HD %d, so the planet may revolt.";
-    static final String STORAGE = "%s has room for only %d more %s now; what does not fit on unloading is lost.";
-    static final String NO_FIGHTERS = "You have no FI in orbit at %s now; the cargo waits there until you have.";
-    static final String NOT_YOURS = "%s is not yours: the cargo and its ships go to whoever owns it on unloading.";
+    static final String NOT_AN_ORIGIN = "orders.cargo.notAnOrigin";
+    static final String NOTHING = "orders.cargo.nothing";
+    static final String PARTLY = "orders.cargo.partly";
+    static final String BELOW_HD = "orders.cargo.belowHd";
+    static final String STORAGE = "orders.cargo.storage";
+    static final String NO_FIGHTERS = "orders.cargo.noFighters";
+    static final String NOT_YOURS = "orders.cargo.notYours";
 
     public static CargoPlan none(int turnNumber) {
         return new CargoPlan(turnNumber, List.of(), List.of(), Map.of(), List.of(), List.of());
@@ -91,7 +92,7 @@ public record CargoPlan(int turnNumber, List<CargoOrigin> origins, List<CargoKin
             int left = 0;
             int distance = 0;
             if (origin.isEmpty()) {
-                warnings.add(NOT_AN_ORIGIN.formatted(originLabel)); // AF-2, BR-03
+                warnings.add(Texts.t(NOT_AN_ORIGIN, originLabel)); // AF-2, BR-03
             } else {
                 Map<CargoGood, Integer> stock = goods.get(request.origin());
                 int tr = transporters.get(request.origin());
@@ -102,22 +103,23 @@ public record CargoPlan(int turnNumber, List<CargoOrigin> origins, List<CargoKin
                 transporters.put(request.origin(), tr - loaded);
                 if (loaded < request.ships()) { // AF-1
                     String reason = tr <= available / kind.perShip()
-                            ? (tr == 0 ? "no TR are left" : "only " + tr + " TR are left")
-                            : (available == 0 ? "no " : "only ") + (available == 0 ? "" : available + " ") + kind.unit() + " are left";
-                    warnings.add(loaded == 0 ? NOTHING.formatted(reason) : PARTLY.formatted(loaded, request.ships(), reason));
+                            ? (tr == 0 ? Texts.t("orders.cargo.noTrLeft") : Texts.t("orders.cargo.onlyTrLeft", tr))
+                            : available == 0 ? Texts.t("orders.cargo.noGoodLeft", kind.unit())
+                            : Texts.t("orders.cargo.onlyGoodLeft", available, kind.unit());
+                    warnings.add(loaded == 0 ? Texts.t(NOTHING, reason) : Texts.t(PARTLY, loaded, request.ships(), reason));
                 }
                 if (good == CargoGood.PDU && loaded > 0 && left < origin.get().homeDefense()) {
-                    warnings.add(BELOW_HD.formatted(originLabel, left, origin.get().homeDefense()));
+                    warnings.add(Texts.t(BELOW_HD, originLabel, left, origin.get().homeDefense()));
                 }
                 distance = origin.get().destinations().stream().filter(d -> d.planet() == request.destination())
                         .mapToInt(FlightDestination::distance).findFirst().orElse(0);
             }
             CargoPlanet target = planets.get(request.destination());
             if (target != null && !target.own()) {
-                warnings.add(NOT_YOURS.formatted(destinationLabel)); // BR-07
+                warnings.add(Texts.t(NOT_YOURS, destinationLabel)); // BR-07
             } else if (target != null) {
                 if (!target.fighters()) {
-                    warnings.add(NO_FIGHTERS.formatted(destinationLabel)); // BR-03
+                    warnings.add(Texts.t(NO_FIGHTERS, destinationLabel)); // BR-03
                 }
                 if (CargoLoading.stored(good) && loaded > 0) { // BR-08
                     Map<CargoGood, Integer> stock = destinations.computeIfAbsent(request.destination(),
@@ -125,7 +127,7 @@ public record CargoPlan(int turnNumber, List<CargoOrigin> origins, List<CargoKin
                     int free = CargoLoading.freeStorage(stock, good);
                     int amount = loaded * kind.perShip();
                     if (amount > free) {
-                        warnings.add(STORAGE.formatted(destinationLabel, free, kind.unit()));
+                        warnings.add(Texts.t(STORAGE, destinationLabel, free, kind.unit()));
                     }
                     stock.merge(good, amount, Integer::sum);
                 }

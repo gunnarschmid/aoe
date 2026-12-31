@@ -16,37 +16,40 @@ import com.vaadin.flow.function.SerializableConsumer;
  */
 public class SeatOfferCard extends Div {
 
-    static final String INTRO = "A seat has become free and you are next on the stand-by list. "
-            + "You take the empire over as it is, with its full history.";
+    /** Text key (UC-036). */
+    static final String INTRO = "seats.offer.intro";
 
     /** @param answer called with true to accept, false to decline */
     public SeatOfferCard(SeatOffer offer, SerializableConsumer<Boolean> answer) {
         addClassName("seat-offer");
-        add(new H2("A seat is offered to you"), new Paragraph(INTRO));
+        add(new H2(getTranslation("seats.offer.heading")), new Paragraph(getTranslation(INTRO)));
 
         DescriptionList facts = new DescriptionList();
         facts.addClassName("game-facts");
-        fact(facts, "Game", offer.gameNumber() + ": " + offer.gameName());
-        fact(facts, "Empire", "Player " + offer.playerNumber() + " · " + offer.rulerName()
-                + (offer.empireName().isEmpty() ? "" : " · " + offer.empireName()));
-        fact(facts, "Turn", offer.turnNumber() + ", orders due " + BrowserTime.format(offer.deadline()));
+        fact(facts, getTranslation("seats.offer.game"), offer.gameNumber() + ": " + offer.gameName());
+        String empire = getTranslation("seats.offer.player", offer.playerNumber(), offer.rulerName());
+        fact(facts, getTranslation("seats.offer.empire"), empire + (offer.empireName().isEmpty() ? "" : " · " + offer.empireName()));
+        fact(facts, getTranslation("seats.offer.turn"),
+                getTranslation("seats.offer.turnDue", offer.turnNumber(), BrowserTime.format(offer.deadline())));
         if (offer.offeredAt() != null) {
-            fact(facts, "Answer by", BrowserTime.format(offer.offeredAt().plus(SeatService.OFFER_VALIDITY)));
+            fact(facts, getTranslation("seats.offer.answerBy"), BrowserTime.format(offer.offeredAt().plus(SeatService.OFFER_VALIDITY)));
         }
-        fact(facts, "Planets", String.valueOf(offer.planets()));
-        fact(facts, "Ships", offer.fighters() + " FI · " + offer.transporters() + " TR");
-        fact(facts, "Political points", String.valueOf(offer.politicalPoints()));
+        fact(facts, getTranslation("seats.offer.planets"), String.valueOf(offer.planets()));
+        fact(facts, getTranslation("seats.offer.ships"), offer.fighters() + " FI · " + offer.transporters() + " TR");
+        fact(facts, getTranslation("seats.offer.politicalPoints"), String.valueOf(offer.politicalPoints()));
         if (offer.gnpPosition() != null) {
-            fact(facts, "GNP position", offer.gnpPosition() + " of 8");
+            fact(facts, getTranslation("seats.offer.gnpPosition"), getTranslation("seats.offer.gnpOf", offer.gnpPosition()));
         }
         add(facts);
 
-        Button accept = new Button("Accept seat", e -> answer.accept(true));
+        Button accept = new Button(getTranslation("seats.offer.accept"), e -> answer.accept(true));
         accept.addThemeVariants(ButtonVariant.PRIMARY);
-        Button decline = new Button("Decline", e -> {
-            ConfirmDialog dialog = new ConfirmDialog("Decline the seat?", "The seat goes to the next stand-by player, "
-                    + "and you move to the end of the stand-by list.", "Decline", confirmed -> answer.accept(false));
+        Button decline = new Button(getTranslation("seats.offer.decline"), e -> {
+            ConfirmDialog dialog = new ConfirmDialog(getTranslation("seats.offer.declineTitle"),
+                    getTranslation("seats.offer.declineText"), getTranslation("seats.offer.decline"),
+                    confirmed -> answer.accept(false));
             dialog.setCancelable(true);
+            dialog.setCancelText(getTranslation("seats.cancel"));
             dialog.open();
         });
         Div actions = new Div(accept, decline);

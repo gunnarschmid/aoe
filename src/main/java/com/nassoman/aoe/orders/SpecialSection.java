@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.evaluation.Economy;
 import com.nassoman.aoe.model.orders.PoliticalPointsAction;
 import com.nassoman.aoe.model.orders.RenameTarget;
@@ -26,11 +27,10 @@ import java.util.Objects;
  */
 class SpecialSection extends Div {
 
-    static final String HOME_HINT = "Retreating and fleeing fleets fly to the home planet.";
-    static final String NAMES_HINT = "At most " + SpecialOrders.MAX_NAME + " characters. Leave a field empty to keep the current name.";
-    static final String PP_HINT = "Spying shows a planet as it was at the end of the last turn. Each PP of research "
-            + "has a 50 % chance: +0.016 PR, or +1 FM% / TM% up to 150.";
-    static final String NO_SPENDING = "No PP spent.";
+    static final String HOME_HINT = "orders.special.homeHint";
+    static final String NAMES_HINT = "orders.special.namesHint";
+    static final String PP_HINT = "orders.special.ppHint";
+    static final String NO_SPENDING = "orders.special.noSpending";
 
     /** Callbacks to the order sheet service. */
     interface Actions extends Serializable {
@@ -48,18 +48,18 @@ class SpecialSection extends Div {
     private SpecialOrders orders;
 
     private final ComboBox<PlanetChoice> home = new ComboBox<>();
-    private final TextField ruler = new TextField("Ruler");
-    private final TextField empire = new TextField("Empire");
+    private final TextField ruler = new TextField(Texts.t("orders.special.ruler"));
+    private final TextField empire = new TextField(Texts.t("orders.special.empire"));
     private final Div renames = new Div();
-    private final ComboBox<PlanetChoice> renamePlanet = new ComboBox<>("Planet");
-    private final TextField renameName = new TextField("New name");
+    private final ComboBox<PlanetChoice> renamePlanet = new ComboBox<>(Texts.t("orders.planet"));
+    private final TextField renameName = new TextField(Texts.t("orders.special.newName"));
     private final Span renameHint = new Span();
     private final Span counter = new Span();
     private final Div spending = new Div();
     private final Select<PoliticalPointsAction> action = new Select<>();
-    private final ComboBox<PlanetChoice> target = new ComboBox<>("Planet");
+    private final ComboBox<PlanetChoice> target = new ComboBox<>(Texts.t("orders.planet"));
     private final IntegerField points = new IntegerField("PP");
-    private final Button spend = new Button("Spend");
+    private final Button spend = new Button(Texts.t("orders.special.spend"));
     private final Span spendPreview = new Span();
 
     SpecialSection(SpecialOrders orders, boolean editable, Actions actions) {
@@ -68,7 +68,7 @@ class SpecialSection extends Div {
         addClassName("turn-report-section");
         addClassName("special-section");
         if (editable) {
-            add(muted(OrderSheetView.AUTOSAVE));
+            add(muted(Texts.t(OrderSheetView.AUTOSAVE)));
         }
         add(homeBlock(), namesBlock(), pointsBlock());
         update(orders);
@@ -76,15 +76,15 @@ class SpecialSection extends Div {
 
     private Div homeBlock() {
         home.setItemLabelGenerator(PlanetChoice::label);
-        home.setAriaLabel("Home planet");
-        home.setHelperText(HOME_HINT);
+        home.setAriaLabel(Texts.t("orders.special.homePlanet"));
+        home.setHelperText(Texts.t(HOME_HINT));
         home.setReadOnly(!editable);
         home.addValueChangeListener(e -> {
             if (e.isFromClient() && e.getValue() != null) {
                 actions.home(e.getValue().number());
             }
         });
-        return block("Home planet", home);
+        return block(Texts.t("orders.special.homePlanet"), home);
     }
 
     private Div namesBlock() {
@@ -104,15 +104,15 @@ class SpecialSection extends Div {
         });
         Div fields = new Div(ruler, empire);
         fields.addClassName("special-names");
-        Paragraph hint = muted(NAMES_HINT);
+        Paragraph hint = muted(Texts.t(NAMES_HINT, SpecialOrders.MAX_NAME));
 
         renames.addClassName("special-list");
         renamePlanet.setItemLabelGenerator(PlanetChoice::label);
-        renamePlanet.setPlaceholder("Planet");
+        renamePlanet.setPlaceholder(Texts.t("orders.planet"));
         renamePlanet.addValueChangeListener(e -> renameHint.setText(
-                e.getValue() == null || e.getValue().own() ? "" : PlanetRename.PREEMPTIVE)); // AF-3
+                e.getValue() == null || e.getValue().own() ? "" : Texts.t(PlanetRename.PREEMPTIVE))); // AF-3
         renameName.setMaxLength(SpecialOrders.MAX_NAME);
-        Button rename = new Button("Rename", e -> {
+        Button rename = new Button(Texts.t("orders.special.rename"), e -> {
             if (renamePlanet.getValue() != null && !renameName.isEmpty()) {
                 actions.name(RenameTarget.PLANET, renamePlanet.getValue().number(), renameName.getValue());
             }
@@ -124,18 +124,18 @@ class SpecialSection extends Div {
         form.addClassName("special-form");
         form.addClassName("special-rename-form");
         form.setVisible(editable);
-        return block("Names", fields, hint, renames, form);
+        return block(Texts.t("orders.special.names"), fields, hint, renames, form);
     }
 
     private Div pointsBlock() {
         counter.addClassName("special-counter");
         spending.addClassName("special-list");
-        action.setLabel("Spend on");
+        action.setLabel(Texts.t("orders.special.spendOn"));
         action.setItems(PoliticalPointsAction.values());
         action.setItemLabelGenerator(PointsItem::label);
         action.setValue(PoliticalPointsAction.SPY);
         target.setItemLabelGenerator(PlanetChoice::label);
-        target.setPlaceholder("Planet");
+        target.setPlaceholder(Texts.t("orders.planet"));
         points.setMin(1);
         points.setPlaceholder("0");
         action.addValueChangeListener(e -> showAction());
@@ -150,8 +150,8 @@ class SpecialSection extends Div {
         form.addClassName("special-form");
         form.addClassName("special-points-form");
         form.setVisible(editable);
-        Div block = block("Political points", counter, spending, form);
-        block.add(muted(PP_HINT));
+        Div block = block(Texts.t("orders.special.politicalPoints"), counter, spending, form);
+        block.add(muted(Texts.t(PP_HINT)));
         return block;
     }
 
@@ -181,8 +181,8 @@ class SpecialSection extends Div {
         boolean planetMissing = target.isVisible() && target.getValue() == null;
         spend.setEnabled(cost() > 0 && left >= 0 && !planetMissing);
         spendPreview.setText(cost() <= 0 ? "" : left < 0
-                ? "Not enough PP: only " + Math.max(0, orders.left()) + " left."
-                : left + " PP left after this.");
+                ? Texts.t("orders.special.notEnoughPp", Math.max(0, orders.left()))
+                : Texts.t("orders.special.ppLeftAfter", left));
         spendPreview.getElement().getClassList().set("order-issue-error", left < 0);
     }
 
@@ -191,8 +191,8 @@ class SpecialSection extends Div {
         home.setItems(orders.ownPlanets());
         int homeNumber = orders.orderedHome() == null ? orders.homePlanet() : orders.orderedHome();
         orders.planet(homeNumber).ifPresent(home::setValue);
-        home.setHelperText(orders.orderedHome() == null ? HOME_HINT
-                : "Now " + orders.homePlanetLabel() + ". " + HOME_HINT);
+        home.setHelperText(orders.orderedHome() == null ? Texts.t(HOME_HINT)
+                : Texts.t("orders.special.nowHome", orders.homePlanetLabel()) + " " + Texts.t(HOME_HINT));
 
         show(ruler, orders.orderedRuler(), orders.ruler());
         show(empire, orders.orderedEmpire(), orders.empire());
@@ -202,7 +202,7 @@ class SpecialSection extends Div {
             Div text = new Div(new Span(rename.label()));
             text.addClassName("special-item-text");
             if (!rename.own()) {
-                Span hint = new Span(PlanetRename.PREEMPTIVE); // AF-3
+                Span hint = new Span(Texts.t(PlanetRename.PREEMPTIVE)); // AF-3
                 hint.addClassName("special-hint");
                 hint.addClassName("special-preemptive");
                 text.add(hint);
@@ -210,9 +210,9 @@ class SpecialSection extends Div {
             Div row = new Div(text);
             row.addClassName("special-item");
             if (editable) {
-                Button drop = new Button("Remove", e -> actions.name(RenameTarget.PLANET, rename.planet(), ""));
+                Button drop = new Button(Texts.t("orders.remove"), e -> actions.name(RenameTarget.PLANET, rename.planet(), ""));
                 drop.addThemeVariants(ButtonVariant.TERTIARY);
-                drop.setAriaLabel("Remove rename of " + rename.planet() + " " + rename.oldName());
+                drop.setAriaLabel(Texts.t("orders.special.removeRenameAria", rename.planet() + " " + rename.oldName()));
                 row.add(drop);
             }
             renames.add(row);
@@ -221,11 +221,10 @@ class SpecialSection extends Div {
         renamePlanet.clear();
         renameName.clear();
 
-        counter.setText(orders.politicalPoints() + " PP available · " + orders.spent() + " spent · "
-                + orders.left() + " left");
+        counter.setText(Texts.t("orders.special.counter", orders.politicalPoints(), orders.spent(), orders.left()));
         spending.removeAll();
         if (orders.spending().isEmpty()) {
-            spending.add(muted(NO_SPENDING));
+            spending.add(muted(Texts.t(NO_SPENDING)));
         }
         for (PointsItem item : orders.spending()) {
             Span cost = new Span(item.points() + " PP");
@@ -233,9 +232,9 @@ class SpecialSection extends Div {
             Div row = new Div(new Span(item.describe()), cost);
             row.addClassName("special-item");
             if (editable) {
-                Button drop = new Button("Remove", e -> actions.removeSpending(item.id()));
+                Button drop = new Button(Texts.t("orders.remove"), e -> actions.removeSpending(item.id()));
                 drop.addThemeVariants(ButtonVariant.TERTIARY);
-                drop.setAriaLabel("Remove " + item.describe());
+                drop.setAriaLabel(Texts.t("orders.special.removeAria", item.describe()));
                 row.add(drop);
             }
             spending.add(row);
@@ -247,7 +246,7 @@ class SpecialSection extends Div {
     /** The field shows the new name if one is ordered, with the current one as helper. */
     private static void show(TextField field, String ordered, String current) {
         field.setValue(ordered == null ? current : ordered);
-        field.setHelperText(ordered == null ? null : "Now " + current);
+        field.setHelperText(ordered == null ? null : Texts.t("orders.special.now", current));
     }
 
     private static Div block(String title, com.vaadin.flow.component.Component... content) {

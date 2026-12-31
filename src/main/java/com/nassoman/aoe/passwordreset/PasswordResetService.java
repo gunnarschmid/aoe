@@ -2,6 +2,8 @@ package com.nassoman.aoe.passwordreset;
 
 import com.nassoman.aoe.account.AccountRules;
 import com.nassoman.aoe.account.LinkTokens;
+import com.nassoman.aoe.i18n.Languages;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.user.PasswordReset;
@@ -26,6 +28,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -181,7 +184,7 @@ public class PasswordResetService {
             confirmations.findByUserAndUsedAtIsNullAndInvalidatedAtIsNull(user)
                     .forEach(confirmation -> confirmation.setInvalidatedAt(now));
         }
-        return new Changed(user.getId(), user.getUsername(), user.getEmail(), user.isEnabled());
+        return new Changed(user.getId(), user.getUsername(), user.getEmail(), user.isEnabled(), language(user));
     }
 
     private LinkState stateOf(PasswordReset link) {
@@ -195,14 +198,14 @@ public class PasswordResetService {
     private Map<Field, String> validate(String password, String repeatedPassword) {
         Map<Field, String> errors = new EnumMap<>(Field.class);
         if (StringUtils.isEmpty(password)) {
-            errors.put(Field.PASSWORD, "Enter a password.");
+            errors.put(Field.PASSWORD, Texts.t("auth.error.enterPassword"));
         } else {
-            rules.passwordProblem(password).ifPresent(p -> errors.put(Field.PASSWORD, "Password " + p + "."));
+            rules.passwordError(password).ifPresent(p -> errors.put(Field.PASSWORD, p));
         }
         if (StringUtils.isEmpty(repeatedPassword)) {
-            errors.put(Field.REPEATED_PASSWORD, "Repeat the password.");
+            errors.put(Field.REPEATED_PASSWORD, Texts.t("auth.error.repeatPassword"));
         } else if (!repeatedPassword.equals(password)) {
-            errors.put(Field.REPEATED_PASSWORD, "The passwords do not match.");
+            errors.put(Field.REPEATED_PASSWORD, Texts.t("auth.error.passwordsDiffer"));
         }
         return errors;
     }
@@ -214,7 +217,13 @@ public class PasswordResetService {
     }
 
     /** What the emails and the session cleanup need after the transaction. */
-    private record Changed(long userId, String username, String email, boolean accountActive) {
+    private record Changed(long userId, String username, String email, boolean accountActive, Locale language) {
+    }
+
+    /** UC-036 BR-09: the account's language, else the one the requester reads. */
+    private static Locale language(AppUser user) {
+        Locale stored = Languages.of(user.getLanguage());
+        return stored == null ? Texts.locale() : stored;
     }
 
     /** BR-03: invalidates the account's open links and creates a new one. */
@@ -237,14 +246,10 @@ public class PasswordResetService {
     private void sendResetLink(NewLink link) {
         String url = UriComponentsBuilder.fromUriString(baseUrl)
                 .path("/reset-password").queryParam("token", link.token()).toUriString();
+        Locale lang = language(link.user());
         try {
-            mailer.send(link.user().getEmail(), "Reset your Ashes of Empire password",
-                    "Hello " + link.user().getUsername() + ",\n\n"
-                            + "someone asked to reset the password of your Ashes of Empire account. "
-                            + "To set a new password, open this link:\n\n"
-                            + url + "\n\n"
-                            + "The link is valid for 1 hour and can be used once. If you did not ask for this, "
-                            + "you can ignore this email; your password stays unchanged.\n");
+            mailer.send(link.user().getEmail(), Texts.t(lang, "mail.reset.subject"),
+                    Texts.t(lang, "mail.reset.body", link.user().getUsername(), url));
         } catch (MailException e) {
             log.warn("Password reset email for account {} could not be sent", link.user().getId(), e);
         }
@@ -253,12 +258,8 @@ public class PasswordResetService {
     /** BR-08 */
     private void sendChangedNotice(Changed changed) {
         try {
-            mailer.send(changed.email(), "Your password was changed",
-                    "Hello " + changed.username() + ",\n\n"
-                            + "the password of your Ashes of Empire account was changed just now, "
-                            + "and all sessions of the account were logged out.\n\n"
-                            + "If you did this, there is nothing else to do. If you did not, "
-                            + "contact the administrator right away.\n");
+            mailer.send(changed.email(), Texts.t(changed.language(), "mail.passwordChanged.subject"),
+                    Texts.t(changed.language(), "mail.passwordChanged.body", changed.username()));
         } catch (MailException e) {
             log.warn("Password change notice for account {} could not be sent", changed.userId(), e);
         }

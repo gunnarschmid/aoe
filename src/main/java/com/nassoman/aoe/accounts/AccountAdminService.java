@@ -1,5 +1,7 @@
 package com.nassoman.aoe.accounts;
 
+import com.nassoman.aoe.i18n.Languages;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.Game;
@@ -38,6 +40,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -53,12 +56,13 @@ import java.util.stream.Collectors;
 public class AccountAdminService {
 
     public static final int MAX_MESSAGE = 500;
-    static final String CHANGED = "This account has changed. Check it again.";
-    static final String FAILED = "Failed to save. Please try again.";
-    static final String NOT_ALLOWED = "Only the admin can manage accounts.";
-    static final String MESSAGE_TOO_LONG = "At most " + MAX_MESSAGE + " characters.";
-    static final String WRONG_USERNAME = "Type the username to confirm.";
-    static final String MAIL_FAILED = " The email to the user could not be sent.";
+    // Keys of the result messages, in the admin's language (UC-036)
+    static final String CHANGED = "accounts.result.changed";
+    static final String FAILED = "accounts.result.failed";
+    static final String NOT_ALLOWED = "accounts.result.notAllowed";
+    static final String MESSAGE_TOO_LONG = "accounts.result.messageTooLong";
+    static final String WRONG_USERNAME = "accounts.result.wrongUsername";
+    static final String MAIL_FAILED = "accounts.result.mailFailed";
 
     private static final Logger log = LoggerFactory.getLogger(AccountAdminService.class);
 
@@ -134,7 +138,8 @@ public class AccountAdminService {
                 .map(g -> new AccountDetails.RunGame(g.getGameNumber(), g.getName(), g.getStatus())).toList();
         List<AccountDetails.WaitingEntry> waiting = entries.findByUser(user).stream()
                 .filter(e -> e.getStatus() == WaitingListStatus.WAITING)
-                .map(e -> new AccountDetails.WaitingEntry(e.getListType() == WaitingListType.NEW_GAME ? "New game" : "Stand-by",
+                .map(e -> new AccountDetails.WaitingEntry(Texts.t(e.getListType() == WaitingListType.NEW_GAME
+                                ? "accounts.list.newGame" : "accounts.list.standBy"),
                         "Waiting", e.getListPosition(), e.getCreatedAt()))
                 .toList();
         List<AccountDetails.Fame> entriesInHall = fame.findByUserOrderByGameGameNumber(user).stream()
@@ -152,10 +157,8 @@ public class AccountAdminService {
         return change(admin, id, expected, message, AccountAction.DISABLE, user -> {
             user.setEnabled(false); // BR-04: nothing else changes
             seats.accountDisabled(user); // but a seat offered to it passes on (UC-024)
-            return new Done(user.getUsername(), user.getEmail(), "Account " + user.getUsername() + " disabled.", true,
-                    false, mail("Your Ashes of Empire account has been disabled",
-                            "the administrator has disabled your Ashes of Empire account. You can no longer log in.",
-                            message, null));
+            return new Done(user.getUsername(), user.getEmail(), Texts.t("accounts.result.disabled", user.getUsername()),
+                    true, false, mail(user, "disabled", message, null));
         });
     }
 
@@ -163,10 +166,8 @@ public class AccountAdminService {
     public Result enable(String admin, long id, AccountStatus expected) {
         return change(admin, id, expected, null, AccountAction.ENABLE, user -> {
             user.setEnabled(true);
-            return new Done(user.getUsername(), user.getEmail(), "Account " + user.getUsername() + " enabled.", false,
-                    false, mail("Your Ashes of Empire account is active again",
-                            "the administrator has enabled your Ashes of Empire account again. You can log in here:",
-                            null, loginUrl()));
+            return new Done(user.getUsername(), user.getEmail(), Texts.t("accounts.result.enabled", user.getUsername()),
+                    false, false, mail(user, "enabled", null, loginUrl()));
         });
     }
 
@@ -177,10 +178,9 @@ public class AccountAdminService {
             user.setEnabled(true);
             user.setEmailConfirmedAt(now);
             confirmations.findByUserAndUsedAtIsNullAndInvalidatedAtIsNull(user).forEach(link -> link.setInvalidatedAt(now));
-            return new Done(user.getUsername(), user.getEmail(), "Email of " + user.getUsername() + " confirmed.", false,
-                    false, mail("Your email address has been confirmed",
-                            "the administrator has confirmed your email address. Your Ashes of Empire account is "
-                                    + "active; you can log in here:", null, loginUrl()));
+            return new Done(user.getUsername(), user.getEmail(),
+                    Texts.t("accounts.result.emailConfirmed", user.getUsername()), false, false,
+                    mail(user, "confirmed", null, loginUrl()));
         });
     }
 
@@ -190,18 +190,17 @@ public class AccountAdminService {
                 .filter(u -> u.getRole() == Role.USER && AccountStatus.of(u) == AccountStatus.AWAITING_CONFIRMATION)
                 : Optional.<AppUser>empty());
         if (!isAdmin(admin)) {
-            return new Result.Rejected(NOT_ALLOWED);
+            return new Result.Rejected(Texts.t(NOT_ALLOWED));
         }
         if (user.isEmpty()) {
-            return new Result.Changed(CHANGED);
+            return new Result.Changed(Texts.t(CHANGED));
         }
         log.info("Admin {} sent a new confirmation link to account {} (id {})", admin, user.get().getUsername(), id);
         ResendResult sent = registration.resendForUsername(user.get().getUsername());
         return switch (sent) {
-            case SENT -> new Result.Done("Confirmation link sent to " + user.get().getEmail() + ".", false);
-            case RATE_LIMITED -> new Result.Rejected("A link was sent less than a minute ago, or too often today. "
-                    + "Try again later.");
-            case MAIL_FAILED -> new Result.Rejected("The confirmation link could not be sent.");
+            case SENT -> new Result.Done(Texts.t("accounts.result.linkSent", user.get().getEmail()), false);
+            case RATE_LIMITED -> new Result.Rejected(Texts.t("accounts.result.linkRateLimited"));
+            case MAIL_FAILED -> new Result.Rejected(Texts.t("accounts.result.linkFailed"));
         };
     }
 
@@ -214,6 +213,7 @@ public class AccountAdminService {
                 return null; // AF-5
             }
             boolean anonymize = tookPart(user);
+            Mail mail = mail(user, anonymize ? "anonymized" : "deleted", message, null); // before the address goes
             removeWaitingListEntries(user);
             confirmations.deleteByUser(user);
             resets.deleteByUser(user);
@@ -222,12 +222,8 @@ public class AccountAdminService {
             } else {
                 users.delete(user);
             }
-            String body = anonymize
-                    ? "the administrator has deleted your Ashes of Empire account. Your games keep the empires you "
-                    + "ruled; they show you as a former player."
-                    : "the administrator has deleted your Ashes of Empire account.";
-            return new Done(username, email, "Account " + username + (anonymize ? " anonymized." : " deleted."), true,
-                    !anonymize, mail("Your Ashes of Empire account has been deleted", body, message, null));
+            return new Done(username, email, Texts.t(anonymize ? "accounts.result.anonymized"
+                    : "accounts.result.deleted", username), true, !anonymize, mail);
         });
     }
 
@@ -252,37 +248,37 @@ public class AccountAdminService {
     private Result change(String admin, long id, AccountStatus expected, String message, AccountAction action,
                           Apply apply) {
         if (message != null && message.strip().length() > MAX_MESSAGE) {
-            return new Result.Rejected(MESSAGE_TOO_LONG); // BR-10
+            return new Result.Rejected(Texts.t(MESSAGE_TOO_LONG, MAX_MESSAGE)); // BR-10
         }
         Outcome outcome;
         try {
             outcome = transaction.execute(status -> {
                 if (!isAdmin(admin)) {
-                    return new Outcome(new Result.Rejected(NOT_ALLOWED), null);
+                    return new Outcome(new Result.Rejected(Texts.t(NOT_ALLOWED)), null);
                 }
                 Optional<AppUser> found = users.findById(id).filter(u -> u.getRole() == Role.USER);
                 if (found.isEmpty() || AccountStatus.of(found.get()) != expected
                         || !expected.actions().contains(action)) {
-                    return new Outcome(new Result.Changed(CHANGED), null); // AF-9
+                    return new Outcome(new Result.Changed(Texts.t(CHANGED)), null); // AF-9
                 }
                 AppUser user = found.get();
                 if (action == AccountAction.DISABLE || action == AccountAction.DELETE) {
                     Optional<Integer> blocking = blockingGame(user);
                     if (blocking.isPresent()) { // AF-6
-                        return new Outcome(new Result.Rejected(user.getUsername() + " runs game " + blocking.get()
-                                + ". Assign a new game master first."), null);
+                        return new Outcome(new Result.Rejected(Texts.t("accounts.refuse.text", user.getUsername(),
+                                blocking.get())), null);
                     }
                 }
                 Done done = apply.apply(user);
                 if (done == null) {
-                    return new Outcome(new Result.Rejected(WRONG_USERNAME), null);
+                    return new Outcome(new Result.Rejected(Texts.t(WRONG_USERNAME)), null);
                 }
                 log.info("Admin {} changed account {} (id {}): {}", admin, done.username(), id, action); // BR-09
                 return new Outcome(null, done);
             });
         } catch (DataAccessException e) {
             log.error("Changing account {} failed", id, e); // AF-11
-            return new Result.Rejected(FAILED);
+            return new Result.Rejected(Texts.t(FAILED));
         }
         if (outcome.rejected() != null) {
             return outcome.rejected();
@@ -292,7 +288,7 @@ public class AccountAdminService {
             sessions.endSessionsOf(done.username()); // BR-05
         }
         boolean sent = send(done.email(), done.mail());
-        return new Result.Done(done.notification() + (sent ? "" : MAIL_FAILED), done.gone());
+        return new Result.Done(done.notification() + (sent ? "" : " " + Texts.t(MAIL_FAILED)), done.gone());
     }
 
     /** BR-07: waiting list entries go; a seat offered to the account goes to the next stand-by player (UC-024). */
@@ -325,16 +321,22 @@ public class AccountAdminService {
                 .filter(u -> u.getRole() == Role.ADMIN).isPresent();
     }
 
-    /** BR-06: what changed and the admin's message, nothing else about the account. */
-    private static Mail mail(String subject, String text, String message, String link) {
-        StringBuilder body = new StringBuilder("Hello,\n\n").append(text).append("\n");
+    /**
+     * BR-06: what changed and the admin's message, nothing else about the account; in the
+     * user's language (UC-036 BR-09).
+     */
+    private static Mail mail(AppUser user, String what, String message, String link) {
+        Locale lang = Languages.supported(Languages.of(user.getLanguage()));
+        StringBuilder body = new StringBuilder(Texts.t(lang, "mail.hello")).append("\n\n")
+                .append(Texts.t(lang, "mail.account." + what + ".body")).append("\n");
         if (link != null) {
             body.append("\n").append(link).append("\n");
         }
         if (StringUtils.isNotBlank(message)) {
-            body.append("\nMessage from the administrator:\n\n").append(message.strip()).append("\n");
+            body.append("\n").append(Texts.t(lang, "mail.account.adminMessage")).append("\n\n")
+                    .append(message.strip()).append("\n");
         }
-        return new Mail(subject, body.toString());
+        return new Mail(Texts.t(lang, "mail.account." + what + ".subject"), body.toString());
     }
 
     private boolean send(String to, Mail mail) {

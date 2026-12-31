@@ -22,6 +22,7 @@ import com.nassoman.aoe.model.vote.VoteStatus;
 import com.nassoman.aoe.model.vote.VoteType;
 import com.nassoman.aoe.model.waitinglist.WaitingListType;
 import com.nassoman.aoe.neutral.NeutralStrategies;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.orders.OrderIssue;
 import com.nassoman.aoe.orders.OrderResult;
 import com.nassoman.aoe.orders.OrderSection;
@@ -200,7 +201,7 @@ class UC006PlayerSubmitTurn extends SpringBrowserlessTest {
         test($(Button.class).withText("Submit orders").single()).click();
 
         assertThat(sheet().getStatus()).isEqualTo(OrderSheetStatus.DRAFT);
-        assertThat(lastNotification()).isEqualTo(OrderSheetView.HAS_ERRORS);
+        assertThat(lastNotification()).isEqualTo(Texts.t(OrderSheetView.HAS_ERRORS));
         assertThat($(ListItem.class).all().stream().map(ListItem::getText))
                 .contains("Error: Your ballot on \"" + gameLengthVote().getQuestion() + "\" must be between 10 and 30.");
         assertThat($(Button.class).withText("Edit").exists()).as("link to the section").isTrue();
@@ -228,7 +229,7 @@ class UC006PlayerSubmitTurn extends SpringBrowserlessTest {
         OrderSheet sheet = sheet();
         assertThat(sheet.getStatus()).as("stays submitted").isEqualTo(OrderSheetStatus.SUBMITTED);
         assertThat(sheet.getSubmittedAt()).isAfter(submitted);
-        assertThat(lastNotification()).isEqualTo(OrderSheetView.UPDATED);
+        assertThat(lastNotification()).isEqualTo(Texts.t(OrderSheetView.UPDATED));
     }
 
     @Test
@@ -239,7 +240,7 @@ class UC006PlayerSubmitTurn extends SpringBrowserlessTest {
         test($(Button.class).withText("Withdraw submission").single()).click();
 
         assertThat(sheet().getStatus()).isEqualTo(OrderSheetStatus.DRAFT);
-        assertThat(lastNotification()).isEqualTo(OrderSheetView.WITHDRAWN);
+        assertThat(lastNotification()).isEqualTo(Texts.t(OrderSheetView.WITHDRAWN));
         assertThat($(Button.class).withText("Submit orders").exists()).isTrue();
     }
 
@@ -254,7 +255,7 @@ class UC006PlayerSubmitTurn extends SpringBrowserlessTest {
         changeTurn(t -> t.setDeadline(Instant.now().minusSeconds(60)));
         openOrders();
 
-        assertThat(bannerText()).contains("Locked", OrderSheetView.LOCKED.formatted(1), "Your submitted orders count.");
+        assertThat(bannerText()).contains("Locked", Texts.t(OrderSheetView.LOCKED, 1), "Your submitted orders count.");
         assertThat($(Button.class).withText("Submit orders").exists()).isFalse();
         assertThat($(Button.class).withText("Withdraw submission").exists()).isFalse();
         assertThat(gameLengthField().isReadOnly()).isTrue();
@@ -270,7 +271,7 @@ class UC006PlayerSubmitTurn extends SpringBrowserlessTest {
 
         test($(Button.class).withText("Submit orders").single()).click();
 
-        assertThat(lastNotification()).isEqualTo(OrderSheetView.LOCKED.formatted(1));
+        assertThat(lastNotification()).isEqualTo(Texts.t(OrderSheetView.LOCKED, 1));
         assertThat(sheets.findByEmpireAndTurn(alpha(), turnOne())).isEmpty();
         assertThat(bannerText()).as("the sheet becomes read-only").contains("Locked");
     }
@@ -324,7 +325,7 @@ class UC006PlayerSubmitTurn extends SpringBrowserlessTest {
 
         test($(Button.class).withText("Withdraw submission").single()).click();
 
-        assertThat(lastNotification()).isEqualTo(OrderSheetView.SAVE_FAILED);
+        assertThat(lastNotification()).isEqualTo(Texts.t(OrderSheetView.SAVE_FAILED));
         reset(sheets);
         assertThat(sheet().getStatus()).isEqualTo(OrderSheetStatus.SUBMITTED);
     }

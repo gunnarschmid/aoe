@@ -9,7 +9,7 @@ import java.io.Serializable;
  */
 public record PlanetRename(int planet, String oldName, String newName, boolean own) implements Serializable {
 
-    static final String PREEMPTIVE = "Applies only if you conquer the planet this turn.";
+    static final String PREEMPTIVE = "orders.special.preemptive";
 
     public String label() {
         return planet + " " + oldName + " → " + newName;

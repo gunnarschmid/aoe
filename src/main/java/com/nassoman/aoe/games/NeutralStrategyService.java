@@ -1,5 +1,6 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.Game;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.model.game.GameTurn;
@@ -25,11 +26,11 @@ import java.util.Random;
 @Service
 public class NeutralStrategyService {
 
-    public static final String APPLIES_NEXT = "The new behaviour applies from the next evaluation.";
-    static final String SAVED = "Neutral planets: %s. " + APPLIES_NEXT;
-    static final String UNKNOWN = "There is no such strategy.";
-    static final String EVALUATING = "The turn is being evaluated. Try again when it has finished.";
-    public static final String EVALUATING_HINT = "Available again when the evaluation has finished.";
+    public static final String APPLIES_NEXT = "games.strategy.appliesNext";
+    static final String SAVED = "games.strategy.saved";
+    static final String UNKNOWN = "games.strategy.unknown";
+    static final String EVALUATING = "games.strategy.evaluating";
+    public static final String EVALUATING_HINT = "games.strategy.evaluatingHint";
 
     private final GameRepository games;
     private final GameTurnRepository turns;
@@ -80,10 +81,10 @@ public class NeutralStrategyService {
             return new Result.NotFound();
         }
         if (option == null || !strategies.isOption(option)) {
-            return new Result.Rejected(UNKNOWN);
+            return new Result.Rejected(Texts.t(UNKNOWN));
         }
         if (evaluating(game.get())) {
-            return new Result.Rejected(EVALUATING); // AF-2
+            return new Result.Rejected(Texts.t(EVALUATING)); // AF-2
         }
         Game g = game.get();
         g.setNeutralStrategy(option);
@@ -94,7 +95,7 @@ public class NeutralStrategyService {
             planet.setNeutralStrategy(strategies.forPlanet(option, random)); // BR-02, BR-03
             planets.save(planet);
         });
-        return new Result.Done(SAVED.formatted(strategies.label(option)));
+        return new Result.Done(Texts.t(SAVED, strategies.label(option)));
     }
 
     private boolean evaluating(Game game) {

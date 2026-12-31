@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -21,9 +22,9 @@ import java.util.Objects;
  */
 class FlightSection extends Div {
 
-    static final String ARRIVAL_HINT = "Ships arrive with the evaluation of the turn shown and can fly on from the turn after.";
-    static final String NO_SHIPS = "You have no ships in orbit.";
-    static final String NO_FLIGHTS = "No flights ordered.";
+    static final String ARRIVAL_HINT = "orders.flights.arrivalHint";
+    static final String NO_SHIPS = "orders.flights.noShips";
+    static final String NO_FLIGHTS = "orders.flights.noFlights";
 
     /** A new flight as entered in the form. */
     record NewFlight(int origin, int destination, int fighters, int transporters) implements Serializable {
@@ -36,10 +37,10 @@ class FlightSection extends Div {
 
     private final Div orbits = new Div();
     private final Div orders = new Div();
-    private final ComboBox<FlightOrbit> origin = new ComboBox<>("From");
+    private final ComboBox<FlightOrbit> origin = new ComboBox<>(Texts.t("orders.from"));
     private final IntegerField fighters = new IntegerField("FI");
     private final IntegerField transporters = new IntegerField("TR");
-    private final ComboBox<FlightDestination> destination = new ComboBox<>("To");
+    private final ComboBox<FlightDestination> destination = new ComboBox<>(Texts.t("orders.to"));
     private final Span travel = new Span();
     private final Div form = new Div();
 
@@ -52,25 +53,25 @@ class FlightSection extends Div {
         addClassName("turn-report-section");
         addClassName("flight-section");
         if (editable) {
-            add(muted(OrderSheetView.AUTOSAVE + " " + ARRIVAL_HINT));
+            add(muted(Texts.t(OrderSheetView.AUTOSAVE) + " " + Texts.t(ARRIVAL_HINT)));
         }
         orbits.addClassName("flight-orbits");
         orders.addClassName("flight-orders");
         buildForm();
-        add(heading("Ships in orbit"), orbits);
+        add(heading(Texts.t("orders.flights.shipsInOrbit")), orbits);
         if (editable) {
             add(form);
         }
-        add(heading("Flight orders"), orders);
+        add(heading(Texts.t("orders.flights.flightOrders")), orders);
         update(flights);
     }
 
     private void buildForm() {
         form.addClassName("flight-form");
         origin.setItemLabelGenerator(FlightOrbit::label);
-        origin.setPlaceholder("Orbit");
+        origin.setPlaceholder(Texts.t("orders.flights.orbit"));
         destination.setItemLabelGenerator(d -> d.label() + " · " + d.stage());
-        destination.setPlaceholder("Planet");
+        destination.setPlaceholder(Texts.t("orders.planet"));
         for (IntegerField field : new IntegerField[] {fighters, transporters}) {
             field.setMin(0);
             field.setPlaceholder("0");
@@ -90,7 +91,7 @@ class FlightSection extends Div {
         });
         destination.addValueChangeListener(e -> showTravel());
         travel.addClassName("flight-travel");
-        Button submit = new Button("Add flight", e -> submit());
+        Button submit = new Button(Texts.t("orders.flights.add"), e -> submit());
         submit.addThemeVariants(ButtonVariant.PRIMARY);
         submit.addClassName("flight-add");
         form.add(origin, fighters, transporters, destination, submit, travel);
@@ -107,25 +108,25 @@ class FlightSection extends Div {
         }
         if (orbit != null && value != null && value > left) {
             field.setValue(left);
-            field.setErrorMessage("Only " + left + " left");
+            field.setErrorMessage(Texts.t("orders.onlyLeft", left));
             field.setInvalid(true);
             field.setHelperText(null);
         } else {
             field.setInvalid(false);
-            field.setHelperText(orbit == null ? null : left + " left");
+            field.setHelperText(orbit == null ? null : Texts.t("orders.left", left));
         }
     }
 
     /** Main Flow step 3. */
     private void showTravel() {
         FlightDestination target = destination.getValue();
-        travel.setText(target == null ? "" : "Travel " + target.stage() + ", " + turns(target.distance() + 1)
-                + ". Arrives with turn " + target.arrivalTurn(turnNumber) + ".");
+        travel.setText(target == null ? "" : Texts.t("orders.flights.travel", target.stage(), target.distance() + 1,
+                target.arrivalTurn(turnNumber)));
     }
 
     private void submit() {
         if (origin.getValue() == null || destination.getValue() == null) {
-            travel.setText("Pick where the ships fly from and to.");
+            travel.setText(Texts.t("orders.flights.pickRoute"));
             return;
         }
         int fi = Objects.requireNonNullElse(fighters.getValue(), 0);
@@ -137,13 +138,13 @@ class FlightSection extends Div {
     void update(Flights flights) {
         orbits.removeAll();
         if (flights.orbits().isEmpty()) {
-            orbits.add(muted(NO_SHIPS));
+            orbits.add(muted(Texts.t(NO_SHIPS)));
             form.setVisible(false);
         }
         for (FlightOrbit orbit : flights.orbits()) {
-            Span left = new Span(orbit.fightersLeft() + " FI · " + orbit.transportersLeft() + " TR left");
+            Span left = new Span(Texts.t("orders.flights.shipsLeft", orbit.fightersLeft(), orbit.transportersLeft()));
             left.addClassName(orbit.fightersLeft() + orbit.transportersLeft() == 0 ? "order-muted" : "order-ballot-value");
-            Span total = new Span(orbit.fighters() + " FI · " + orbit.transporters() + " TR in orbit");
+            Span total = new Span(Texts.t("orders.inOrbit", orbit.fighters(), orbit.transporters()));
             total.addClassName("flight-eta");
             orbits.add(row("flight-orbit", new Span(orbit.label()), total, left));
         }
@@ -159,18 +160,18 @@ class FlightSection extends Div {
 
         orders.removeAll();
         if (flights.orders().isEmpty()) {
-            orders.add(muted(NO_FLIGHTS));
+            orders.add(muted(Texts.t(NO_FLIGHTS)));
         }
         for (FlightItem item : flights.orders()) {
             Span ships = new Span(item.ships());
             ships.addClassName("order-ballot-value");
-            Span eta = new Span(item.stage() + " · turn " + item.arrivalTurn());
+            Span eta = new Span(Texts.t("orders.stageTurn", item.stage(), item.arrivalTurn()));
             eta.addClassName("flight-eta");
             Div row = row("flight-order", new Span(item.route()), ships, eta);
             if (editable) {
-                Button drop = new Button("Remove", e -> remove.accept(item.id()));
+                Button drop = new Button(Texts.t("orders.remove"), e -> remove.accept(item.id()));
                 drop.addThemeVariants(ButtonVariant.TERTIARY);
-                drop.setAriaLabel("Remove flight " + item.route());
+                drop.setAriaLabel(Texts.t("orders.flights.removeAria", item.route()));
                 row.add(drop);
             }
             orders.add(row);
@@ -181,10 +182,6 @@ class FlightSection extends Div {
         Div row = new Div(parts);
         row.addClassName(className);
         return row;
-    }
-
-    private static String turns(int turns) {
-        return turns == 1 ? "1 turn" : turns + " turns";
     }
 
     private static H4 heading(String text) {

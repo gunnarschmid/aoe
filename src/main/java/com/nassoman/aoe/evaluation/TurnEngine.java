@@ -31,6 +31,7 @@ import com.nassoman.aoe.model.orders.RelationOrder;
 import com.nassoman.aoe.model.orders.RenameOrder;
 import com.nassoman.aoe.model.orders.RenameTarget;
 import com.nassoman.aoe.model.report.SpyReport;
+import com.nassoman.aoe.i18n.NewsText;
 import com.nassoman.aoe.model.report.CombatOutcome;
 import com.nassoman.aoe.model.report.CombatParticipant;
 import com.nassoman.aoe.model.report.CombatReport;
@@ -280,7 +281,7 @@ public class TurnEngine {
             for (Empire empire : empireById.values().stream().sorted(Comparator.comparingInt(Empire::getPlayerNumber)).toList()) {
                 if (empire.getStatus() == EmpireStatus.ACTIVE && !orders.containsKey(empire.getId())
                         && states.containsKey(empire.getId())) {
-                    publish(NewsCategory.NMR, "No moves received from " + ruler(empire) + ".");
+                    publish(NewsCategory.NMR, "news.nmr", ruler(empire));
                 }
             }
             for (PlanetTurnState old : planetStates.findByTurnOrderByPlanetNumber(previous)) {
@@ -531,7 +532,7 @@ public class TurnEngine {
                     }
                     ProductionPlan plan = build(planet, empire, Production.of(order));
                     if (plan.overBudget()) {
-                        publish(NewsCategory.SHORTAGE, ruler(empire) + " runs short on " + planet.getName() + ".");
+                        publish(NewsCategory.SHORTAGE, "news.shortage", ruler(empire), planet.getName());
                     }
                 }
             }
@@ -703,10 +704,9 @@ public class TurnEngine {
                     int lost = revolt(planet);
                     if (planet.getPdu() == 0) {
                         becomeNeutral(planet);
-                        publish(NewsCategory.REVOLUTION, "Revolution on " + planet.getName() + "! The planet breaks away from "
-                                + ruler(owner) + ".");
+                        publish(NewsCategory.REVOLUTION, "news.revolution", planet.getName(), ruler(owner));
                     } else {
-                        publish(NewsCategory.REVOLT, "Revolt on " + planet.getName() + ": " + lost + " PDU destroyed.");
+                        publish(NewsCategory.REVOLT, "news.revolt", planet.getName(), lost);
                     }
                 }
             }
@@ -826,8 +826,8 @@ public class TurnEngine {
                 preemptiveRenames.getOrDefault(planet.getPlanetNumber(), List.of()).stream()
                         .filter(r -> same(r.getOrderSheet().getEmpire(), conqueror)).findFirst()
                         .ifPresent(r -> planet.setName(r.getNewName())); // UC-017 BR-03: the news already uses it
-                publish(NewsCategory.OWNERSHIP_CHANGE, planet.getName() + " falls to "
-                        + (conqueror == null ? "the neutrals" : ruler(conqueror)) + ".");
+                publish(NewsCategory.OWNERSHIP_CHANGE, "news.conquest", planet.getName(),
+                        conqueror == null ? NewsText.text("news.theNeutrals") : ruler(conqueror));
             } else if (result.landingAttackStrength() != null) {
                 // Step 10, BR-09: repelled; PM% −1 per PDU destroyed, then the population revolts
                 planet.setMorale(Math.max(0, planet.getMorale() - pduLost));
@@ -835,8 +835,7 @@ public class TurnEngine {
                 if (planet.getPdu() == 0 && owner != null) {
                     becomeNeutral(planet);
                     report.setOutcome(CombatOutcome.BROKE_AWAY);
-                    publish(NewsCategory.REVOLUTION, "Revolution on " + planet.getName() + "! The planet breaks away from "
-                            + ruler(owner) + ".");
+                    publish(NewsCategory.REVOLUTION, "news.revolution", planet.getName(), ruler(owner));
                 }
             }
             report.setPduLost(pduLost);
@@ -934,7 +933,7 @@ public class TurnEngine {
                     Empire empire = entry.getEmpire();
                     empire.setStatus(EmpireStatus.ELIMINATED);
                     fleets.deleteAll(fleets.findByTurnAndOwner(turn, empire));
-                    publish(NewsCategory.ELIMINATION, ruler(empire) + " has been eliminated.");
+                    publish(NewsCategory.ELIMINATION, "news.elimination", ruler(empire));
                 }
             }
         }
@@ -964,15 +963,14 @@ public class TurnEngine {
                             : values.stream().mapToInt(Integer::intValue).sum() / values.size();
                     game.setPlannedTurnCount(length);
                     close(vote, length);
-                    publish(NewsCategory.VOTE, "The length of the game has been decided. It stays secret until the game ends.");
+                    publish(NewsCategory.VOTE, "news.vote.lengthDecided");
                 } else if (vote.getVoteType() == VoteType.RULE_QUESTION) {
                     // UC-019 BR-05: a simple majority; the GM breaks a tie (TurnManagementService.breakTie)
                     long yes = values.stream().filter(v -> v == 1).count();
                     long no = values.size() - yes;
                     if (!values.isEmpty() && yes == no) {
                         vote.setStatus(VoteStatus.CLOSED); // no result until the GM decides
-                        publish(NewsCategory.VOTE, "Rule question \"" + vote.getQuestion() + "\": tied " + yes + " to " + no
-                                + ". The game master decides; until then the official rule applies.");
+                        publish(NewsCategory.VOTE, "news.vote.ruleTied", vote.getQuestion(), yes, no);
                         continue;
                     }
                     int result = yes > no ? 1 : 0;
@@ -983,20 +981,19 @@ public class TurnEngine {
                     variant.setVariantValue(result == 1 ? "YES" : "NO");
                     variant.setDecidedInTurn(turn.getTurnNumber());
                     ruleVariants.save(variant);
-                    String outcome = values.isEmpty() ? "no votes were cast, so the official rule stays"
-                            : (result == 1 ? "accepted, " + yes + " to " + no : "rejected, " + no + " to " + yes);
-                    publish(NewsCategory.VOTE, "Rule question \"" + vote.getQuestion() + "\": " + outcome + ".");
+                    String outcome = values.isEmpty() ? NewsText.text("news.vote.ruleNoVotes")
+                            : (result == 1 ? NewsText.text("news.vote.ruleAccepted", yes, no)
+                            : NewsText.text("news.vote.ruleRejected", no, yes));
+                    publish(NewsCategory.VOTE, "news.vote.ruleResult", vote.getQuestion(), outcome);
                 }
             }
         }
 
         private void announce(Vote vote) {
             if (vote.getVoteType() == VoteType.EXTENSION) {
-                publish(NewsCategory.VOTE, "An extension of the game has been requested. Every empire votes on it with "
-                        + "the next orders: 0 to " + Economy.MAX_EXTENSION + " more turns.");
+                publish(NewsCategory.VOTE, "news.vote.extensionRequested", Economy.MAX_EXTENSION);
             } else if (vote.getVoteType() == VoteType.ABORT) {
-                publish(NewsCategory.VOTE, "Ending the game has been proposed. The remaining empires vote on it with the "
-                        + "next orders; if most of them agree, the game ends and the empire with the best GNP wins.");
+                publish(NewsCategory.VOTE, "news.vote.abortProposed");
             }
         }
 
@@ -1010,18 +1007,17 @@ public class TurnEngine {
             int planned = game.getPlannedTurnCount() == null ? Economy.MAX_GAME_LENGTH : game.getPlannedTurnCount();
             if (more.isEmpty() || zeros * 2 > values.size()) {
                 close(vote, 0);
-                publish(NewsCategory.VOTE, "The request to extend the game has been rejected.");
+                publish(NewsCategory.VOTE, "news.vote.extensionRejected");
                 return;
             }
             int extended = Math.min(Economy.MAX_GAME_LENGTH, planned + more.stream().mapToInt(Integer::intValue).sum() / more.size());
             close(vote, extended - planned);
             if (extended == planned) {
-                publish(NewsCategory.VOTE, "The game cannot be extended: no game lasts longer than "
-                        + Economy.MAX_GAME_LENGTH + " turns.");
+                publish(NewsCategory.VOTE, "news.vote.extensionImpossible", Economy.MAX_GAME_LENGTH);
                 return;
             }
             game.setPlannedTurnCount(extended);
-            publish(NewsCategory.VOTE, "The game has been extended.");
+            publish(NewsCategory.VOTE, "news.vote.extended");
         }
 
         /** BR-04: more than half of the remaining empires must vote yes; not voting counts as no. */
@@ -1030,9 +1026,7 @@ public class TurnEngine {
             long yes = values.stream().filter(v -> v == 1).count();
             abortVoted = yes * 2 > remaining;
             close(vote, abortVoted ? 1 : 0);
-            publish(NewsCategory.VOTE, abortVoted
-                    ? "The remaining empires voted to end the game, " + yes + " of " + remaining + "."
-                    : "The proposal to end the game has been rejected: " + yes + " of " + remaining + " remaining empires agreed.");
+            publish(NewsCategory.VOTE, abortVoted ? "news.vote.abortAccepted" : "news.vote.abortRejected", yes, remaining);
         }
 
         private void close(Vote vote, int result) {
@@ -1077,18 +1071,16 @@ public class TurnEngine {
             game.setEndReason(reason);
             game.setWinner(winner);
 
-            String text = "The war for the galaxy is over! " + switch (reason) {
-                case PLANET_VICTORY -> ruler(winner) + " rules more than half of the galaxy, and no empire can stand against it.";
-                case TURN_LIMIT -> "The last turn has been played, and the strongest economy carries the day.";
-                case MAJORITY_ABORT -> abortVoted ? "The remaining empires have voted to lay down their arms."
-                        : "Only one empire is left standing.";
-                case GM_ABORT -> "The game master has ended the game.";
-            } + (winner == null ? " No empire is left to celebrate."
-                    : " Fireworks light up the skies, bells ring out on every planet, and the bards are already singing of "
-                    + ruler(winner) + ", the victor of \"" + game.getName() + "\". Hail to the ruler of the galaxy!")
-                    + " Final standings: " + finalStandings.record(game, reason, winner, standing, empireById.values(), this::ruler)
-                    + ". The game lasted " + turn.getTurnNumber() + (turn.getTurnNumber() == 1 ? " turn." : " turns.");
-            publish(NewsCategory.GAME_END, text);
+            String why = switch (reason) {
+                case PLANET_VICTORY -> NewsText.text("news.gameEnd.planetVictory", ruler(winner));
+                case TURN_LIMIT -> NewsText.text("news.gameEnd.turnLimit");
+                case MAJORITY_ABORT -> NewsText.text(abortVoted ? "news.gameEnd.abortVoted" : "news.gameEnd.lastStanding");
+                case GM_ABORT -> NewsText.text("news.gameEnd.gmAbort");
+            };
+            String celebration = winner == null ? NewsText.text("news.gameEnd.noWinner")
+                    : NewsText.text("news.gameEnd.celebration", ruler(winner), game.getName());
+            publish(NewsCategory.GAME_END, "news.gameEnd", why, celebration,
+                    finalStandings.record(game, reason, winner, standing, empireById.values(), this::ruler), turn.getTurnNumber());
             log.info("Game {} ended after turn {}. Winner: {}, because {}", game.getGameNumber(), turn.getTurnNumber(),
                     FinalStandings.describe(winner, winner == null ? null : ruler(winner)), winner == null
                             ? "no empire was left in the game"
@@ -1264,14 +1256,15 @@ public class TurnEngine {
             });
         }
 
-        private void publish(NewsCategory category, String body) {
+        /** UC-036 BR-07, BR-08: the English body for the bots, and the message for every reader. */
+        private void publish(NewsCategory category, String key, Object... args) {
             NewsItem item = new NewsItem();
             item.setGame(game);
             item.setTurn(turn);
             item.setSource(NewsSource.SYSTEM);
             item.setCategory(category);
             item.setReviewStatus(ReviewStatus.PUBLISHED);
-            item.setBody(body);
+            NewsText.apply(item, key, args);
             news.save(item);
         }
     }

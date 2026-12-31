@@ -1,6 +1,8 @@
 package com.nassoman.aoe.games;
 
 import com.nassoman.aoe.games.CreateGameResult.Field;
+import com.nassoman.aoe.i18n.Languages;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.game.Game;
 import com.nassoman.aoe.model.game.GameStatus;
@@ -24,6 +26,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -39,9 +42,9 @@ public class GameCreationService {
     /** BR-05 */
     public static final int MAX_NAME_LENGTH = 40;
 
-    static final String NAME_TOO_LONG = "At most " + MAX_NAME_LENGTH + " characters";
-    static final String NO_GAME_MASTER = "Choose a game master.";
-    static final String NOT_ELIGIBLE = "This user can no longer be game master. Choose another one.";
+    static final String NAME_TOO_LONG = "games.create.nameTooLong";
+    static final String NO_GAME_MASTER = "games.create.noGameMaster";
+    static final String NOT_ELIGIBLE = "games.create.notEligible";
 
     private static final Logger log = LoggerFactory.getLogger(GameCreationService.class);
 
@@ -92,10 +95,10 @@ public class GameCreationService {
         String trimmed = StringUtils.trimToEmpty(name);
         Map<Field, String> errors = new EnumMap<>(Field.class);
         if (trimmed.length() > MAX_NAME_LENGTH) {
-            errors.put(Field.NAME, NAME_TOO_LONG); // AF-2
+            errors.put(Field.NAME, Texts.t(NAME_TOO_LONG, MAX_NAME_LENGTH)); // AF-2
         }
         if (gameMasterId == null) {
-            errors.put(Field.GAME_MASTER, NO_GAME_MASTER);
+            errors.put(Field.GAME_MASTER, Texts.t(NO_GAME_MASTER));
         }
         if (!errors.isEmpty()) {
             return new CreateGameResult.Invalid(errors);
@@ -106,10 +109,20 @@ public class GameCreationService {
                 .map(gameMaster -> save(trimmed, gameMaster))
                 .orElse(null));
         if (created == null) {
-            return new CreateGameResult.Invalid(Map.of(Field.GAME_MASTER, NOT_ELIGIBLE)); // AF-3
+            return new CreateGameResult.Invalid(Map.of(Field.GAME_MASTER, Texts.t(NOT_ELIGIBLE))); // AF-3
         }
         log.info("Game {} created with game master account {}", created.gameNumber(), created.gameMasterId());
         return new CreateGameResult.Created(created.gameNumber(), created.name(), notify(created));
+    }
+
+    /** BR-05: the name of a game left without one. A name, so the same in every language. */
+    static String defaultName(int gameNumber) {
+        return "Game " + gameNumber;
+    }
+
+    /** UC-036 BR-09: the language a user reads mails in, English if none is stored. */
+    static Locale languageOf(AppUser user) {
+        return Languages.supported(Languages.of(user.getLanguage()));
     }
 
     /** BR-02. Anonymized accounts are disabled, so they never qualify. */
@@ -122,13 +135,14 @@ public class GameCreationService {
         int number = nextGameNumber();
         Game game = new Game();
         game.setGameNumber(number);
-        game.setName(name.isEmpty() ? "Game " + number : name); // BR-05
+        game.setName(name.isEmpty() ? defaultName(number) : name); // BR-05
         game.setStatus(GameStatus.SETUP);
         game.setGameMaster(gameMaster);
         game.setCreatedAt(Instant.now(clock));
         game.setRandomSeed(random.nextLong());
         games.save(game);
-        return new NewGame(number, game.getName(), gameMaster.getId(), gameMaster.getUsername(), gameMaster.getEmail());
+        return new NewGame(number, game.getName(), gameMaster.getId(), gameMaster.getUsername(), gameMaster.getEmail(),
+                languageOf(gameMaster));
     }
 
     /** Main Flow step 6, BR-06; AF-4 when the mail server refuses. */
@@ -136,12 +150,8 @@ public class GameCreationService {
         String url = UriComponentsBuilder.fromUriString(baseUrl)
                 .pathSegment("games", Integer.toString(game.gameNumber()), "admin").toUriString();
         try {
-            mailer.send(game.email(), "You are game master of game " + game.gameNumber() + ": " + game.name(),
-                    "Hello " + game.username() + ",\n\n"
-                            + "the administrator has made you game master of game " + game.gameNumber()
-                            + ", \"" + game.name() + "\".\n\n"
-                            + "Fill it with players and start it here (you need to log in):\n\n"
-                            + url + "\n");
+            mailer.send(game.email(), Texts.t(game.language(), "games.mail.created.subject", game.gameNumber(), game.name()),
+                    Texts.t(game.language(), "games.mail.created.body", game.username(), game.gameNumber(), game.name(), url));
             return true;
         } catch (MailException e) {
             log.warn("Email to the game master of game {} could not be sent", game.gameNumber(), e);
@@ -149,6 +159,6 @@ public class GameCreationService {
         }
     }
 
-    private record NewGame(int gameNumber, String name, long gameMasterId, String username, String email) {
+    private record NewGame(int gameNumber, String name, long gameMasterId, String username, String email, Locale language) {
     }
 }

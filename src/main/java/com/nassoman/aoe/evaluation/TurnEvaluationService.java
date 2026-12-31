@@ -15,6 +15,10 @@ import com.nassoman.aoe.repository.game.EmpireRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
 import com.nassoman.aoe.repository.game.GameTurnRepository;
 import com.nassoman.aoe.turns.TurnSchedule;
+import com.nassoman.aoe.i18n.Languages;
+import com.nassoman.aoe.i18n.Texts;
+import com.nassoman.aoe.model.user.AppUser;
+import com.nassoman.aoe.ui.BrowserTime;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +32,6 @@ import java.io.Serializable;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -42,8 +45,7 @@ import java.util.Optional;
 public class TurnEvaluationService {
 
     static final int MAX_ERROR_LENGTH = 500;
-    private static final DateTimeFormatter MAIL_TIME =
-            DateTimeFormatter.ofPattern("EEE d MMM yyyy, HH:mm 'UTC'", Locale.ENGLISH).withZone(ZoneOffset.UTC);
+
     private static final Logger log = LoggerFactory.getLogger(TurnEvaluationService.class);
 
     /** The result of an attempt to evaluate a turn. */
@@ -176,28 +178,28 @@ public class TurnEvaluationService {
 
     /** Step 13: every player hears that the new report is ready. */
     private void mailPlayers(TurnEngine.Outcome outcome) {
-        record Recipient(String email, String ruler) {
+        record Recipient(String email, String ruler, Locale language) {
         }
         List<Recipient> recipients = transaction.execute(status -> {
             Game game = games.findByGameNumber(outcome.gameNumber()).orElseThrow();
             return empires.findByGameOrderByPlayerNumber(game).stream()
                     .filter(e -> e.getStatus() == EmpireStatus.ACTIVE || e.getStatus() == EmpireStatus.ELIMINATED)
                     .map(Empire::getUser).filter(u -> u != null && u.isEnabled())
-                    .map(u -> new Recipient(u.getEmail(), u.getUsername())).toList();
+                    .map(u -> new Recipient(u.getEmail(), u.getUsername(), language(u))).toList();
         });
         String gameName = transaction.execute(status -> games.findByGameNumber(outcome.gameNumber()).orElseThrow().getName());
         String report = baseUrl + "/games/" + outcome.gameNumber() + "/report";
-        String subject = outcome.ended()
-                ? "Ashes of Empire: game " + outcome.gameNumber() + " has ended"
-                : "Ashes of Empire: turn " + outcome.turnNumber() + " of game " + outcome.gameNumber() + " is evaluated";
-        for (Recipient recipient : recipients) {
-            String body = "Hello " + recipient.ruler() + ",\n\n"
-                    + (outcome.ended()
-                    ? "Game " + outcome.gameNumber() + ", \"" + gameName + "\", has ended with turn " + outcome.turnNumber()
-                            + ". The final standings are in the report:\n" + report + "\n"
-                    : "The report for turn " + outcome.turnNumber() + " of game " + outcome.gameNumber() + ", \"" + gameName
-                            + "\", is ready:\n" + report + "\n\nOrders for turn " + (outcome.turnNumber() + 1)
-                            + " are due by " + MAIL_TIME.format(outcome.nextDeadline()) + ".\n");
+        for (Recipient recipient : recipients) { // UC-036 BR-09: each in the player's language
+            Locale lang = recipient.language();
+            String subject = outcome.ended()
+                    ? Texts.t(lang, "mail.evaluated.endedSubject", outcome.gameNumber())
+                    : Texts.t(lang, "mail.evaluated.subject", outcome.turnNumber(), outcome.gameNumber());
+            String body = outcome.ended()
+                    ? Texts.t(lang, "mail.evaluated.endedBody", recipient.ruler(), outcome.gameNumber(), gameName,
+                    outcome.turnNumber(), report)
+                    : Texts.t(lang, "mail.evaluated.body", recipient.ruler(), outcome.turnNumber(), outcome.gameNumber(),
+                    gameName, report, outcome.turnNumber() + 1,
+                    BrowserTime.format(outcome.nextDeadline(), ZoneOffset.UTC, lang));
             send(recipient.email(), subject, body);
         }
     }
@@ -213,46 +215,50 @@ public class TurnEvaluationService {
 
     /** UC-024 Main Flow step 2: the GM hears once when a player has missed two turns in a row. */
     private void mailMissedTurns(TurnEngine.Outcome outcome) {
-        record Notice(String email, String name, String gameName, List<String> rulers) {
+        record Notice(String email, String name, String gameName, List<String> rulers, Locale language) {
         }
         Notice notice = transaction.execute(status -> {
             Game game = games.findByGameNumber(outcome.gameNumber()).orElseThrow();
             GameTurn turn = turns.findByGameAndTurnNumber(game, outcome.turnNumber()).orElseThrow();
+            Locale lang = language(game.getGameMaster());
             List<String> rulers = empires.findByGameAndStatus(game, EmpireStatus.ACTIVE).stream()
                     .filter(e -> e.getConsecutiveNmr() == SeatService.MISSED_TURNS)
-                    .map(e -> empireStates.findByEmpireAndTurn(e, turn).map(EmpireTurnState::getRulerName)
-                            .orElse("Ruler " + e.getPlayerNumber()) + " (player " + e.getPlayerNumber() + ")")
+                    .map(e -> Texts.t(lang, "mail.missed.ruler", empireStates.findByEmpireAndTurn(e, turn)
+                            .map(EmpireTurnState::getRulerName)
+                            .orElse(Texts.t(lang, "mail.missed.defaultRuler", e.getPlayerNumber())), e.getPlayerNumber()))
                     .toList();
-            return new Notice(game.getGameMaster().getEmail(), game.getGameMaster().getUsername(), game.getName(), rulers);
+            return new Notice(game.getGameMaster().getEmail(), game.getGameMaster().getUsername(), game.getName(), rulers,
+                    lang);
         });
         if (notice.rulers().isEmpty()) {
             return;
         }
-        send(notice.email(), "Ashes of Empire: players missed " + SeatService.MISSED_TURNS + " turns in game "
-                        + outcome.gameNumber(),
-                "Hello " + notice.name() + ",\n\nThese players of game " + outcome.gameNumber() + ", \"" + notice.gameName()
-                        + "\", sent no orders for " + SeatService.MISSED_TURNS + " turns in a row:\n\n"
-                        + String.join("\n", notice.rulers().stream().map(r -> "- " + r).toList())
-                        + "\n\nYou can remove them and offer their seats to stand-by players on the game page:\n"
-                        + baseUrl + "/games/" + outcome.gameNumber() + "/admin\n");
+        Locale lang = notice.language();
+        send(notice.email(), Texts.t(lang, "mail.missed.subject", SeatService.MISSED_TURNS, outcome.gameNumber()),
+                Texts.t(lang, "mail.missed.body", notice.name(), outcome.gameNumber(), notice.gameName(),
+                        SeatService.MISSED_TURNS, String.join("\n", notice.rulers().stream().map(r -> "- " + r).toList()),
+                        baseUrl + "/games/" + outcome.gameNumber() + "/admin"));
+    }
+
+    /** UC-036 BR-09: the account's language; English if it has none. */
+    private static Locale language(AppUser user) {
+        return Languages.supported(Languages.of(user.getLanguage()));
     }
 
     /** AF-1 */
     private void mailGameMaster(long turnId, String message) {
-        record Notice(String email, String name, int gameNumber, String gameName, int turnNumber) {
+        record Notice(String email, String name, int gameNumber, String gameName, int turnNumber, Locale language) {
         }
         Notice notice = transaction.execute(status -> {
             GameTurn turn = turns.findById(turnId).orElseThrow();
             Game game = turn.getGame();
             return new Notice(game.getGameMaster().getEmail(), game.getGameMaster().getUsername(), game.getGameNumber(),
-                    game.getName(), turn.getTurnNumber());
+                    game.getName(), turn.getTurnNumber(), language(game.getGameMaster()));
         });
-        send(notice.email(), "Ashes of Empire: the evaluation of game " + notice.gameNumber() + " failed",
-                "Hello " + notice.name() + ",\n\nThe evaluation of turn " + notice.turnNumber() + " of game "
-                        + notice.gameNumber() + ", \"" + notice.gameName() + "\", failed and was rolled back:\n\n"
-                        + message + "\n\nThe order sheets stay locked. It is not started again by itself; retry with "
-                        + "\"Evaluate turn\" on the turn management page:\n" + baseUrl + "/games/" + notice.gameNumber()
-                        + "/turn\n");
+        Locale lang = notice.language();
+        send(notice.email(), Texts.t(lang, "mail.failed.subject", notice.gameNumber()),
+                Texts.t(lang, "mail.failed.body", notice.name(), notice.turnNumber(), notice.gameNumber(),
+                        notice.gameName(), message, baseUrl + "/games/" + notice.gameNumber() + "/turn"));
     }
 
     private void send(String to, String subject, String body) {

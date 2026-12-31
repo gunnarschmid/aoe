@@ -1,18 +1,20 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
+
 /**
  * What a planet can build, in the order the evaluation builds and cuts it (UC-013 BR-05),
  * with its cost per unit (BR-01, BR-02).
  */
 public enum ProductionItem {
-    PDU("PDU", "Planetary defence units", 15, 0, 0, 0),
-    FP("FP", "Fuel plants", 5, 0, 0, 0),
-    OP("OP", "Ore plants", 4, 0, 0, 0),
-    RP("RP", "Rare-element plants", 10, 0, 0, 0),
-    FY("FY", "Fighter yards", 15, 0, 0, 0),
-    TY("TY", "Transporter yards", 20, 0, 0, 0),
-    FI("FI", "Fighters", 10, 1, 1, 3),
-    TR("TR", "Transporters", 20, 2, 3, 1);
+    PDU("PDU", "orders.item.PDU", 15, 0, 0, 0),
+    FP("FP", "orders.item.FP", 5, 0, 0, 0),
+    OP("OP", "orders.item.OP", 4, 0, 0, 0),
+    RP("RP", "orders.item.RP", 10, 0, 0, 0),
+    FY("FY", "orders.item.FY", 15, 0, 0, 0),
+    TY("TY", "orders.item.TY", 20, 0, 0, 0),
+    FI("FI", "orders.item.FI", 10, 1, 1, 3),
+    TR("TR", "orders.item.TR", 20, 2, 3, 1);
 
     private final String label;
     private final String description;
@@ -34,8 +36,9 @@ public enum ProductionItem {
         return label;
     }
 
+    /** The long name in the language in effect, e.g. "Planetary defence units". */
     public String description() {
-        return description;
+        return Texts.t(description);
     }
 
     public int workforce() {

@@ -31,14 +31,14 @@ import java.util.Optional;
 @PermitAll
 public class GmGalaxyMapView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    static final String NOT_STARTED = "The map is available once the game has started.";
-    static final String WHOLE_GALAXY = "Whole galaxy";
-    static final String OUT_OF_GAME = "This empire was not in the game in this turn.";
+    static final String NOT_STARTED = "map.gm.notStarted";
+    static final String WHOLE_GALAXY = "map.gm.wholeGalaxy";
+    static final String OUT_OF_GAME = "map.gm.outOfGame";
     static final String AS_PARAMETER = "as";
 
     private final GalaxyMapService service;
     private final AuthenticationContext authentication;
-    private String title = "Galaxy map | Ashes of Empire";
+    private String title;
 
     public GmGalaxyMapView(GalaxyMapService service, AuthenticationContext authentication) {
         this.service = service;
@@ -58,7 +58,7 @@ public class GmGalaxyMapView extends PublicPage implements BeforeEnterObserver, 
 
     @Override
     public String getPageTitle() {
-        return title;
+        return title == null ? getTranslation("map.gm.pageTitle") : title;
     }
 
     @Override
@@ -85,25 +85,25 @@ public class GmGalaxyMapView extends PublicPage implements BeforeEnterObserver, 
     }
 
     private void notStarted(int gameNumber) {
-        title = "Galaxy map · Game " + gameNumber + " | Ashes of Empire";
-        Paragraph text = new Paragraph(NOT_STARTED);
+        title = getTranslation("map.gm.pageTitleGame", gameNumber);
+        Paragraph text = new Paragraph(getTranslation(NOT_STARTED));
         text.addClassName("game-read-only-note");
-        addContent(new H1("Galaxy map"), text, footer(gameNumber));
+        addContent(new H1(getTranslation("map.gm.title")), text, footer(gameNumber));
     }
 
     private void show(GalaxyMap whole, Optional<GalaxyMap> shown, Integer asPlayer) {
         int gameNumber = whole.gameNumber();
-        title = "Galaxy map · Game " + gameNumber + " | Ashes of Empire";
-        H1 heading = new H1("Galaxy map, turn " + whole.turnNumber());
-        Paragraph subtitle = new Paragraph("Game " + gameNumber + " · as the game master");
+        title = getTranslation("map.gm.pageTitleGame", gameNumber);
+        H1 heading = new H1(getTranslation("map.gm.heading", whole.turnNumber()));
+        Paragraph subtitle = new Paragraph(getTranslation("map.gm.subtitle", gameNumber));
         subtitle.addClassName("turn-report-subtitle");
         Div header = new Div(heading, subtitle);
         header.addClassName("turn-report-header");
 
         Select<Integer> turnSelect = new Select<>();
-        turnSelect.setLabel("Turn");
+        turnSelect.setLabel(getTranslation("map.gm.turn"));
         turnSelect.setItems(whole.turns().reversed());
-        turnSelect.setItemLabelGenerator(n -> "Turn " + n);
+        turnSelect.setItemLabelGenerator(n -> getTranslation("map.gm.turnN", n));
         turnSelect.setValue(whole.turnNumber());
         turnSelect.addValueChangeListener(e -> {
             if (e.isFromClient() && e.getValue() != null) {
@@ -116,11 +116,11 @@ public class GmGalaxyMapView extends PublicPage implements BeforeEnterObserver, 
         views.add(0);
         whole.empires().forEach(e -> views.add(e.playerNumber()));
         Select<Integer> viewSelect = new Select<>();
-        viewSelect.setLabel("View");
+        viewSelect.setLabel(getTranslation("map.gm.view"));
         viewSelect.setItems(views);
-        viewSelect.setItemLabelGenerator(n -> n == 0 ? WHOLE_GALAXY : "As player " + n + " sees it ("
-                + whole.empires().stream().filter(e -> e.playerNumber() == n).findFirst()
-                .map(GalaxyMap.Empire::rulerName).orElse("Player " + n) + ")");
+        viewSelect.setItemLabelGenerator(n -> n == 0 ? getTranslation(WHOLE_GALAXY) : getTranslation("map.gm.asPlayer", n,
+                whole.empires().stream().filter(e -> e.playerNumber() == n).findFirst()
+                        .map(GalaxyMap.Empire::rulerName).orElse(getTranslation("map.playerN", n))));
         viewSelect.setValue(asPlayer == null ? 0 : asPlayer);
         viewSelect.addValueChangeListener(e -> {
             if (e.isFromClient() && e.getValue() != null) {
@@ -136,13 +136,13 @@ public class GmGalaxyMapView extends PublicPage implements BeforeEnterObserver, 
 
         if (shown.isPresent()) {
             if (asPlayer != null) {
-                Paragraph note = new Paragraph("Read-only: the map exactly as player " + asPlayer + " sees it.");
+                Paragraph note = new Paragraph(getTranslation("map.gm.readOnly", asPlayer));
                 note.addClassName("game-read-only-note");
                 addContent(note);
             }
             addContent(new GalaxyMapPanel(shown.get(), null, null));
         } else {
-            Paragraph out = new Paragraph(OUT_OF_GAME);
+            Paragraph out = new Paragraph(getTranslation(OUT_OF_GAME));
             out.addClassName("game-read-only-note");
             addContent(out);
         }
@@ -156,8 +156,8 @@ public class GmGalaxyMapView extends PublicPage implements BeforeEnterObserver, 
     }
 
     private Div footer(int gameNumber) {
-        Div footer = new Div(new RouterLink("Back to the game", GameAdminView.class, GameAdminView.game(gameNumber)),
-                new Button("Log out", e -> authentication.logout()));
+        Div footer = new Div(new RouterLink(getTranslation("map.gm.backToGame"), GameAdminView.class, GameAdminView.game(gameNumber)),
+                new Button(getTranslation("common.logOut"), e -> authentication.logout()));
         footer.addClassName("public-page-footer");
         return footer;
     }

@@ -1,6 +1,7 @@
 package com.nassoman.aoe.usecases.uc028_visitor_register_account;
 
 import com.nassoman.aoe.home.StartView;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.settings.AppSetting;
 import com.nassoman.aoe.model.user.AppUser;
@@ -418,7 +419,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
         assertThat($(Button.class).withText("Save").exists()).as("no separate save step to forget").isFalse();
         registrationOpen.setValue(false);
 
-        assertThat(test($(Notification.class).single()).getText()).isEqualTo(AdminSettingsView.SAVED_CLOSED);
+        assertThat(test($(Notification.class).single()).getText()).isEqualTo(Texts.t(AdminSettingsView.SAVED_CLOSED));
         assertThat(settings.isRegistrationOpen()).isFalse();
         AppSetting setting = settingsRepository.findById(AppSetting.REGISTRATION_OPEN).orElseThrow();
         assertThat(setting.getUpdatedAt()).isNotNull();
@@ -439,7 +440,7 @@ class UC028VisitorRegisterAccount extends SpringBrowserlessTest {
         $(Switch.class).withLabel("Registration open").single().setValue(true);
 
         assertThat(settings.isRegistrationOpen()).isTrue();
-        assertThat(test($(Notification.class).single()).getText()).isEqualTo(AdminSettingsView.SAVED_OPEN);
+        assertThat(test($(Notification.class).single()).getText()).isEqualTo(Texts.t(AdminSettingsView.SAVED_OPEN));
     }
 
     @Test

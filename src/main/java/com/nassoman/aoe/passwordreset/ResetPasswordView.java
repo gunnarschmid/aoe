@@ -32,18 +32,22 @@ public class ResetPasswordView extends PublicPage implements BeforeEnterObserver
 
     private final PasswordResetService passwordReset;
 
-    final PasswordField password = new PasswordField("New password");
-    final PasswordField repeatedPassword = new PasswordField("Repeat password");
-    final Button setPassword = new Button("Set password");
+    final PasswordField password = new PasswordField();
+    final PasswordField repeatedPassword = new PasswordField();
+    final Button setPassword = new Button();
     final Paragraph status = new Paragraph();
 
     private String token;
-    private String title = "Set a new password";
+    private String title;
 
     public ResetPasswordView(PasswordResetService passwordReset) {
         this.passwordReset = passwordReset;
+        title = getTranslation("auth.reset.title");
 
-        password.setHelperText("At least " + AccountRules.PASSWORD_MIN_LENGTH + " characters");
+        password.setLabel(getTranslation("auth.newPassword"));
+        repeatedPassword.setLabel(getTranslation("auth.repeatPassword"));
+        setPassword.setText(getTranslation("auth.reset.set"));
+        password.setHelperText(getTranslation("auth.passwordHelp", AccountRules.PASSWORD_MIN_LENGTH));
         password.setAutocomplete(Autocomplete.NEW_PASSWORD);
         repeatedPassword.setAutocomplete(Autocomplete.NEW_PASSWORD);
         for (PasswordField field : List.of(password, repeatedPassword)) {
@@ -84,11 +88,10 @@ public class ResetPasswordView extends PublicPage implements BeforeEnterObserver
     }
 
     private void showForm() {
-        showState("Set a new password");
+        showState(getTranslation("auth.reset.title"));
         Div form = new Div(password, repeatedPassword, setPassword);
         form.addClassName("public-page-form");
-        addContent(new Paragraph("Choose a new password for your account. "
-                + "Afterwards, every device where you are logged in is logged out."), form);
+        addContent(new Paragraph(getTranslation("auth.reset.intro")), form);
         password.focus();
     }
 
@@ -122,36 +125,37 @@ public class ResetPasswordView extends PublicPage implements BeforeEnterObserver
 
     /** Main Flow step 11, AF-9. */
     private void showChanged(boolean accountActive) {
-        showState("Password changed");
+        showState(getTranslation("auth.reset.changed"));
         if (accountActive) {
-            Button login = new Button("Go to login", e -> getUI().ifPresent(ui -> ui.navigate(LoginView.class)));
+            Button login = new Button(getTranslation("auth.goToLogin"),
+                    e -> getUI().ifPresent(ui -> ui.navigate(LoginView.class)));
             login.addThemeVariants(ButtonVariant.PRIMARY);
-            addContent(new Paragraph("Your new password is set. You can log in now."), login);
+            addContent(new Paragraph(getTranslation("auth.reset.changedText")), login);
         } else {
-            addContent(new Paragraph("Your new password is set."),
-                    new Paragraph("Your account is not active. Contact the administrator."));
+            addContent(new Paragraph(getTranslation("auth.reset.changedInactive")),
+                    new Paragraph(getTranslation("auth.reset.inactive")));
         }
     }
 
     /** AF-6 */
     private void showExpired() {
-        showState("Link expired");
-        Button sendNew = new Button("Send a new link");
+        showState(getTranslation("auth.confirm.expired"));
+        Button sendNew = new Button(getTranslation("auth.confirm.sendNew"));
         sendNew.addThemeVariants(ButtonVariant.PRIMARY);
         sendNew.addClickListener(e -> {
             passwordReset.requestResetForToken(token);
-            status.setText(PasswordResetSentView.SENT_AGAIN);
+            status.setText(getTranslation(PasswordResetSentView.SENT_AGAIN));
             status.setVisible(true);
             sendNew.setVisible(false);
         });
         status.setVisible(false);
-        addContent(new Paragraph("This link has expired. Request a new one."), sendNew, status);
+        addContent(new Paragraph(getTranslation("auth.reset.expiredText")), sendNew, status);
     }
 
     /** AF-7 */
     private void showInvalid() {
-        showState("Link not valid");
-        addContent(new Paragraph("This link is not valid. It may have been used already or replaced by a newer one."),
-                new Paragraph(new RouterLink("Request a new link", ForgotPasswordView.class)));
+        showState(getTranslation("auth.confirm.invalid"));
+        addContent(new Paragraph(getTranslation("auth.reset.invalidText")),
+                new Paragraph(new RouterLink(getTranslation("auth.reset.requestNew"), ForgotPasswordView.class)));
     }
 }

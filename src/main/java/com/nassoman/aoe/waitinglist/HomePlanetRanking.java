@@ -1,5 +1,6 @@
 package com.nassoman.aoe.waitinglist;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.Focusable;
 import com.vaadin.flow.component.button.Button;
@@ -27,13 +28,14 @@ import java.util.Map;
  */
 public class HomePlanetRanking extends Composite<Div> {
 
-    static final String UNRANKED_HINT = "Unranked planets are assigned by lot.";
+    /** Text key (UC-036). */
+    static final String UNRANKED_HINT = "waitinglist.ranking.unrankedHint";
 
     private final List<HomePlanet> planets;
     private final List<Integer> ranked = new ArrayList<>();
     private final Map<Integer, Row> rowsByPlanet = new HashMap<>();
     private final Div rows = new Div();
-    private final Paragraph hint = new Paragraph(UNRANKED_HINT);
+    private final Paragraph hint = new Paragraph(Texts.t(UNRANKED_HINT));
 
     public HomePlanetRanking(List<HomePlanet> planets, List<Integer> ranking) {
         this.planets = List.copyOf(planets);
@@ -109,9 +111,9 @@ public class HomePlanetRanking extends Composite<Div> {
                 }
                 render(wanted);
             });
-            up = arrow(VaadinIcon.ARROW_UP, "Move " + planet.name() + " up");
+            up = arrow(VaadinIcon.ARROW_UP, Texts.t("waitinglist.ranking.up", planet.name()));
             up.addClickListener(e -> move(planet.number(), -1, up));
-            down = arrow(VaadinIcon.ARROW_DOWN, "Move " + planet.name() + " down");
+            down = arrow(VaadinIcon.ARROW_DOWN, Texts.t("waitinglist.ranking.down", planet.name()));
             down.addClickListener(e -> move(planet.number(), +1, down));
             arrows = new Div(up, down);
             arrows.addClassName("planet-ranking-arrows");

@@ -1,5 +1,6 @@
 package com.nassoman.aoe.bots;
 
+import com.nassoman.aoe.i18n.Texts;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
@@ -28,10 +29,15 @@ public class BotTypes {
     }
 
     public String label(String key) {
-        return find(key).map(BotType::label).orElse(key);
+        return find(key).map(t -> translated("bots." + t.key() + ".label", t.label())).orElse(key);
     }
 
     public String description(String key) {
-        return find(key).map(BotType::description).orElse("");
+        return find(key).map(t -> translated("bots." + t.key() + ".description", t.description())).orElse("");
+    }
+
+    /** UC-036: in the language in effect; a type without texts in the bundles keeps its own. */
+    private static String translated(String key, String own) {
+        return Texts.has(key) ? Texts.t(key) : own;
     }
 }

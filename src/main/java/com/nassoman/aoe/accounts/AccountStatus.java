@@ -1,5 +1,6 @@
 package com.nassoman.aoe.accounts;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.user.AppUser;
 
 import java.util.List;
@@ -8,19 +9,14 @@ import java.util.List;
  * The status of an account as the admin sees it (UC-032 BR-02), and what can be done with it (BR-03).
  */
 public enum AccountStatus {
-    ACTIVE("Active"),
-    AWAITING_CONFIRMATION("Awaiting confirmation"),
-    DISABLED("Disabled"),
-    ANONYMIZED("Anonymized");
+    ACTIVE,
+    AWAITING_CONFIRMATION,
+    DISABLED,
+    ANONYMIZED;
 
-    private final String label;
-
-    AccountStatus(String label) {
-        this.label = label;
-    }
-
+    /** In the language in effect (UC-036). */
     public String label() {
-        return label;
+        return Texts.t("accounts.status." + name());
     }
 
     public static AccountStatus of(AppUser user) {

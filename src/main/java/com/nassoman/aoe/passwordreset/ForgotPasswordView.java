@@ -13,7 +13,7 @@ import com.vaadin.flow.component.textfield.Autocomplete;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.server.VaadinSession;
@@ -25,20 +25,21 @@ import org.apache.commons.lang3.StringUtils;
  * Request form for a password reset link (UC-030 Main Flow steps 2–3, AF-1, AF-2).
  */
 @Route(value = "forgot-password", autoLayout = false)
-@PageTitle("Forgot password | Ashes of Empire")
 @AnonymousAllowed
-public class ForgotPasswordView extends PublicPage implements BeforeEnterObserver {
+public class ForgotPasswordView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
     private final AuthenticationContext authentication;
     private final PasswordResetService passwordReset;
 
-    final TextField usernameOrEmail = new TextField("Username or email");
-    final Button sendLink = new Button("Send reset link");
+    final TextField usernameOrEmail = new TextField();
+    final Button sendLink = new Button();
 
     public ForgotPasswordView(AuthenticationContext authentication, PasswordResetService passwordReset) {
         this.authentication = authentication;
         this.passwordReset = passwordReset;
 
+        usernameOrEmail.setLabel(getTranslation("auth.usernameOrEmail"));
+        sendLink.setText(getTranslation("auth.forgot.send"));
         usernameOrEmail.setAutocomplete(Autocomplete.USERNAME);
         usernameOrEmail.setRequiredIndicatorVisible(true);
         usernameOrEmail.setManualValidation(true);
@@ -50,10 +51,15 @@ public class ForgotPasswordView extends PublicPage implements BeforeEnterObserve
 
         Div form = new Div(usernameOrEmail, sendLink);
         form.addClassName("public-page-form");
-        addContent(new H1("Forgot password"),
-                new Paragraph("Enter your username or email address. We will send you a link to set a new password."),
+        addContent(new H1(getTranslation("auth.forgot.title")),
+                new Paragraph(getTranslation("auth.forgot.intro")),
                 form,
-                new Paragraph(new RouterLink("Back to login", LoginView.class)));
+                new Paragraph(new RouterLink(getTranslation("auth.backToLogin"), LoginView.class)));
+    }
+
+    @Override
+    public String getPageTitle() {
+        return getTranslation("auth.forgot.pageTitle");
     }
 
     @Override
@@ -70,7 +76,7 @@ public class ForgotPasswordView extends PublicPage implements BeforeEnterObserve
         String input = StringUtils.trim(usernameOrEmail.getValue());
         if (StringUtils.isEmpty(input)) {
             // AF-2
-            usernameOrEmail.setErrorMessage("Enter your username or email address.");
+            usernameOrEmail.setErrorMessage(getTranslation("auth.forgot.enter"));
             usernameOrEmail.setInvalid(true);
             usernameOrEmail.focus();
             return;

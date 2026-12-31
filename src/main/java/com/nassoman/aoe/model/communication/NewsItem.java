@@ -50,6 +50,14 @@ public class NewsItem extends AbstractEntity {
     @Column(name = "body", nullable = false, columnDefinition = "text")
     private String body;
 
+    /** UC-036 BR-07: a system item as a message key and its parameters; null for written items. */
+    @Column(name = "message_key", length = 100)
+    private String messageKey;
+
+    /** The parameters of {@link #messageKey}, as written by {@code com.nassoman.aoe.i18n.NewsText}. */
+    @Column(name = "message_args", columnDefinition = "text")
+    private String messageArgs;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = true)
     @JoinColumn(name = "recipient_empire_id", nullable = true)
     private Empire recipientEmpire;
@@ -120,6 +128,20 @@ public class NewsItem extends AbstractEntity {
 
     public void setBody(String body) {
         this.body = body;
+    }
+
+    public String getMessageKey() {
+        return messageKey;
+    }
+
+    public String getMessageArgs() {
+        return messageArgs;
+    }
+
+    /** Sets or, with null, removes the translatable form of a system item (UC-036 BR-07). */
+    public void setMessage(String messageKey, String messageArgs) {
+        this.messageKey = messageKey;
+        this.messageArgs = messageArgs;
     }
 
     public Empire getRecipientEmpire() {

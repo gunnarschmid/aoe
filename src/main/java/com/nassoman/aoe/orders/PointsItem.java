@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.orders.PoliticalPointsAction;
 
 import java.io.Serializable;
@@ -11,19 +12,19 @@ public record PointsItem(long id, PoliticalPointsAction action, Integer planet, 
     public String describe() {
         String where = planet == null ? "" : " " + planet + " " + planetName;
         return switch (action) {
-            case SPY -> "Spy on" + where;
-            case RESEARCH_PR -> "PR research on" + where;
-            case RESEARCH_FM -> "FM% research";
-            case RESEARCH_TM -> "TM% research";
+            case SPY -> Texts.t("orders.points.spyOn", where);
+            case RESEARCH_PR -> Texts.t("orders.points.prResearchOn", where);
+            case RESEARCH_FM -> Texts.t("orders.points.fmResearch");
+            case RESEARCH_TM -> Texts.t("orders.points.tmResearch");
         };
     }
 
     public static String label(PoliticalPointsAction action) {
         return switch (action) {
-            case SPY -> "Spy on a planet (7 PP)";
-            case RESEARCH_PR -> "PR research on an own planet";
-            case RESEARCH_FM -> "FM% research";
-            case RESEARCH_TM -> "TM% research";
+            case SPY -> Texts.t("orders.points.spyAction");
+            case RESEARCH_PR -> Texts.t("orders.points.prResearchAction");
+            case RESEARCH_FM -> Texts.t("orders.points.fmResearch");
+            case RESEARCH_TM -> Texts.t("orders.points.tmResearch");
         };
     }
 }

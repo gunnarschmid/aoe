@@ -11,7 +11,7 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.select.Select;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.spring.security.AuthenticationContext;
@@ -23,11 +23,11 @@ import java.util.List;
  * The admin's list of accounts (UC-032 Main Flow steps 1–3, AF-8).
  */
 @Route(value = "admin/accounts", autoLayout = false)
-@PageTitle("Accounts | Ashes of Empire")
 @RolesAllowed("ADMIN")
-public class AccountsView extends PublicPage {
+public class AccountsView extends PublicPage implements HasDynamicTitle {
 
-    public static final String NO_MATCH = "No account matches.";
+    /** Key of the empty-state text (AF-8). */
+    public static final String NO_MATCH = "accounts.noMatch";
 
     final TextField search = new TextField();
     final Select<AccountStatus> status = new Select<>();
@@ -38,39 +38,48 @@ public class AccountsView extends PublicPage {
         useWideColumn();
         all = service.accounts();
 
-        search.setPlaceholder("Search username or email");
-        search.setAriaLabel("Search");
+        search.setPlaceholder(getTranslation("accounts.searchPlaceholder"));
+        search.setAriaLabel(getTranslation("accounts.search"));
         search.setClearButtonVisible(true);
         search.setValueChangeMode(ValueChangeMode.EAGER);
         search.addValueChangeListener(e -> filter());
         status.setItems(AccountStatus.values());
-        status.setItemLabelGenerator(s -> s == null ? "All statuses" : s.label());
+        status.setItemLabelGenerator(s -> s == null ? getTranslation("accounts.allStatuses") : s.label());
         status.setEmptySelectionAllowed(true);
-        status.setEmptySelectionCaption("All statuses");
-        status.setAriaLabel("Status");
+        status.setEmptySelectionCaption(getTranslation("accounts.allStatuses"));
+        status.setAriaLabel(getTranslation("accounts.status"));
         status.addValueChangeListener(e -> filter());
         Div filters = new Div(search, status);
         filters.addClassName("accounts-filters");
 
         accounts.addComponentColumn(a -> new RouterLink(a.username(), AccountView.class, AccountView.account(a.id())))
-                .setHeader("Username").setAutoWidth(true).setFlexGrow(0);
-        accounts.addColumn(a -> a.email() == null ? "—" : a.email()).setHeader("Email").setFlexGrow(1);
-        accounts.addColumn(a -> a.status().label()).setHeader("Status").setAutoWidth(true).setFlexGrow(0);
-        accounts.addColumn(a -> BrowserTime.format(a.createdAt())).setHeader("Created").setAutoWidth(true).setFlexGrow(0);
-        accounts.addColumn(AccountRow::parts).setHeader("Games").setAutoWidth(true).setFlexGrow(0);
+                .setHeader(getTranslation("accounts.username")).setAutoWidth(true).setFlexGrow(0);
+        accounts.addColumn(a -> a.email() == null ? "—" : a.email()).setHeader(getTranslation("accounts.email"))
+                .setFlexGrow(1);
+        accounts.addColumn(a -> a.status().label()).setHeader(getTranslation("accounts.status")).setAutoWidth(true)
+                .setFlexGrow(0);
+        accounts.addColumn(a -> BrowserTime.format(a.createdAt())).setHeader(getTranslation("accounts.created"))
+                .setAutoWidth(true).setFlexGrow(0);
+        accounts.addColumn(AccountRow::parts).setHeader(getTranslation("accounts.games")).setAutoWidth(true)
+                .setFlexGrow(0);
         accounts.setAllRowsVisible(true);
-        accounts.setEmptyStateText(NO_MATCH); // AF-8
+        accounts.setEmptyStateText(getTranslation(NO_MATCH)); // AF-8
         accounts.addItemClickListener(e -> getUI().ifPresent(ui ->
                 ui.navigate(AccountView.class, AccountView.account(e.getItem().id()))));
         accounts.addClassName("accounts-grid");
         filter();
 
-        Button logout = new Button("Log out", e -> authentication.logout());
-        Div footer = new Div(new RouterLink("Back to start", StartView.class), logout);
+        Button logout = new Button(getTranslation("common.logOut"), e -> authentication.logout());
+        Div footer = new Div(new RouterLink(getTranslation("common.backToStart"), StartView.class), logout);
         footer.addClassName("public-page-footer");
-        addContent(new H1("Accounts"),
-                new Paragraph("Every account but yours. Open one to disable, enable, confirm or delete it."),
+        addContent(new H1(getTranslation("accounts.title")),
+                new Paragraph(getTranslation("accounts.intro")),
                 filters, accounts, footer);
+    }
+
+    @Override
+    public String getPageTitle() {
+        return getTranslation("accounts.pageTitle");
     }
 
     /** Main Flow steps 2–3. */

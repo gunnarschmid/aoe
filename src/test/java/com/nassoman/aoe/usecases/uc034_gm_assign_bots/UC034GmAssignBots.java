@@ -1,5 +1,6 @@
 package com.nassoman.aoe.usecases.uc034_gm_assign_bots;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.bots.BotRunner;
 import com.nassoman.aoe.bots.BotTurn;
 import com.nassoman.aoe.bots.BotType;
@@ -177,7 +178,7 @@ class UC034GmAssignBots extends SpringBrowserlessTest {
     @Test
     void mainFlow_steps1to4_theGmFillsTheFreeSeatsWithBotsAndStarts() {
         navigate("games/" + gameNumber + "/setup", GameSetupView.class);
-        assertThat(paragraphs()).contains("3 more players are needed before the game can start.", GameSetupView.BOTS_INTRO);
+        assertThat(paragraphs()).contains("3 more players are needed before the game can start.", Texts.t(GameSetupView.BOTS_INTRO));
         Button start = $(Button.class).withText("Start game").single();
         assertThat(start.isEnabled()).isFalse();
 

@@ -1,5 +1,6 @@
 package com.nassoman.aoe.galaxymap;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Composite;
 import com.vaadin.flow.component.button.Button;
@@ -16,7 +17,9 @@ import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
 import com.vaadin.flow.component.radiobutton.RadioGroupVariant;
 import com.vaadin.flow.function.SerializableConsumer;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -31,20 +34,20 @@ import java.util.stream.Collectors;
  */
 public class GalaxyMapPanel extends Composite<Div> {
 
-    static final String NO_PLANET = "Select a planet to see what is known about it.";
-    static final String PALE_NOTE = "Pale: owner not seen in this turn.";
-    static final String SHIPS_NOTE = "Ships: FI/TR. In transit: the stage D … D+3.";
-    static final String TRAVEL_NOTE = "Badges: travel time in turns from the selected planet.";
+    static final String NO_PLANET = "map.noPlanet";
+    static final String PALE_NOTE = "map.paleNote";
+    static final String SHIPS_NOTE = "map.shipsNote";
+    static final String TRAVEL_NOTE = "map.travelNote";
 
-    /** Layer switches (Main Flow step 5): label and the class that hides the layer. */
+    /** Layer switches (Main Flow step 5): the label's text key and the class that hides the layer. */
     static final Map<String, String> LAYERS = layers();
 
     private static Map<String, String> layers() {
         Map<String, String> layers = new LinkedHashMap<>();
-        layers.put("Fleets in transit", "hide-transit");
-        layers.put("Fleets in orbit", "hide-orbit");
-        layers.put("Cargo", "hide-cargo");
-        layers.put("Planet names", "hide-names");
+        layers.put("map.layer.transit", "hide-transit");
+        layers.put("map.layer.orbit", "hide-orbit");
+        layers.put("map.layer.cargo", "hide-cargo");
+        layers.put("map.layer.names", "hide-names");
         return Collections.unmodifiableMap(layers);
     }
 
@@ -53,7 +56,7 @@ public class GalaxyMapPanel extends Composite<Div> {
     private final GalaxyMapCanvas canvas = new GalaxyMapCanvas();
     private final Div details = new Div();
     private final Div legend = new Div();
-    private final RadioButtonGroup<Integer> reach = new RadioButtonGroup<>("Reach");
+    private final RadioButtonGroup<Integer> reach = new RadioButtonGroup<>(Texts.t("map.reach"));
     private Integer highlighted;
     private Integer selected;
 
@@ -72,15 +75,15 @@ public class GalaxyMapPanel extends Composite<Div> {
         if (controls != null) {
             toolbar.add(controls);
         }
-        Button zoomIn = iconButton(VaadinIcon.PLUS, "Zoom in", canvas::zoomIn);
-        Button zoomOut = iconButton(VaadinIcon.MINUS, "Zoom out", canvas::zoomOut);
-        Button fit = iconButton(VaadinIcon.EXPAND_SQUARE, "Fit to width", canvas::fit);
+        Button zoomIn = iconButton(VaadinIcon.PLUS, getTranslation("map.zoomIn"), canvas::zoomIn);
+        Button zoomOut = iconButton(VaadinIcon.MINUS, getTranslation("map.zoomOut"), canvas::zoomOut);
+        Button fit = iconButton(VaadinIcon.EXPAND_SQUARE, getTranslation("map.fit"), canvas::fit);
         Div zoom = new Div(zoomIn, zoomOut, fit);
         zoom.addClassName("galaxy-map-zoom");
         Div layers = new Div();
         layers.addClassName("galaxy-map-layers");
         LAYERS.forEach((label, hidden) -> {
-            Checkbox box = new Checkbox(label, true);
+            Checkbox box = new Checkbox(getTranslation(label), true);
             box.addValueChangeListener(e -> canvas.setDrawingClass(hidden, !e.getValue()));
             layers.add(box);
         });
@@ -89,7 +92,7 @@ public class GalaxyMapPanel extends Composite<Div> {
         reach.setValue(0);
         reach.addThemeVariants(RadioGroupVariant.AURA_HORIZONTAL);
         reach.addClassName("galaxy-map-reach");
-        reach.setTooltipText("Select a planet to see what is within reach of it.");
+        reach.setTooltipText(getTranslation("map.reachTooltip"));
         reach.addValueChangeListener(e -> {
             for (int r = 1; r <= 3; r++) {
                 canvas.setDrawingClass("reach-" + r, e.getValue() != null && e.getValue() == r);
@@ -120,15 +123,16 @@ public class GalaxyMapPanel extends Composite<Div> {
 
     private void showLegend() {
         legend.removeAll();
-        legend.add(new H3("Empires"));
+        legend.add(new H3(getTranslation("map.empires")));
         Div entries = new Div();
         entries.addClassName("galaxy-map-legend-entries");
         for (GalaxyMap.Empire empire : map.empires()) {
             entries.add(legendEntry(empire.playerNumber(), empire.playerNumber() + " " + empire.rulerName(),
-                    empire.empireName() + (empire.own() ? " · you" : "")));
+                    empire.own() ? getTranslation("map.legendYou", empire.empireName()) : empire.empireName()));
         }
-        entries.add(legendEntry(0, "Neutral", null));
-        Paragraph pale = new Paragraph((map.trueState() ? "" : PALE_NOTE + " ") + SHIPS_NOTE + " " + TRAVEL_NOTE);
+        entries.add(legendEntry(0, getTranslation("map.neutral"), null));
+        Paragraph pale = new Paragraph((map.trueState() ? "" : getTranslation(PALE_NOTE) + " ")
+                + getTranslation(SHIPS_NOTE) + " " + getTranslation(TRAVEL_NOTE));
         pale.addClassName("galaxy-map-key");
         legend.add(entries, pale);
     }
@@ -191,15 +195,11 @@ public class GalaxyMapPanel extends Composite<Div> {
     }
 
     static String reachLabel(int turns) {
-        return switch (turns) {
-            case 0 -> "All";
-            case 1 -> "1 turn";
-            default -> "up to " + turns + " turns";
-        };
+        return turns == 0 ? Texts.t("map.reachAll") : Texts.t("map.reachTurns", turns);
     }
 
     static String turns(int turns) {
-        return turns == 1 ? "1 turn" : turns + " turns";
+        return Texts.t("map.turns", turns);
     }
 
     /** Step 16: the other planets by travel time from the selected one, 1 to 4 turns, in planet order. */
@@ -226,7 +226,7 @@ public class GalaxyMapPanel extends Composite<Div> {
                 int t = map.travelTurns(selected, p.number());
                 Integer arrival = map.arrival(selected, p.number());
                 turns.put(p.number(), t);
-                labels.put(p.number(), turns(t) + (arrival == null ? "" : " · arrives with turn " + arrival));
+                labels.put(p.number(), arrival == null ? turns(t) : Texts.t("map.arrives", turns(t), arrival));
             }
         }
         canvas.showTravel(selected, turns, labels);
@@ -237,13 +237,13 @@ public class GalaxyMapPanel extends Composite<Div> {
         canvas.markSelected(selected);
         showTravel();
         if (selected == null) {
-            Paragraph hint = new Paragraph(NO_PLANET);
+            Paragraph hint = new Paragraph(getTranslation(NO_PLANET));
             hint.addClassName("galaxy-map-hint");
             details.add(hint);
             return;
         }
         GalaxyMap.Planet p = map.planet(selected);
-        Button close = iconButton(VaadinIcon.CLOSE_SMALL, "Close", () -> {
+        Button close = iconButton(VaadinIcon.CLOSE_SMALL, getTranslation("map.close"), () -> {
             selected = null;
             showDetails();
         });
@@ -257,14 +257,14 @@ public class GalaxyMapPanel extends Composite<Div> {
         swatch.addClassNames("galaxy-map-swatch", "owner-" + p.owner());
         Div owner = new Div(swatch, new Span(ownerLabel(p.owner())));
         owner.addClassName("galaxy-map-details-owner");
-        Paragraph seen = new Paragraph(map.trueState() ? "As it is in turn " + map.turnNumber() + "."
-                : p.current() ? "Seen in this turn." : "Last seen in turn " + p.lastSeen() + ".");
+        Paragraph seen = new Paragraph(map.trueState() ? getTranslation("map.asInTurn", map.turnNumber())
+                : p.current() ? getTranslation("map.seenThisTurn") : getTranslation("map.lastSeen", p.lastSeen()));
         seen.addClassName("galaxy-map-details-seen");
         details.add(owner, seen);
 
         if (p.details() != null) {
             GalaxyMap.Details d = p.details();
-            Paragraph source = new Paragraph(d.source() + ", turn " + d.turn() + ":");
+            Paragraph source = new Paragraph(getTranslation("map.detailsSource", d.source(), d.turn()));
             source.addClassName("galaxy-map-details-source");
             DescriptionList values = new DescriptionList();
             values.addClassName("galaxy-map-values");
@@ -272,7 +272,7 @@ public class GalaxyMapPanel extends Composite<Div> {
             value(values, "PM%", d.morale());
             value(values, "A", d.workforce());
             if (d.productionRate() != null) {
-                value(values, "PR", d.productionRate().setScale(3, RoundingMode.HALF_UP).toPlainString());
+                value(values, "PR", decimal(d.productionRate().setScale(3, RoundingMode.HALF_UP)));
             }
             value(values, "HD", d.homeDefense());
             value(values, "PDU", d.pdu());
@@ -282,24 +282,25 @@ public class GalaxyMapPanel extends Composite<Div> {
         }
 
         List<String> ships = map.fleets().stream().filter(f -> f.destination() == p.number())
-                .map(f -> ownerLabel(f.owner()) + ": " + GalaxyMapSvg.ships(f) + ", "
-                        + (f.inOrbit() ? "in orbit" : GalaxyMapSvg.stage(f.turnsRemaining(), false) + " from " + f.origin())
+                .map(f -> (f.inOrbit() ? getTranslation("map.fleetInOrbit", ownerLabel(f.owner()), GalaxyMapSvg.ships(f))
+                        : getTranslation("map.fleetInTransit", ownerLabel(f.owner()), GalaxyMapSvg.ships(f),
+                                GalaxyMapSvg.stage(f.turnsRemaining(), false), f.origin()))
                         + GalaxyMapSvg.sourceNote(f.source()))
                 .collect(Collectors.toList());
         map.cargo().stream().filter(c -> c.destination() == p.number())
-                .forEach(c -> ships.add(c.ships() + " cargo ships " + c.type() + " (" + c.good() + "), "
-                        + GalaxyMapSvg.stage(c.turnsRemaining(), true) + " from " + c.origin()));
+                .forEach(c -> ships.add(getTranslation("map.cargoHere", c.ships(), c.type(), c.good(),
+                        GalaxyMapSvg.stage(c.turnsRemaining(), true), c.origin())));
         ships.addAll(p.notes());
         if (!ships.isEmpty()) {
             Div list = new Div();
             list.addClassName("galaxy-map-details-ships");
-            list.add(new Span("Ships known here:"));
+            list.add(new Span(getTranslation("map.shipsKnownHere")));
             ships.forEach(s -> list.add(new Paragraph(s)));
             details.add(list);
         }
 
         if (openOwnPlanet != null && map.viewer() != 0 && p.owner() == map.viewer() && !map.trueState()) {
-            Button open = new Button("Show in Planets tab", e -> openOwnPlanet.accept(p.number()));
+            Button open = new Button(getTranslation("map.showInPlanets"), e -> openOwnPlanet.accept(p.number()));
             open.addThemeVariants(ButtonVariant.TERTIARY, ButtonVariant.SMALL);
             open.addClassName("galaxy-map-details-open");
             details.add(open);
@@ -307,9 +308,9 @@ public class GalaxyMapPanel extends Composite<Div> {
 
         Div travel = new Div();
         travel.addClassName("galaxy-map-details-travel");
-        travel.add(new Span("Travel times:"));
+        travel.add(new Span(getTranslation("map.travelTimes")));
         travelTimes().forEach((t, planets) -> {
-            Span group = new Span(turns(t) + ": ");
+            Span group = new Span(getTranslation("map.travelGroup", turns(t)) + " ");
             group.addClassName("galaxy-map-travel-turns");
             Paragraph line = new Paragraph(group, new Span(planets.stream().map(q -> q.number() + " " + q.name())
                     .collect(Collectors.joining(", "))));
@@ -320,11 +321,20 @@ public class GalaxyMapPanel extends Composite<Div> {
 
     private String ownerLabel(int player) {
         if (player == 0) {
-            return "Neutral";
+            return getTranslation("map.neutral");
         }
         return map.empires().stream().filter(e -> e.playerNumber() == player).findFirst()
-                .map(e -> e.rulerName() + " (player " + player + (e.own() ? ", you" : "") + ")")
-                .orElse("Player " + player);
+                .map(e -> getTranslation(e.own() ? "map.ownerYou" : "map.owner", e.rulerName(), player))
+                .orElse(getTranslation("map.playerN", player));
+    }
+
+    /** A decimal in the reader's way, e.g. "0,833" in German (UC-036 BR-06). */
+    private static String decimal(BigDecimal value) {
+        NumberFormat format = NumberFormat.getNumberInstance(Texts.locale());
+        format.setGroupingUsed(false);
+        format.setMinimumFractionDigits(Math.max(0, value.scale()));
+        format.setMaximumFractionDigits(Math.max(0, value.scale()));
+        return format.format(value);
     }
 
     private static void value(DescriptionList list, String term, Object value) {

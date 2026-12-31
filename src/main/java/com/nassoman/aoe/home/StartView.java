@@ -18,6 +18,7 @@ import com.nassoman.aoe.registration.RegisterView;
 import com.nassoman.aoe.security.LoginView;
 import com.nassoman.aoe.settings.AdminSettingsView;
 import com.nassoman.aoe.settings.ApplicationSettingsService;
+import com.nassoman.aoe.profile.MyAccountView;
 import com.nassoman.aoe.ui.PublicPage;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -41,17 +42,17 @@ public class StartView extends PublicPage {
 
     public StartView(AuthenticationContext authentication, ApplicationSettingsService settings, GameSetupService games,
                      DashboardService dashboard, WaitingListService waitingLists, SeatService seats) {
-        addContent(new H1("Welcome"));
+        addContent(new H1(getTranslation("start.welcome")));
         Div actions = new Div();
         actions.addClassName("public-page-actions");
 
         if (authentication.isAuthenticated()) {
-            addContent(new Paragraph("You are logged in as " + authentication.getPrincipalName().orElse("") + "."));
+            addContent(new Paragraph(getTranslation("start.loggedInAs", authentication.getPrincipalName().orElse(""))));
             if (authentication.hasRole("ADMIN")) {
-                Button settingsButton = new Button("Settings", e -> getUI().ifPresent(ui -> ui.navigate(AdminSettingsView.class)));
-                Button gamesButton = new Button("Games", e -> getUI().ifPresent(ui -> ui.navigate(GamesView.class)));
+                Button settingsButton = new Button(getTranslation("start.settings"), e -> getUI().ifPresent(ui -> ui.navigate(AdminSettingsView.class)));
+                Button gamesButton = new Button(getTranslation("start.games"), e -> getUI().ifPresent(ui -> ui.navigate(GamesView.class)));
                 gamesButton.addThemeVariants(ButtonVariant.PRIMARY);
-                Button accountsButton = new Button("Accounts", e -> getUI().ifPresent(ui -> ui.navigate(AccountsView.class)));
+                Button accountsButton = new Button(getTranslation("start.accounts"), e -> getUI().ifPresent(ui -> ui.navigate(AccountsView.class)));
                 actions.add(gamesButton, accountsButton, settingsButton); // UC-032 UI Surface
             } else {
                 // UC-005: the player dashboard.
@@ -74,22 +75,24 @@ public class StartView extends PublicPage {
                 })));
                 addContent(new PlayerDashboard(dashboard.gamesOf(username), waitingLists.overview(username)));
                 // UC-010: everyone but the admin can join a waiting list.
-                Button join = new Button("Join a game", e -> getUI().ifPresent(ui -> ui.navigate(WaitingListView.class)));
+                Button join = new Button(getTranslation("start.joinGame"), e -> getUI().ifPresent(ui -> ui.navigate(WaitingListView.class)));
                 join.addThemeVariants(ButtonVariant.PRIMARY);
                 actions.add(join);
                 // UC-011: only users the admin made game master see their games.
                 if (!games.gamesRunBy(authentication.getPrincipalName().orElse("")).isEmpty()) {
-                    actions.add(new Button("My games as game master", e -> getUI().ifPresent(ui -> ui.navigate(MyGamesView.class))));
+                    actions.add(new Button(getTranslation("start.myGames"), e -> getUI().ifPresent(ui -> ui.navigate(MyGamesView.class))));
                 }
             }
             // UC-023: the results of all ended games
-            actions.add(new Button("Hall of Fame", e -> getUI().ifPresent(ui -> ui.navigate(HallOfFameView.class))));
-            actions.add(new Button("Log out", e -> authentication.logout()));
+            actions.add(new Button(getTranslation("start.hallOfFame"), e -> getUI().ifPresent(ui -> ui.navigate(HallOfFameView.class))));
+            // UC-036: every user's own settings, the language among them
+            actions.add(new Button(getTranslation("start.myAccount"), e -> getUI().ifPresent(ui -> ui.navigate(MyAccountView.class))));
+            actions.add(new Button(getTranslation("common.logOut"), e -> authentication.logout()));
         } else {
-            addContent(new Paragraph("Rule an empire among forty worlds: read your turn reports and send your orders online."));
-            Button login = new Button("Log in", e -> getUI().ifPresent(ui -> ui.navigate(LoginView.class)));
+            addContent(new Paragraph(getTranslation("start.intro")));
+            Button login = new Button(getTranslation("start.logIn"), e -> getUI().ifPresent(ui -> ui.navigate(LoginView.class)));
             if (settings.isRegistrationOpen()) {
-                Button register = new Button("Create account", e -> getUI().ifPresent(ui -> ui.navigate(RegisterView.class)));
+                Button register = new Button(getTranslation("start.createAccount"), e -> getUI().ifPresent(ui -> ui.navigate(RegisterView.class)));
                 register.addThemeVariants(ButtonVariant.PRIMARY);
                 actions.add(register);
             } else {

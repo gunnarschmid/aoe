@@ -1,6 +1,7 @@
 package com.nassoman.aoe.games;
 
 import com.nassoman.aoe.evaluation.FinalStandings;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.model.game.EndReason;
@@ -28,6 +29,7 @@ import java.io.Serializable;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -41,13 +43,14 @@ public class GameEndService {
 
     private static final Logger log = LoggerFactory.getLogger(GameEndService.class);
     public static final int MAX_REASON = 500;
-    static final String ALREADY_ENDED = "This game has already ended.";
-    static final String NO_PERMISSION = "You do not have permission to end this game.";
-    static final String EVALUATING = "Wait until the evaluation has finished.";
-    public static final String REASON_REQUIRED = "Enter a reason.";
-    public static final String REASON_TOO_LONG = "The reason can have at most " + MAX_REASON + " characters.";
-    static final String ENDED = "The game has ended.";
-    static final String CANCELLED = "The game has been cancelled.";
+    static final String ALREADY_ENDED = "games.end.alreadyEnded";
+    static final String NO_PERMISSION = "games.end.noPermission";
+    static final String EVALUATING = "games.end.evaluating";
+    public static final String REASON_REQUIRED = "games.end.reasonRequired";
+    /** Takes {@link #MAX_REASON}; see {@link #reasonTooLong()}. */
+    public static final String REASON_TOO_LONG = "games.end.reasonTooLong";
+    static final String ENDED = "games.end.ended";
+    static final String CANCELLED = "games.end.cancelled";
 
     /** Main Flow step 1. */
     public enum Choice {
@@ -87,7 +90,12 @@ public class GameEndService {
     /** Main Flow step 1: why the game cannot be ended now (AF-2 … AF-4), or empty if it can. */
     @Transactional(readOnly = true)
     public Optional<String> check(int gameNumber, String username) {
-        return blocker(gameNumber, username);
+        return blocker(gameNumber, username).map(key -> Texts.t(key));
+    }
+
+    /** The message for a reason that is too long, in the language in effect. */
+    public static String reasonTooLong() {
+        return Texts.t(REASON_TOO_LONG, MAX_REASON);
     }
 
     private Optional<String> blocker(int gameNumber, String username) {
@@ -111,19 +119,19 @@ public class GameEndService {
     public Result end(int gameNumber, String username, Choice choice, String reason) {
         Optional<String> blocked = blocker(gameNumber, username);
         if (blocked.isPresent()) {
-            return new Result.Rejected(blocked.get());
+            return new Result.Rejected(Texts.t(blocked.get()));
         }
         Game game = games.findByGameNumber(gameNumber).orElseThrow();
         String text = reason == null ? "" : reason.strip().replaceAll("\\s+", " ");
         if (text.isEmpty()) {
-            return new Result.Rejected(REASON_REQUIRED);
+            return new Result.Rejected(Texts.t(REASON_REQUIRED));
         }
         if (text.length() > MAX_REASON) {
-            return new Result.Rejected(REASON_TOO_LONG);
+            return new Result.Rejected(reasonTooLong());
         }
         Optional<GameTurn> current = turns.findTopByGameOrderByTurnNumberDesc(game);
         if (current.isPresent() && current.get().getStatus() == TurnStatus.OPEN && turns.close(current.get().getId()) == 0) {
-            return new Result.Rejected(EVALUATING); // AF-4: an evaluation claimed the turn meanwhile
+            return new Result.Rejected(Texts.t(EVALUATING)); // AF-4: an evaluation claimed the turn meanwhile
         }
         // Main Flow step 4, BR-03, BR-04: the open turn is closed, its sheets stay as they are and are never evaluated
         game = games.findByGameNumber(gameNumber).orElseThrow();
@@ -155,7 +163,7 @@ public class GameEndService {
         }
         games.save(game);
         mailPlayers(game, choice, sentence, rulers); // Main Flow step 7
-        return new Result.Done(choice == Choice.WITH_RESULT ? ENDED : CANCELLED);
+        return new Result.Done(Texts.t(choice == Choice.WITH_RESULT ? ENDED : CANCELLED));
     }
 
     /**
@@ -163,23 +171,25 @@ public class GameEndService {
      * once the change is stored.
      */
     private void mailPlayers(Game game, Choice choice, String reason, Map<Long, String> rulers) {
-        record Mail(String email, String username) {
+        record Mail(String email, String username, Locale language) {
         }
         List<Mail> recipients = empires.findByGameOrderByPlayerNumber(game).stream()
                 .filter(e -> e.getStatus() == EmpireStatus.ACTIVE || e.getStatus() == EmpireStatus.ELIMINATED)
                 .map(Empire::getUser).filter(u -> u != null && u.isEnabled())
-                .map(u -> new Mail(u.getEmail(), u.getUsername())).toList();
-        String subject = "Ashes of Empire: game " + game.getGameNumber() + " has ended";
+                .map(u -> new Mail(u.getEmail(), u.getUsername(), GameCreationService.languageOf(u))).toList();
         Empire winner = game.getWinner();
-        String result = choice == Choice.WITH_RESULT
-                ? (winner == null ? "" : "The winner is " + rulers.getOrDefault(winner.getId(), "Ruler " + winner.getPlayerNumber())
-                        + ". ") + "The final standings:\n"
-                : "The game was cancelled without a result. Your reports stay readable:\n";
+        String winnerName = winner == null ? null : rulers.getOrDefault(winner.getId(), "Ruler " + winner.getPlayerNumber());
         String report = baseUrl + "/games/" + game.getGameNumber() + (choice == Choice.WITH_RESULT ? "/standings" : "/report");
         List<Runnable> sends = recipients.stream().<Runnable>map(r -> () -> {
+            Locale language = r.language(); // UC-036 BR-09
+            String subject = Texts.t(language, "games.mail.ended.subject", game.getGameNumber());
+            String result = choice == Choice.WITH_RESULT
+                    ? (winnerName == null ? "" : Texts.t(language, "games.mail.ended.winner", winnerName) + " ")
+                            + Texts.t(language, "games.mail.ended.standings")
+                    : Texts.t(language, "games.mail.ended.cancelled");
             try {
-                mailer.send(r.email(), subject, "Hello " + r.username() + ",\n\nThe game master has ended game "
-                        + game.getGameNumber() + ", \"" + game.getName() + "\": " + reason + "\n\n" + result + report + "\n");
+                mailer.send(r.email(), subject, Texts.t(language, "games.mail.ended.body", r.username(),
+                        game.getGameNumber(), game.getName(), reason, result, report));
             } catch (RuntimeException e) {
                 log.warn("Could not send \"{}\"", subject, e);
             }

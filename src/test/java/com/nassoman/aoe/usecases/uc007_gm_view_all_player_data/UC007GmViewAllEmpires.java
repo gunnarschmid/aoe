@@ -1,5 +1,6 @@
 package com.nassoman.aoe.usecases.uc007_gm_view_all_player_data;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.evaluation.TurnEvaluationService;
 import com.nassoman.aoe.games.CreateGameResult;
 import com.nassoman.aoe.games.EmpireStanding;
@@ -210,7 +211,7 @@ class UC007GmViewAllEmpires extends SpringBrowserlessTest {
     @WithMockUser(username = "Alpha", roles = "USER")
     void af1_br01_aPlayerHasNoAccess() {
         openEmpireAs(2);
-        assertThat(note()).isEqualTo(GmEmpireView.NO_PERMISSION);
+        assertThat(note()).isEqualTo(Texts.t(GmEmpireView.NO_PERMISSION));
         assertThat(text()).doesNotContain("bravo@example.org");
         assertThat(empires.standings(gameNumber, "Alpha")).isEmpty();
         assertThat(reports.reportForGameMaster(gameNumber, "Alpha", 2, null)).isEmpty();
@@ -222,7 +223,7 @@ class UC007GmViewAllEmpires extends SpringBrowserlessTest {
     void af1_br01_theAdminSeesNoContactDetails() {
         users.save(admin("Root"));
         openEmpireAs(2);
-        assertThat(note()).isEqualTo(GmEmpireView.NO_PERMISSION);
+        assertThat(note()).isEqualTo(Texts.t(GmEmpireView.NO_PERMISSION));
 
         openGamePage();
         Grid<?> grid = $(Grid.class).withClassName("game-seats").single();
@@ -235,7 +236,7 @@ class UC007GmViewAllEmpires extends SpringBrowserlessTest {
     void af2_anUnknownGame() {
         navigate(StartView.class);
         UI.getCurrent().navigate("games/999/admin/empires/1");
-        assertThat(note()).isEqualTo(GmEmpireView.NOT_FOUND);
+        assertThat(note()).isEqualTo(Texts.t(GmEmpireView.NOT_FOUND));
     }
 
     @Test

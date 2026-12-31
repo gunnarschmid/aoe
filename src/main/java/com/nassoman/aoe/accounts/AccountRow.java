@@ -1,5 +1,7 @@
 package com.nassoman.aoe.accounts;
 
+import com.nassoman.aoe.i18n.Texts;
+
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.List;
@@ -16,8 +18,8 @@ public record AccountRow(long id, String username, String email, AccountStatus s
 
     /** E.g. "Plays 1, 3 · Runs 2", or "—". */
     public String parts() {
-        String plays = this.plays.isEmpty() ? "" : "Plays " + join(this.plays);
-        String runs = this.runs.isEmpty() ? "" : "Runs " + join(this.runs);
+        String plays = this.plays.isEmpty() ? "" : Texts.t("accounts.plays", join(this.plays));
+        String runs = this.runs.isEmpty() ? "" : Texts.t("accounts.runs", join(this.runs));
         if (plays.isEmpty() && runs.isEmpty()) {
             return "—";
         }

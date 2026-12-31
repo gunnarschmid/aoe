@@ -1,5 +1,6 @@
 package com.nassoman.aoe.galaxymap;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.communication.NewsCategory;
 import com.nassoman.aoe.model.communication.NewsItem;
 import com.nassoman.aoe.model.communication.ReviewStatus;
@@ -56,10 +57,12 @@ import java.util.stream.Collectors;
 @Service
 public class GalaxyMapService {
 
-    static final String YOUR_PLANET = "Your planet";
-    static final String SPY_REPORT = "Spy report";
-    static final String COMBAT_REPORT = "Combat report";
-    static final String GAME_STATE = "Game state";
+    /** Text keys of where a planet's details come from (UC-036: shown in the reader's language). */
+    static final String YOUR_PLANET = "map.source.yourPlanet";
+    static final String SPY_REPORT = "map.source.spyReport";
+    static final String COMBAT_REPORT = "map.source.combatReport";
+    static final String GAME_STATE = "map.source.gameState";
+    /** The English news body is parsed (UC-036: it is stored in English whatever the readers' languages). */
     private static final String FALLS_TO = " falls to ";
     private static final String REVOLUTION_ON = "Revolution on ";
     private static final String BREAKS_AWAY = "! The planet breaks away from ";
@@ -296,7 +299,7 @@ public class GalaxyMapService {
             k.owner = player(combat.getOwnerAfter());
             k.name = names.get(combat.getPlanetNumber());
             k.lastSeen = turn;
-            k.details = new GalaxyMap.Details(COMBAT_REPORT, turn, null, null, null, null, null, combat.getPdu(), null, null);
+            k.details = new GalaxyMap.Details(Texts.t(COMBAT_REPORT), turn, null, null, null, null, null, combat.getPdu(), null, null);
         }
 
         for (PlanetTurnState own : snapshot) {
@@ -351,7 +354,7 @@ public class GalaxyMapService {
         return combats.findByTurnAndPlanetNumber(turn, planet).filter(c -> involved(me, c)).stream()
                 .flatMap(c -> c.getParticipants().stream())
                 .filter(p -> p.getFledToHomePlanet() > 0)
-                .map(p -> label(p.getEmpire(), rulers) + ": " + p.getFledToHomePlanet() + " FI fled to their home planet")
+                .map(p -> Texts.t("map.fled", label(p.getEmpire(), rulers), p.getFledToHomePlanet()))
                 .toList();
     }
 
@@ -451,7 +454,7 @@ public class GalaxyMapService {
     private GalaxyMap.Details details(String source, PlanetTurnState p) {
         List<com.nassoman.aoe.model.game.Fleet> orbit = fleets.findByTurnAndDestinationPlanetAndTurnsRemaining(
                 p.getTurn(), p.getPlanetNumber(), 0).stream().filter(f -> same(f.getOwner(), p.getOwner())).toList();
-        return new GalaxyMap.Details(source, p.getTurn().getTurnNumber(), p.getGip(), p.getMorale(), p.getWorkforce(),
+        return new GalaxyMap.Details(Texts.t(source), p.getTurn().getTurnNumber(), p.getGip(), p.getMorale(), p.getWorkforce(),
                 p.getProductionRate(), p.getHomeDefense(), p.getPdu(),
                 orbit.stream().mapToInt(com.nassoman.aoe.model.game.Fleet::getFighters).sum(),
                 orbit.stream().mapToInt(com.nassoman.aoe.model.game.Fleet::getTransporters).sum());
@@ -468,7 +471,7 @@ public class GalaxyMapService {
         return cargo.findByTurn(turn).stream()
                 .sorted(Comparator.comparingInt(CargoShipment::getDestinationPlanet).thenComparing(CargoShipment::getTurnsRemaining))
                 .map(c -> new GalaxyMap.Cargo(c.getCargoType().getCode(),
-                        StringUtils.capitalize(c.getCargoType().getGood().name().toLowerCase(Locale.ROOT)), c.getShipCount(),
+                        TurnReportService.good(c.getCargoType().getGood().name(), Texts.locale()), c.getShipCount(),
                         c.getOriginPlanet(), c.getDestinationPlanet(), c.getTurnsRemaining(),
                         Math.max(flightTurns(c.getOriginPlanet(), c.getDestinationPlanet()), c.getTurnsRemaining())))
                 .toList();
@@ -509,7 +512,8 @@ public class GalaxyMapService {
     }
 
     private static String label(Empire empire, Map<Integer, String> rulers) {
-        return empire == null ? "Neutral" : rulers.getOrDefault(empire.getPlayerNumber(), "Ruler " + empire.getPlayerNumber());
+        return empire == null ? Texts.t("map.neutral")
+                : rulers.getOrDefault(empire.getPlayerNumber(), Texts.t("map.rulerN", empire.getPlayerNumber()));
     }
 
     private static int player(Empire owner) {

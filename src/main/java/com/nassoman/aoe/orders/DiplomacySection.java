@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
@@ -16,9 +17,8 @@ import java.util.List;
  */
 class DiplomacySection extends Div {
 
-    static final String HINT = "PV 0 is war, 1 neutral, 2 alliance. Your declared PV can change by 1 per turn; "
-            + "the effective PV is the lower of both sides' declared values.";
-    static final String NO_EMPIRES = "There are no other empires.";
+    static final String HINT = "orders.diplomacy.hint";
+    static final String NO_EMPIRES = "orders.diplomacy.noEmpires";
 
     private final boolean editable;
     private final SerializableBiConsumer<Integer, Integer> save;
@@ -29,7 +29,7 @@ class DiplomacySection extends Div {
         this.save = save;
         addClassName("turn-report-section");
         addClassName("diplomacy-section");
-        Paragraph hint = new Paragraph((editable ? OrderSheetView.AUTOSAVE + " " : "") + HINT);
+        Paragraph hint = new Paragraph((editable ? Texts.t(OrderSheetView.AUTOSAVE) + " " : "") + Texts.t(HINT));
         hint.addClassName("order-muted");
         rows.addClassName("diplomacy-rows");
         add(hint, rows);
@@ -39,9 +39,10 @@ class DiplomacySection extends Div {
     void update(List<DiplomacyRow> diplomacy) {
         rows.removeAll();
         if (diplomacy.isEmpty()) {
-            rows.add(new Paragraph(NO_EMPIRES));
+            rows.add(new Paragraph(Texts.t(NO_EMPIRES)));
         } else {
-            Div head = new Div(new Span("Empire"), new Span("PV now"), new Span("You declare"));
+            Div head = new Div(new Span(Texts.t("orders.diplomacy.empire")), new Span(Texts.t("orders.diplomacy.pvNow")),
+                    new Span(Texts.t("orders.diplomacy.youDeclare")));
             head.addClassName("diplomacy-row");
             head.addClassName("diplomacy-head");
             rows.add(head);
@@ -52,12 +53,12 @@ class DiplomacySection extends Div {
             Span effective = new Span(row.effective() + " " + DiplomacyRow.name(row.effective()));
             effective.addClassName("pv-badge");
             effective.addClassName("pv-" + row.effective());
-            effective.getElement().setAttribute("title", "Effective PV now");
+            effective.getElement().setAttribute("title", Texts.t("orders.diplomacy.effectiveNow"));
 
             RadioButtonGroup<Integer> declared = new RadioButtonGroup<>();
             declared.addClassName("diplomacy-declared");
             declared.addThemeVariants(RadioGroupVariant.AURA_HORIZONTAL);
-            declared.setAriaLabel("PV you declare to " + row.label());
+            declared.setAriaLabel(Texts.t("orders.diplomacy.declareTo", row.label()));
             declared.setItems(0, 1, 2);
             declared.setItemLabelGenerator(pv -> pv + " " + DiplomacyRow.name(pv));
             declared.setItemEnabledProvider(row::allowed); // AF-1: only ±1

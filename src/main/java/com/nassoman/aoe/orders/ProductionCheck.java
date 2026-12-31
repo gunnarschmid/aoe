@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.GameTurn;
 import com.nassoman.aoe.model.orders.OrderSheet;
@@ -16,8 +17,8 @@ import java.util.Optional;
 @Component
 class ProductionCheck implements OrderCheck {
 
-    static final String OVER_BUDGET = "%s: over budget. Not built: %s.";
-    static final String BELOW_HD = "%s: PDU %d stays below HD %d, so the planet may revolt.";
+    static final String OVER_BUDGET = "orders.production.overBudgetIssue";
+    static final String BELOW_HD = "orders.production.belowHdIssue";
 
     private final ProductionPlanets planets;
 
@@ -31,11 +32,11 @@ class ProductionCheck implements OrderCheck {
         for (ProductionPlanet planet : planets.of(empire, turn, sheet)) {
             ProductionPlan plan = planet.plan();
             if (plan.overBudget()) {
-                issues.add(OrderIssue.warning(OrderSection.PRODUCTION, OVER_BUDGET.formatted(planet.label(), plan.describeCut())));
+                issues.add(OrderIssue.warning(OrderSection.PRODUCTION, Texts.t(OVER_BUDGET, planet.label(), plan.describeCut())));
             }
             if (plan.belowHomeDefense()) {
                 issues.add(OrderIssue.warning(OrderSection.PRODUCTION,
-                        BELOW_HD.formatted(planet.label(), plan.pduAfter(), plan.homeDefense())));
+                        Texts.t(BELOW_HD, planet.label(), plan.pduAfter(), plan.homeDefense())));
             }
         }
         return issues;

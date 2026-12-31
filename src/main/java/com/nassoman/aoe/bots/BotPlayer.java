@@ -1,5 +1,7 @@
 package com.nassoman.aoe.bots;
 
+import com.nassoman.aoe.i18n.Languages;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.galaxy.PlanetCategory;
 import com.nassoman.aoe.model.galaxy.PlanetDistance;
@@ -24,6 +26,7 @@ import com.nassoman.aoe.repository.game.EmpireTurnStateRepository;
 import com.nassoman.aoe.repository.game.GameRepository;
 import com.nassoman.aoe.repository.game.GameTurnRepository;
 import com.nassoman.aoe.repository.orders.OrderSheetRepository;
+import java.util.Locale;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -97,7 +100,7 @@ public class BotPlayer {
 
     /** A bot seat that plays the open turn. */
     record Seat(long empireId, int gameNumber, String gameName, int playerNumber, String ruler, String botType,
-                int turnNumber, String gmEmail, String gmName) {
+                int turnNumber, String gmEmail, String gmName, String gmLanguage) {
     }
 
     /** Running games with at least one bot, e.g. to catch up after a restart. */
@@ -128,7 +131,8 @@ public class BotPlayer {
                 .flatMap(t -> empireStates.findByEmpireAndTurn(empire, t)).map(EmpireTurnState::getRulerName)
                 .orElse("Ruler " + empire.getPlayerNumber());
         return new Seat(empire.getId(), game.getGameNumber(), game.getName(), empire.getPlayerNumber(), ruler,
-                empire.getBotType(), turn.getTurnNumber(), game.getGameMaster().getEmail(), game.getGameMaster().getUsername());
+                empire.getBotType(), turn.getTurnNumber(), game.getGameMaster().getEmail(), game.getGameMaster().getUsername(),
+                game.getGameMaster().getLanguage());
     }
 
     private void play(Seat seat) {
@@ -187,15 +191,14 @@ public class BotPlayer {
             log.warn("Could not submit what the bot of player {} in game {} saved", seat.playerNumber(), seat.gameNumber(),
                     submitFailed);
         }
-        String body = "Hello " + seat.gmName() + ",\n\nThe bot playing " + seat.ruler() + " (player " + seat.playerNumber()
-                + ") in game " + seat.gameNumber() + ", \"" + seat.gameName() + "\", could not finish its orders for turn "
-                + seat.turnNumber() + ": " + reason + ".\n\n"
-                + (saved ? "The orders it had saved so far were submitted." : "It has no orders this turn.")
-                + " It tries again next turn. You can change its bot type or hand the seat to a person on the game page:\n"
-                + baseUrl + "/games/" + seat.gameNumber() + "/admin\n";
+        // UC-036 BR-09: in the game master's language
+        Locale lang = Optional.ofNullable(Languages.of(seat.gmLanguage())).orElse(Languages.ENGLISH);
+        String body = Texts.t(lang, "mail.botFailed.body", seat.gmName(), seat.ruler(), seat.playerNumber(), seat.gameNumber(),
+                seat.gameName(), seat.turnNumber(), reason,
+                Texts.t(lang, saved ? "mail.botFailed.saved" : "mail.botFailed.none"),
+                baseUrl + "/games/" + seat.gameNumber() + "/admin");
         try {
-            mailer.send(seat.gmEmail(), "Ashes of Empire: a bot in game " + seat.gameNumber() + " could not finish its orders",
-                    body);
+            mailer.send(seat.gmEmail(), Texts.t(lang, "mail.botFailed.subject", seat.gameNumber()), body);
         } catch (RuntimeException mailFailed) {
             log.warn("Could not tell the game master of game {} about the failed bot", seat.gameNumber(), mailFailed);
         }

@@ -33,7 +33,8 @@ import com.nassoman.aoe.repository.game.GameTurnRepository;
 import com.nassoman.aoe.repository.orders.OrderSheetRepository;
 import com.nassoman.aoe.repository.report.CombatReportRepository;
 import com.nassoman.aoe.turns.TurnOverview.EmpireOrders;
-import com.nassoman.aoe.ui.BrowserTime;
+import com.nassoman.aoe.i18n.NewsText;
+import com.nassoman.aoe.i18n.Texts;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -57,11 +58,12 @@ public class TurnManagementService {
 
     public static final int MAX_REASON_LENGTH = 500;
 
-    static final String DEADLINE_IN_PAST = "The deadline must be in the future.";
-    static final String NO_DEADLINE = "Enter the deadline.";
-    static final String REASON_TOO_LONG = "At most " + MAX_REASON_LENGTH + " characters.";
-    static final String BAD_INTERVAL = "Enter 1 to 28 days.";
-    static final String TIE_DECIDED = "This rule question is already decided.";
+    /** Text keys of the messages (UC-036). */
+    static final String DEADLINE_IN_PAST = "turns.error.deadlineInPast";
+    static final String NO_DEADLINE = "turns.error.noDeadline";
+    static final String REASON_TOO_LONG = "turns.error.reasonTooLong";
+    static final String BAD_INTERVAL = "turns.error.badInterval";
+    static final String TIE_DECIDED = "turns.error.tieDecided";
 
     private static final Logger log = LoggerFactory.getLogger(TurnManagementService.class);
 
@@ -162,7 +164,7 @@ public class TurnManagementService {
         Optional<Vote> vote = votes.findById(voteId).filter(v -> v.getGame().getId().equals(game.getId()))
                 .filter(TurnManagementService::tied);
         if (vote.isEmpty()) {
-            return new TurnChange.Invalid(TIE_DECIDED);
+            return new TurnChange.Invalid(Texts.t(TIE_DECIDED));
         }
         vote.get().setResult(accept ? 1 : 0);
         RuleVariant variant = new RuleVariant();
@@ -171,8 +173,8 @@ public class TurnManagementService {
         variant.setVariantValue(accept ? "YES" : "NO");
         variant.setDecidedInTurn(game.getCurrentTurnNumber());
         ruleVariants.save(variant);
-        announce(game, NewsCategory.VOTE, "Rule question \"" + vote.get().getQuestion() + "\": the game master broke the tie. "
-                + (accept ? "The rule is accepted." : "The official rule stays."));
+        announce(game, NewsCategory.VOTE, "news.turns.tie", vote.get().getQuestion(),
+                NewsText.text(accept ? "news.turns.tie.accepted" : "news.turns.tie.official"));
         return new TurnChange.Saved();
     }
 
@@ -182,7 +184,7 @@ public class TurnManagementService {
         return new TurnOverview.LastEvaluation(turn.getTurnNumber(), turn.getEvaluatedAt(),
                 (int) combats.findByTurnOrderByPlanetNumber(turn).stream().filter(c -> c.getAttackStrength() != null).count(),
                 count(items, NewsCategory.OWNERSHIP_CHANGE), count(items, NewsCategory.REVOLT) + count(items, NewsCategory.REVOLUTION),
-                count(items, NewsCategory.SHORTAGE), count(items, NewsCategory.NMR), items.stream().map(NewsItem::getBody).toList(),
+                count(items, NewsCategory.SHORTAGE), count(items, NewsCategory.NMR), items.stream().map(n -> NewsText.render(n, Texts.locale())).toList(),
                 turn.getNeutralNotes() == null ? List.of() : List.of(turn.getNeutralNotes().split("\n"))); // UC-027
     }
 
@@ -217,7 +219,8 @@ public class TurnManagementService {
      * Main Flow steps 2–4 and AF-1. A later deadline needs a reason and is announced in the
      * Galactic Media (BR-03); an earlier one is announced without a reason.
      *
-     * @param zone the game master's time zone, used for the announcement
+     * @param zone the game master's time zone; since UC-036 each reader sees the announced deadline
+     *             in their own zone, so it is no longer part of the text
      */
     @Transactional
     public TurnChange changeDeadline(int gameNumber, String username, Instant deadline, String reason, ZoneId zone) {
@@ -229,10 +232,10 @@ public class TurnManagementService {
             return new TurnChange.TurnClosed();
         }
         if (deadline == null) {
-            return new TurnChange.Invalid(NO_DEADLINE);
+            return new TurnChange.Invalid(Texts.t(NO_DEADLINE));
         }
         if (!deadline.isAfter(Instant.now(clock))) {
-            return new TurnChange.Invalid(DEADLINE_IN_PAST); // step 3
+            return new TurnChange.Invalid(Texts.t(DEADLINE_IN_PAST)); // step 3
         }
         GameTurn turn = open.get().turn();
         if (deadline.equals(turn.getDeadline())) {
@@ -244,15 +247,17 @@ public class TurnManagementService {
             return new TurnChange.ReasonNeeded(); // AF-1
         }
         if (why.length() > MAX_REASON_LENGTH) {
-            return new TurnChange.Invalid(REASON_TOO_LONG);
+            return new TurnChange.Invalid(Texts.t(REASON_TOO_LONG, MAX_REASON_LENGTH));
         }
-        String when = BrowserTime.format(deadline, zone) + " (" + zone.getId() + ")";
-        String text = later
-                ? "The deadline for turn " + turn.getTurnNumber() + " has been postponed to " + when + ". Reason: " + why
-                : "The deadline for turn " + turn.getTurnNumber() + " has been moved forward to " + when + "."
-                        + (why.isEmpty() ? "" : " Reason: " + why);
+        String when = NewsText.time(deadline); // UC-036: each reader sees it in their own time zone and language
         turn.setDeadline(deadline);
-        announce(open.get().game(), text);
+        if (later) {
+            announce(open.get().game(), "news.turns.postponed", turn.getTurnNumber(), when, why);
+        } else if (why.isEmpty()) {
+            announce(open.get().game(), "news.turns.movedForward", turn.getTurnNumber(), when);
+        } else {
+            announce(open.get().game(), "news.turns.movedForwardReason", turn.getTurnNumber(), when, why);
+        }
         log.info("Deadline of game {} turn {} changed by its game master", gameNumber, turn.getTurnNumber());
         return new TurnChange.Saved();
     }
@@ -268,18 +273,16 @@ public class TurnManagementService {
             return new TurnChange.TurnClosed();
         }
         if (days == null || days < GameSettings.MIN_DAYS || days > GameSettings.MAX_DAYS) {
-            return new TurnChange.Invalid(BAD_INTERVAL);
+            return new TurnChange.Invalid(Texts.t(BAD_INTERVAL));
         }
         Game game = open.get().game();
         if (days != game.getTurnIntervalDays()) {
             game.setTurnIntervalDays(days);
-            announce(game, "From the next turn on, turns are evaluated every " + (days == 1 ? "day." : days + " days."));
+            announce(game, "news.turns.interval", days);
         }
         if (earlyEvaluation != game.isEarlyEvaluation()) {
             game.setEarlyEvaluation(earlyEvaluation);
-            announce(game, earlyEvaluation
-                    ? "Turns are now evaluated early when all orders are in: one hour after the last change."
-                    : "Turns are no longer evaluated early. They are evaluated at the deadline.");
+            announce(game, earlyEvaluation ? "news.turns.earlyOn" : "news.turns.earlyOff");
         }
         return new TurnChange.Saved();
     }
@@ -305,18 +308,19 @@ public class TurnManagementService {
 
     private String ruler(Empire empire, Optional<GameTurn> report) {
         return report.flatMap(t -> empireStates.findByEmpireAndTurn(empire, t)).map(EmpireTurnState::getRulerName)
-                .orElse("Ruler " + empire.getPlayerNumber());
+                .orElseGet(() -> Texts.t("turns.ruler", empire.getPlayerNumber()));
     }
 
     /**
      * BR-03, AF-3: published with the last evaluated turn, so players see it in the report
      * they are reading now.
      */
-    private void announce(Game game, String text) {
-        announce(game, NewsCategory.SCHEDULE, text);
+    private void announce(Game game, String key, Object... args) {
+        announce(game, NewsCategory.SCHEDULE, key, args);
     }
 
-    private void announce(Game game, NewsCategory category, String text) {
+    /** UC-036 BR-07: written by the system on the GM's behalf, so stored as a message in every language. */
+    private void announce(Game game, NewsCategory category, String key, Object... args) {
         GameTurn report = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.EVALUATED).orElseThrow();
         NewsItem item = new NewsItem();
         item.setGame(game);
@@ -324,7 +328,7 @@ public class TurnManagementService {
         item.setSource(NewsSource.GAME_MASTER);
         item.setCategory(category);
         item.setReviewStatus(ReviewStatus.PUBLISHED);
-        item.setBody(text);
+        NewsText.apply(item, key, args);
         news.save(item);
     }
 }

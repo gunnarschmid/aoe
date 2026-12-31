@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
@@ -29,13 +30,13 @@ class ProductionSection extends Div {
         addClassName("turn-report-section");
         addClassName("production-section");
         if (editable) {
-            add(muted(OrderSheetView.AUTOSAVE + " What does not fit is cut at evaluation in the order PDU, FP, OP, RP, FY, TY, FI, TR."));
+            add(muted(Texts.t(OrderSheetView.AUTOSAVE) + " " + Texts.t("orders.production.cutOrder")));
         }
-        Paragraph costs = muted("Costs per unit: " + COSTS + ".");
+        Paragraph costs = muted(Texts.t("orders.production.costs", COSTS));
         costs.addClassName("production-costs");
         add(costs);
         if (planets.isEmpty()) {
-            add(muted("Your empire owns no planets."));
+            add(muted(Texts.t("orders.production.noPlanets")));
         }
         for (ProductionPlanet planet : planets) {
             Card card = new Card(planet, editable, save);
@@ -84,7 +85,7 @@ class ProductionSection extends Div {
                 field.setMin(0);
                 field.setManualValidation(true); // AF-1 marks over-budget values itself
                 field.setHelperText(item.workforce() + " A");
-                field.setTooltipText(item.description() + ": " + item.cost() + " each");
+                field.setTooltipText(Texts.t("orders.production.tooltip", item.description(), item.cost()));
                 field.setValue(planet.ordered().get(item) == 0 ? null : planet.ordered().get(item));
                 field.setPlaceholder("0");
                 field.setReadOnly(!editable);
@@ -93,7 +94,7 @@ class ProductionSection extends Div {
                         return;
                     }
                     if (e.getValue() != null && e.getValue() < 0) {
-                        field.setErrorMessage("Enter 0 or more.");
+                        field.setErrorMessage(Texts.t("orders.production.notNegative"));
                         field.setInvalid(true);
                         return;
                     }
@@ -115,21 +116,19 @@ class ProductionSection extends Div {
         }
 
         void update(ProductionPlan plan) {
-            left.setText("Left after production: A " + plan.workforceLeft() + " · FUEL " + plan.fuelLeft()
-                    + " · ORE " + plan.oreLeft() + " · RARE " + plan.rareLeft()
-                    + " · FI yards " + plan.fighterYardsLeft() + " · TR yards " + plan.transporterYardsLeft());
+            left.setText(Texts.t("orders.production.left", plan.workforceLeft(), plan.fuelLeft(), plan.oreLeft(),
+                    plan.rareLeft(), plan.fighterYardsLeft(), plan.transporterYardsLeft()));
             fields.forEach((item, field) -> {
                 boolean cut = plan.built().get(item) < plan.ordered().get(item);
-                field.setErrorMessage(cut ? "Only " + plan.built().get(item) + " built" : null);
+                field.setErrorMessage(cut ? Texts.t("orders.production.onlyBuilt", plan.built().get(item)) : null);
                 field.setInvalid(cut);
             });
             warnings.removeAll();
             if (plan.overBudget()) {
-                warnings.add(warning("Over budget. Not built: " + plan.describeCut() + "."));
+                warnings.add(warning(Texts.t("orders.production.overBudget", plan.describeCut())));
             }
             if (plan.belowHomeDefense()) {
-                warnings.add(warning("PDU " + plan.pduAfter() + " stays below HD " + plan.homeDefense()
-                        + ", so the planet may revolt."));
+                warnings.add(warning(Texts.t("orders.production.belowHd", plan.pduAfter(), plan.homeDefense())));
             }
         }
 

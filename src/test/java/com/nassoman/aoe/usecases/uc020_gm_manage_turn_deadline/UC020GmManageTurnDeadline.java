@@ -177,7 +177,7 @@ class UC020GmManageTurnDeadline extends SpringBrowserlessTest {
         assertThat(turnOne().getDeadline()).isEqualTo(earlier);
         assertThat(orders.state(gameNumber, "Alpha").orElseThrow().deadline()).isEqualTo(earlier);
         assertThat(news()).extracting(NewsItem::getBody).containsExactly(
-                "The deadline for turn 1 has been moved forward to " + format(earlier) + " (Z).");
+                "The deadline for turn 1 has been moved forward to " + format(earlier) + ".");  // UC-036: each reader sees their own zone
     }
 
     @Test
@@ -221,7 +221,7 @@ class UC020GmManageTurnDeadline extends SpringBrowserlessTest {
         assertThat(turnOne().getDeadline()).isEqualTo(later);
         NewsItem item = news().getFirst();
         assertThat(item.getBody()).isEqualTo("The deadline for turn 1 has been postponed to " + format(later)
-                + " (Z). Reason: Server outage");
+                + ". Reason: Server outage");
         assertThat(item.getSource()).isEqualTo(NewsSource.GAME_MASTER);
         assertThat(item.getCategory()).isEqualTo(NewsCategory.SCHEDULE);
         assertThat(jdbc.queryForObject("SELECT t.turn_number FROM news_item n JOIN game_turn t ON t.id = n.turn_id "

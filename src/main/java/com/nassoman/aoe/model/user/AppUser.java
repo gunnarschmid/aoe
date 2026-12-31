@@ -64,8 +64,20 @@ public class AppUser extends AbstractEntity {
     @Column(name = "anonymized_at")
     private Instant anonymizedAt;
 
+    /** UC-036 BR-04: the language tag the user reads in ("en", "de"); null follows the browser. */
+    @Column(name = "language", length = 10)
+    private String language;
+
     public AppUser() {
         // id is assigned by the database on persist
+    }
+
+    public String getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(String language) {
+        this.language = language;
     }
 
     public String getUsername() {

@@ -1,5 +1,6 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.waitinglist.GameWishes;
 
 import java.io.Serializable;
@@ -37,17 +38,17 @@ public record WishSummary(List<Integer> days, int earlyYes, int earlyNo, int ear
     /** "Days between turns: 5–14, median 7 (6 wishes)" */
     public String describeDays() {
         if (days.isEmpty()) {
-            return "Days between turns: no wishes";
+            return Texts.t("games.wishes.daysNone");
         }
-        String count = days.size() == 1 ? "1 wish" : days.size() + " wishes";
+        String count = Texts.t("games.wishes.count", days.size());
         int min = days.getFirst();
         int max = days.getLast();
-        return min == max ? "Days between turns: " + min + " (" + count + ")"
-                : "Days between turns: " + min + "–" + max + ", median " + median() + " (" + count + ")";
+        return min == max ? Texts.t("games.wishes.daysOne", min, count)
+                : Texts.t("games.wishes.daysRange", min, max, median(), count);
     }
 
     /** "Early evaluation: 5 yes, 2 no, 1 no preference" */
     public String describeEarly() {
-        return "Early evaluation: " + earlyYes + " yes, " + earlyNo + " no, " + earlyNone + " no preference";
+        return Texts.t("games.wishes.early", earlyYes, earlyNo, earlyNone);
     }
 }

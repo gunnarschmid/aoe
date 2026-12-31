@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -22,12 +23,9 @@ import java.util.Objects;
  */
 class PressSection extends Div {
 
-    static final String PRESS_HINT = "Plain text, at most " + PressOrders.MAX_LINES + " lines of "
-            + PressOrders.LINE_WIDTH + " characters. Sign it with your name or a pseudonym: only the GM "
-            + "learns which empire wrote it. It appears in the Galactic Media of the next report.";
-    static final String MESSAGES_HINT = "Messages come with the next turn report. Express messages are "
-            + "delivered at once and cannot be taken back.";
-    static final String NO_MESSAGES = "No messages written this turn.";
+    static final String PRESS_HINT = "orders.press.pressHint";
+    static final String MESSAGES_HINT = "orders.press.messagesHint";
+    static final String NO_MESSAGES = "orders.press.noMessages";
 
     /** Callbacks to the order sheet service. */
     interface Actions extends Serializable {
@@ -42,18 +40,18 @@ class PressSection extends Div {
     private final Actions actions;
     private PressOrders orders;
 
-    private final TextArea press = new TextArea("Press");
-    private final TextField signature = new TextField("Signature");
+    private final TextArea press = new TextArea(Texts.t("orders.press.press"));
+    private final TextField signature = new TextField(Texts.t("orders.press.signature"));
     private final Span lineCounter = new Span();
     private final Span pressStatus = new Span();
-    private final Button savePress = new Button("Save press");
-    private final Button removePress = new Button("Remove press");
+    private final Button savePress = new Button(Texts.t("orders.press.save"));
+    private final Button removePress = new Button(Texts.t("orders.press.remove"));
 
-    private final ComboBox<PressOrders.Recipient> recipient = new ComboBox<>("To");
-    private final TextArea message = new TextArea("Message");
-    private final Checkbox showSender = new Checkbox("Show my name");
-    private final Checkbox express = new Checkbox("Express: deliver at once");
-    private final Button send = new Button("Send");
+    private final ComboBox<PressOrders.Recipient> recipient = new ComboBox<>(Texts.t("orders.to"));
+    private final TextArea message = new TextArea(Texts.t("orders.press.message"));
+    private final Checkbox showSender = new Checkbox(Texts.t("orders.press.showName"));
+    private final Checkbox express = new Checkbox(Texts.t("orders.press.express"));
+    private final Button send = new Button(Texts.t("orders.press.send"));
     private final Div sent = new Div();
     private final Div received = new Div();
 
@@ -87,12 +85,13 @@ class PressSection extends Div {
         buttons.addClassName("press-buttons");
         buttons.setVisible(editable);
         press.setHelperComponent(lineCounter);
-        return block("Press for the Galactic Media", muted(PRESS_HINT), press, signature, buttons);
+        return block(Texts.t("orders.press.pressTitle"),
+                muted(Texts.t(PRESS_HINT, PressOrders.MAX_LINES, PressOrders.LINE_WIDTH)), press, signature, buttons);
     }
 
     private Div messagesBlock() {
         recipient.setItemLabelGenerator(PressOrders.Recipient::label);
-        recipient.setPlaceholder("Empire");
+        recipient.setPlaceholder(Texts.t("orders.press.empire"));
         message.setMaxLength(PressOrders.MAX_MESSAGE);
         message.addClassName("press-message");
         message.setValueChangeMode(ValueChangeMode.LAZY);
@@ -108,17 +107,17 @@ class PressSection extends Div {
         form.addClassName("press-form");
         form.setVisible(editable);
         sent.addClassName("special-list");
-        return block("Secret messages", muted(MESSAGES_HINT), sent, form);
+        return block(Texts.t("orders.press.secretMessages"), muted(Texts.t(MESSAGES_HINT)), sent, form);
     }
 
     /** Main Flow step 2 and AF-1: the counter, and no saving beyond 8 lines. */
     private void showPress() {
         int lines = PressOrders.lines(press.getValue());
         boolean tooLong = lines > PressOrders.MAX_LINES;
-        lineCounter.setText(lines + " of " + PressOrders.MAX_LINES + " lines");
+        lineCounter.setText(Texts.t("orders.press.lines", lines, PressOrders.MAX_LINES));
         lineCounter.getElement().getClassList().set("order-issue-error", tooLong);
         press.setInvalid(tooLong);
-        press.setErrorMessage(tooLong ? "Shorten the text to " + PressOrders.MAX_LINES + " lines." : null);
+        press.setErrorMessage(tooLong ? Texts.t("orders.press.shorten", PressOrders.MAX_LINES) : null);
         boolean changed = !press.getValue().stripTrailing().equals(orders.body())
                 || orders.hasPress() && !signature.getValue().strip().equals(Objects.requireNonNullElse(orders.signature(), ""));
         savePress.setEnabled(!tooLong && changed && !press.getValue().isBlank());
@@ -133,7 +132,7 @@ class PressSection extends Div {
         this.orders = orders;
         press.setValue(orders.body());
         signature.setValue(Objects.requireNonNullElse(orders.signature(), ""));
-        pressStatus.setText(orders.hasPress() ? "Saved. Published with the next report." : "");
+        pressStatus.setText(orders.hasPress() ? Texts.t("orders.press.saved") : "");
         showPress();
 
         recipient.setItems(orders.recipients());
@@ -145,12 +144,12 @@ class PressSection extends Div {
 
         sent.removeAll();
         if (orders.sent().isEmpty()) {
-            sent.add(muted(NO_MESSAGES));
+            sent.add(muted(Texts.t(NO_MESSAGES)));
         }
         for (PressOrders.MessageItem item : orders.sent()) {
-            Span state = new Span(item.express() ? "Express, delivered" : "Queued");
+            Span state = new Span(Texts.t(item.express() ? "orders.press.expressDelivered" : "orders.press.queued"));
             state.addClassName("order-ballot-value");
-            Div head = new Div(new Span("To " + item.other() + (item.showSender() ? "" : " · anonymous")), state);
+            Div head = new Div(new Span(Texts.t(item.showSender() ? "orders.press.to" : "orders.press.toAnonymous", item.other())), state);
             head.addClassName("press-message-head");
             Paragraph body = new Paragraph(item.body());
             body.addClassName("press-message-body");
@@ -160,9 +159,9 @@ class PressSection extends Div {
             row.addClassName("special-item");
             row.addClassName("press-item");
             if (editable && !item.delivered()) {
-                Button drop = new Button("Remove", e -> actions.remove(item.id()));
+                Button drop = new Button(Texts.t("orders.remove"), e -> actions.remove(item.id()));
                 drop.addThemeVariants(ButtonVariant.TERTIARY);
-                drop.setAriaLabel("Remove message to " + item.other());
+                drop.setAriaLabel(Texts.t("orders.press.removeAria", item.other()));
                 row.add(drop);
             }
             sent.add(row);
@@ -176,14 +175,14 @@ class PressSection extends Div {
             for (PressOrders.MessageItem item : orders.received()) {
                 Paragraph body = new Paragraph(item.body());
                 body.addClassName("press-message-body");
-                Div text = new Div(new Span("Express · From " + item.other()), body);
+                Div text = new Div(new Span(Texts.t("orders.press.expressFrom", item.other())), body);
                 text.addClassName("special-item-text");
                 Div row = new Div(text);
                 row.addClassName("special-item");
                 row.addClassName("press-item");
                 list.add(row);
             }
-            received.add(block("Express messages received", list));
+            received.add(block(Texts.t("orders.press.received"), list));
         }
     }
 

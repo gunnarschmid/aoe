@@ -1,5 +1,6 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.combobox.ComboBox;
@@ -16,10 +17,10 @@ import java.util.function.Consumer;
 class ReplaceGameMasterDialog extends Dialog {
 
     final Paragraph current;
-    final ComboBox<GameMasterCandidate> gameMaster = new ComboBox<>("New game master");
-    final Paragraph noCandidates = new Paragraph(GameMasterReplacement.NO_CANDIDATES);
-    final Button replace = new Button("Replace");
-    final Button cancel = new Button("Cancel");
+    final ComboBox<GameMasterCandidate> gameMaster = new ComboBox<>(getTranslation("games.replace.newGameMaster"));
+    final Paragraph noCandidates = new Paragraph(getTranslation(GameMasterReplacement.NO_CANDIDATES));
+    final Button replace = new Button(getTranslation("games.replace.replace"));
+    final Button cancel = new Button(getTranslation("games.cancel"));
 
     private final GameMasterReplacement service;
     private final int gameNumber;
@@ -32,11 +33,10 @@ class ReplaceGameMasterDialog extends Dialog {
         this.gameNumber = gameNumber;
         this.admin = admin;
         this.onDone = onDone;
-        setHeaderTitle("Replace game master");
+        setHeaderTitle(getTranslation("games.replace.title"));
         addClassName("replace-game-master-dialog");
 
-        current = new Paragraph("Game " + gameNumber + " is run by " + currentGameMaster
-                + ". The new game master takes over all of its rights at once.");
+        current = new Paragraph(getTranslation("games.replace.current", gameNumber, currentGameMaster));
         gameMaster.setItemLabelGenerator(GameMasterCandidate::label);
         gameMaster.setRequiredIndicatorVisible(true);
         gameMaster.setWidthFull();
@@ -66,13 +66,13 @@ class ReplaceGameMasterDialog extends Dialog {
     private void replace() {
         GameMasterCandidate chosen = gameMaster.getValue();
         if (chosen == null) {
-            gameMaster.setErrorMessage("Choose the new game master.");
+            gameMaster.setErrorMessage(getTranslation("games.replace.choose"));
             gameMaster.setInvalid(true);
             return;
         }
         GameMasterReplacement.Result result = service.replace(gameNumber, admin, chosen.userId());
         if (result instanceof GameMasterReplacement.Result.Rejected(String message)
-                && message.equals(GameMasterReplacement.NO_LONGER_ELIGIBLE)) {
+                && message.equals(Texts.t(GameMasterReplacement.NO_LONGER_ELIGIBLE))) {
             load(); // AF-2: the list may have changed since the dialog opened
             gameMaster.clear();
             gameMaster.setErrorMessage(message);

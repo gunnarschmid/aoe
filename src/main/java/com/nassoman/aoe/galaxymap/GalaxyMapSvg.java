@@ -1,5 +1,6 @@
 package com.nassoman.aoe.galaxymap;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.report.TurnReportService;
 import org.springframework.web.util.HtmlUtils;
 
@@ -38,8 +39,8 @@ public final class GalaxyMapSvg {
         Map<Integer, GalaxyMap.Planet> planets = map.planets().stream()
                 .collect(Collectors.toMap(GalaxyMap.Planet::number, p -> p));
         Map<Integer, String> owners = new HashMap<>();
-        map.empires().forEach(e -> owners.put(e.playerNumber(), e.rulerName() + " (player " + e.playerNumber() + ")"));
-        owners.put(0, "Neutral");
+        map.empires().forEach(e -> owners.put(e.playerNumber(), Texts.t("map.owner", e.rulerName(), e.playerNumber())));
+        owners.put(0, Texts.t("map.neutral"));
         Layout layout = new Layout();
 
         StringBuilder names = new StringBuilder("<g class=\"layer-names\">");
@@ -73,17 +74,16 @@ public final class GalaxyMapSvg {
         for (GalaxyMap.Cargo c : map.cargo()) {
             routes.add(new Route(planets.get(c.origin()), planets.get(c.destination()), c.turnsRemaining(), c.turns(),
                     "cargo", c.type() + "×" + c.ships() + " " + stage(c.turnsRemaining(), true),
-                    c.ships() + " cargo ships " + c.type() + " (" + c.good() + ") from " + name(planets.get(c.origin()))
-                            + " to " + name(planets.get(c.destination())) + ", " + stage(c.turnsRemaining(), true), true));
+                    Texts.t("map.cargoRoute", c.ships(), c.type(), c.good(), name(planets.get(c.origin())),
+                            name(planets.get(c.destination())), stage(c.turnsRemaining(), true)), true));
         }
         for (GalaxyMap.Fleet f : map.fleets()) {
             if (!f.inOrbit()) {
                 routes.add(new Route(planets.get(f.origin()), planets.get(f.destination()), f.turnsRemaining(), f.turns(),
                         "fleet owned owner-" + f.owner() + " source-" + f.source().name().toLowerCase(Locale.ROOT),
                         f.fighters() + "/" + f.transporters() + " " + stage(f.turnsRemaining(), false),
-                        owners.getOrDefault(f.owner(), "Player " + f.owner()) + ": " + ships(f) + " from "
-                                + name(planets.get(f.origin())) + " to " + name(planets.get(f.destination())) + ", "
-                                + stage(f.turnsRemaining(), false) + sourceNote(f.source()), false));
+                        Texts.t("map.fleetRoute", owner(owners, f.owner()), ships(f), name(planets.get(f.origin())),
+                                name(planets.get(f.destination())), stage(f.turnsRemaining(), false)) + sourceNote(f.source()), false));
             }
         }
         routes.forEach(r -> r.takeLine(layout));
@@ -99,7 +99,8 @@ public final class GalaxyMapSvg {
         orbits.forEach((planet, list) -> {
             GalaxyMap.Planet p = planets.get(planet);
             List<String> texts = list.stream()
-                    .map(f -> f.fighters() + "/" + f.transporters() + (f.source() == GalaxyMap.Source.SPIED ? " spied" : ""))
+                    .map(f -> f.source() == GalaxyMap.Source.SPIED ? Texts.t("map.orbitSpied", f.fighters(), f.transporters())
+                            : f.fighters() + "/" + f.transporters())
                     .toList();
             double width = 13 + texts.stream().mapToDouble(GalaxyMapSvg::labelWidth).max().orElse(0);
             double height = ORBIT_LINE * list.size();
@@ -109,8 +110,7 @@ public final class GalaxyMapSvg {
                 double y = block.y1() + ORBIT_LINE * (i + 0.5);
                 orbit.append("<g class=\"orbit owned owner-").append(f.owner()).append(" source-")
                         .append(f.source().name().toLowerCase(Locale.ROOT)).append("\"><title>")
-                        .append(escape(owners.getOrDefault(f.owner(), "Player " + f.owner()) + ": " + ships(f)
-                                + " in orbit at " + name(p) + sourceNote(f.source())))
+                        .append(escape(Texts.t("map.orbitAt", owner(owners, f.owner()), ships(f), name(p)) + sourceNote(f.source())))
                         .append("</title><circle class=\"orbit-dot\" cx=\"").append(num(block.x1() + 5)).append("\" cy=\"")
                         .append(num(y)).append("\" r=\"5\"/><text class=\"orbit-label\" x=\"").append(num(block.x1() + 13))
                         .append("\" y=\"").append(num(y)).append("\">").append(escape(texts.get(i))).append("</text></g>");
@@ -123,13 +123,13 @@ public final class GalaxyMapSvg {
                 .append(-MARGIN).append(' ').append(-MARGIN).append(' ')
                 .append(GalaxyMap.WIDTH + 2 * MARGIN).append(' ').append(GalaxyMap.HEIGHT + 2 * MARGIN)
                 .append("\" preserveAspectRatio=\"xMidYMid meet\" role=\"img\" aria-label=\"")
-                .append(escape("Galaxy map, turn " + map.turnNumber())).append("\">");
+                .append(escape(Texts.t("map.svgLabel", map.turnNumber()))).append("\">");
         svg.append(cargo).append(transit).append("<g class=\"layer-planets\">");
         for (GalaxyMap.Planet p : map.planets()) {
             String classes = "planet owned owner-" + p.owner() + (p.current() ? "" : " stale")
                     + (map.viewer() != 0 && p.owner() == map.viewer() ? " own" : "");
-            String title = p.number() + " " + p.name() + " · " + owners.getOrDefault(p.owner(), "Player " + p.owner())
-                    + (p.current() ? "" : " · last seen in turn " + p.lastSeen());
+            String title = p.number() + " " + p.name() + " · " + owner(owners, p.owner())
+                    + (p.current() ? "" : Texts.t("map.titleLastSeen", p.lastSeen()));
             svg.append("<g class=\"").append(classes).append("\" data-planet=\"").append(p.number())
                     .append("\" data-owner=\"").append(p.owner()).append("\" tabindex=\"0\" role=\"button\" aria-label=\"")
                     .append(escape(title)).append("\"><title>").append(escape(title)).append("</title>")
@@ -320,11 +320,15 @@ public final class GalaxyMapSvg {
         return f.fighters() + " FI, " + f.transporters() + " TR";
     }
 
+    private static String owner(Map<Integer, String> owners, int player) {
+        return owners.getOrDefault(player, Texts.t("map.playerN", player));
+    }
+
     static String sourceNote(GalaxyMap.Source source) {
         return switch (source) {
-            case ALLY -> " (ally report)";
-            case COMBAT -> " (after the combat)";
-            case SPIED -> " (spy report, previous turn)";
+            case ALLY -> Texts.t("map.note.ally");
+            case COMBAT -> Texts.t("map.note.combat");
+            case SPIED -> Texts.t("map.note.spied");
             default -> "";
         };
     }

@@ -1,5 +1,6 @@
 package com.nassoman.aoe.fame;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.home.StartView;
 import com.nassoman.aoe.model.game.EndReason;
 import com.nassoman.aoe.report.TurnReportView;
@@ -11,7 +12,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.spring.security.AuthenticationContext;
@@ -23,12 +24,11 @@ import java.util.List;
  * UC-023 UI Surface: all players of all games with their final GNP, best first.
  */
 @Route(value = "hall-of-fame", autoLayout = false)
-@PageTitle("Hall of Fame | Ashes of Empire")
 @PermitAll
-public class HallOfFameView extends PublicPage {
+public class HallOfFameView extends PublicPage implements HasDynamicTitle {
 
-    static final String EMPTY = "No game has ended with a result yet.";
-    static final String EXPLANATION = "Every player of every ended game, by final GNP: the average of the 12 GNP ranks, 1 is best.";
+    static final String EMPTY = "fame.empty";
+    static final String EXPLANATION = "fame.explanation";
 
     public HallOfFameView(HallOfFameService service, AuthenticationContext authentication) {
         useWideColumn();
@@ -36,30 +36,35 @@ public class HallOfFameView extends PublicPage {
         addContent(new H1("Hall of Fame"));
         List<FameEntry> entries = service.hallOfFame();
         if (entries.isEmpty()) {
-            addContent(new Paragraph(EMPTY));
+            addContent(new Paragraph(getTranslation(EMPTY)));
         } else {
-            Paragraph explanation = new Paragraph(EXPLANATION);
+            Paragraph explanation = new Paragraph(getTranslation(EXPLANATION));
             explanation.addClassName("fame-explanation");
             addContent(explanation, grid(entries));
         }
-        Div footer = new Div(new RouterLink("Back to start", StartView.class),
-                new Button("Log out", e -> authentication.logout()));
+        Div footer = new Div(new RouterLink(getTranslation("common.backToStart"), StartView.class),
+                new Button(getTranslation("common.logOut"), e -> authentication.logout()));
         footer.addClassName("public-page-footer");
         addContent(footer);
+    }
+
+    @Override
+    public String getPageTitle() {
+        return getTranslation("fame.pageTitle");
     }
 
     private static Grid<FameEntry> grid(List<FameEntry> entries) {
         Grid<FameEntry> grid = new Grid<>();
         grid.addClassName("fame-grid");
-        grid.addColumn(FameEntry::username).setHeader("Player").setAutoWidth(true).setFlexGrow(1);
-        grid.addColumn(e -> TurnReportView.gnpText(e.finalGnp())).setHeader("Final GNP").setAutoWidth(true).setFlexGrow(0)
+        grid.addColumn(FameEntry::username).setHeader(Texts.t("fame.column.player")).setAutoWidth(true).setFlexGrow(1);
+        grid.addColumn(e -> TurnReportView.gnpText(e.finalGnp())).setHeader(Texts.t("fame.column.finalGnp")).setAutoWidth(true).setFlexGrow(0)
                 .setTextAlign(ColumnTextAlign.END);
-        grid.addColumn(FameEntry::finalRank).setHeader("Place").setAutoWidth(true).setFlexGrow(0)
+        grid.addColumn(FameEntry::finalRank).setHeader(Texts.t("fame.column.place")).setAutoWidth(true).setFlexGrow(0)
                 .setTextAlign(ColumnTextAlign.END);
-        grid.addColumn(FameEntry::rulerName).setHeader("Ruler").setAutoWidth(true).setFlexGrow(1);
-        grid.addComponentColumn(e -> new RouterLink("Game " + e.gameNumber() + ": " + e.gameName(), FinalStandingsView.class,
-                FinalStandingsView.of(e.gameNumber()))).setHeader("Game").setAutoWidth(true).setFlexGrow(1);
-        grid.addComponentColumn(HallOfFameView::victory).setHeader("Victory").setAutoWidth(true).setFlexGrow(0);
+        grid.addColumn(FameEntry::rulerName).setHeader(Texts.t("fame.column.ruler")).setAutoWidth(true).setFlexGrow(1);
+        grid.addComponentColumn(e -> new RouterLink(Texts.t("fame.gameTitle", e.gameNumber(), e.gameName()), FinalStandingsView.class,
+                FinalStandingsView.of(e.gameNumber()))).setHeader(Texts.t("fame.column.game")).setAutoWidth(true).setFlexGrow(1);
+        grid.addComponentColumn(HallOfFameView::victory).setHeader(Texts.t("fame.column.victory")).setAutoWidth(true).setFlexGrow(0);
         grid.setItems(entries);
         grid.setAllRowsVisible(true);
         return grid;
@@ -75,10 +80,10 @@ public class HallOfFameView extends PublicPage {
 
     static String victoryLabel(EndReason reason) {
         return switch (reason) {
-            case PLANET_VICTORY -> "Winner (planet victory)";
-            case TURN_LIMIT -> "Winner (turn limit)";
-            case MAJORITY_ABORT -> "Winner (ended early)";
-            case GM_ABORT -> "Winner (ended by the GM)";
+            case PLANET_VICTORY -> Texts.t("fame.victory.planetVictory");
+            case TURN_LIMIT -> Texts.t("fame.victory.turnLimit");
+            case MAJORITY_ABORT -> Texts.t("fame.victory.majorityAbort");
+            case GM_ABORT -> Texts.t("fame.victory.gmAbort");
         };
     }
 }

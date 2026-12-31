@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.galaxy.CargoGood;
 
 import java.io.Serializable;
@@ -13,6 +14,6 @@ public record CargoKind(String code, CargoGood good, int perShip) implements Ser
 
     /** E.g. "C2 · 4 FP per ship". */
     public String label() {
-        return code + " · " + perShip + " " + unit() + " per ship";
+        return Texts.t("orders.cargo.kind", code, perShip, unit());
     }
 }

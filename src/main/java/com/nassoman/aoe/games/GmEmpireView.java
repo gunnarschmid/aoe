@@ -1,5 +1,6 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.orders.OrderSheetService;
 import com.nassoman.aoe.orders.OrderSheetState;
 import com.nassoman.aoe.orders.OrderSheetView;
@@ -36,18 +37,18 @@ import java.util.Optional;
 @PermitAll
 public class GmEmpireView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    public static final String NO_PERMISSION = "You do not have permission to view this game's empires.";
-    public static final String NOT_FOUND = "Game not found.";
-    static final String READ_ONLY = "Read-only: you see what the player sees, plus who wrote press and sent messages.";
-    static final String NO_REPORT = "This empire has no report yet.";
-    static final String NO_ORDERS = "No turn has been played yet.";
+    public static final String NO_PERMISSION = "games.empire.noPermission";
+    public static final String NOT_FOUND = "games.empire.notFound";
+    static final String READ_ONLY = "games.empire.readOnly";
+    static final String NO_REPORT = "games.empire.noReport";
+    static final String NO_ORDERS = "games.empire.noOrders";
 
     private final GameEmpiresService empires;
     private final TurnReportService reports;
     private final OrderSheetService orders;
     private final GameSetupService setup;
     private final AuthenticationContext authentication;
-    private String title = "Empire | Ashes of Empire";
+    private String title = Texts.t("games.empire.pageTitle");
 
     public GmEmpireView(GameEmpiresService empires, TurnReportService reports, OrderSheetService orders,
                         GameSetupService setup, AuthenticationContext authentication) {
@@ -101,9 +102,9 @@ public class GmEmpireView extends PublicPage implements BeforeEnterObserver, Has
     }
 
     private void refuse(String message) {
-        title = "Empire | Ashes of Empire";
-        addContent(new H1("Empire"));
-        Paragraph text = new Paragraph(message);
+        title = getTranslation("games.empire.pageTitle");
+        addContent(new H1(getTranslation("games.empire.heading")));
+        Paragraph text = new Paragraph(getTranslation(message));
         text.addClassName("game-read-only-note");
         addContent(text, footer());
     }
@@ -111,20 +112,20 @@ public class GmEmpireView extends PublicPage implements BeforeEnterObserver, Has
     private void show(GameOverview game, EmpireSummary seat, EmpireStanding standing, Optional<TurnReport> report,
                       String username) {
         int gameNumber = game.gameNumber();
-        title = seat.rulerName() + " · Game " + gameNumber + " | Ashes of Empire";
+        title = getTranslation("games.empire.pageTitleRuler", seat.rulerName(), gameNumber);
         H1 heading = new H1(seat.rulerName());
-        String player = seat.username().isEmpty() ? "Vacant seat"
+        String player = seat.username().isEmpty() ? getTranslation("games.empire.vacantSeat")
                 : seat.username() + (standing == null || standing.email() == null ? "" : " · " + standing.email());
-        Paragraph subtitle = new Paragraph("Game " + gameNumber + ": " + game.name() + " · "
-                + (standing == null || standing.empireName().isEmpty() ? "" : standing.empireName() + " · ")
-                + "Player " + seat.playerNumber() + " · " + player + " · " + GameAdminView.seatStatus(seat));
+        Paragraph subtitle = new Paragraph(getTranslation("games.empire.subtitle", gameNumber, game.name(),
+                standing == null || standing.empireName().isEmpty() ? "" : standing.empireName() + " · ",
+                seat.playerNumber(), player, GameAdminView.seatStatus(seat)));
         subtitle.addClassName("turn-report-subtitle");
         Div header = new Div(heading, subtitle);
         header.addClassName("turn-report-header");
 
         // Main Flow step 3: another empire without going back
         Select<EmpireSummary> empireSelect = new Select<>();
-        empireSelect.setLabel("Empire");
+        empireSelect.setLabel(getTranslation("games.col.empire"));
         empireSelect.setItems(game.empires());
         empireSelect.setItemLabelGenerator(e -> e.playerNumber() + " · " + e.rulerName()
                 + (e.username().isEmpty() ? "" : " (" + e.username() + ")"));
@@ -139,9 +140,9 @@ public class GmEmpireView extends PublicPage implements BeforeEnterObserver, Has
         bar.addClassName("turn-report-bar");
         report.ifPresent(r -> {
             Select<Integer> turnSelect = new Select<>(); // Main Flow step 4
-            turnSelect.setLabel("Report");
+            turnSelect.setLabel(getTranslation("games.empire.report"));
             turnSelect.setItems(r.turns().reversed());
-            turnSelect.setItemLabelGenerator(n -> "Turn " + n);
+            turnSelect.setItemLabelGenerator(n -> getTranslation("games.empire.turn", n));
             turnSelect.setValue(r.turnNumber());
             turnSelect.addValueChangeListener(e -> {
                 if (e.isFromClient() && e.getValue() != null) {
@@ -151,14 +152,14 @@ public class GmEmpireView extends PublicPage implements BeforeEnterObserver, Has
             turnSelect.addClassName("turn-report-select");
             bar.add(turnSelect);
         });
-        Paragraph note = new Paragraph(READ_ONLY);
+        Paragraph note = new Paragraph(getTranslation(READ_ONLY));
         note.addClassName("game-read-only-note");
         addContent(header, bar, note);
 
         TabSheet tabs;
         if (report.isPresent()) {
             if (!report.get().participating()) {
-                Paragraph out = new Paragraph("The empire was no longer in the game in this turn. Only the Galactic Media is shown.");
+                Paragraph out = new Paragraph(getTranslation("games.empire.out"));
                 out.addClassName("game-read-only-note");
                 addContent(out);
             }
@@ -166,9 +167,9 @@ public class GmEmpireView extends PublicPage implements BeforeEnterObserver, Has
         } else {
             tabs = new TabSheet();
             tabs.addClassName("turn-report-tabs");
-            tabs.add("Report", new Paragraph(NO_REPORT));
+            tabs.add(getTranslation("games.empire.report"), new Paragraph(getTranslation(NO_REPORT)));
         }
-        tabs.add("Orders", orders(gameNumber, seat.playerNumber(), username)); // Main Flow step 5
+        tabs.add(getTranslation("games.empire.orders"), orders(gameNumber, seat.playerNumber(), username)); // Main Flow step 5
         addContent(tabs, footer(gameNumber));
     }
 
@@ -178,15 +179,16 @@ public class GmEmpireView extends PublicPage implements BeforeEnterObserver, Has
         content.addClassName("turn-report-section");
         List<Integer> turnNumbers = orders.orderTurns(gameNumber);
         if (turnNumbers.isEmpty()) {
-            content.add(new Paragraph(NO_ORDERS));
+            content.add(new Paragraph(getTranslation(NO_ORDERS)));
             return content;
         }
         Div sheet = new Div();
         Map<Integer, Optional<OrderSheetState>> loaded = new HashMap<>();
         Select<Integer> turnSelect = new Select<>();
-        turnSelect.setLabel("Orders for");
+        turnSelect.setLabel(getTranslation("games.empire.ordersFor"));
         turnSelect.setItems(turnNumbers);
-        turnSelect.setItemLabelGenerator(n -> "Turn " + n + (n.equals(turnNumbers.getFirst()) ? " (current)" : ""));
+        turnSelect.setItemLabelGenerator(n -> getTranslation(n.equals(turnNumbers.getFirst()) ? "games.empire.turnCurrent"
+                : "games.empire.turn", n));
         turnSelect.addClassName("gm-orders-select");
         turnSelect.addValueChangeListener(e -> {
             sheet.removeAll();
@@ -199,7 +201,7 @@ public class GmEmpireView extends PublicPage implements BeforeEnterObserver, Has
                 Paragraph status = new Paragraph(sheetStatus(s));
                 status.addClassName("gm-orders-status");
                 sheet.add(status, OrderSheetView.readOnlySummary(s));
-            }, () -> sheet.add(new Paragraph(NO_ORDERS)));
+            }, () -> sheet.add(new Paragraph(getTranslation(NO_ORDERS))));
         });
         turnSelect.setValue(turnNumbers.getFirst());
         Div selector = new Div(turnSelect); // keeps the select at its own width
@@ -209,24 +211,25 @@ public class GmEmpireView extends PublicPage implements BeforeEnterObserver, Has
 
     static String sheetStatus(OrderSheetState state) {
         if (state.status() == null) {
-            return "The player has entered nothing for turn " + state.turnNumber() + ".";
+            return Texts.t("games.empire.sheetNothing", state.turnNumber());
         }
         return switch (state.status()) {
-            case DRAFT -> "Draft, not submitted.";
-            case SUBMITTED -> "Submitted " + BrowserTime.format(state.submittedAt()) + ".";
-            case PROCESSED -> "Submitted " + BrowserTime.format(state.submittedAt()) + " and evaluated.";
+            case DRAFT -> Texts.t("games.empire.sheetDraft");
+            case SUBMITTED -> Texts.t("games.empire.sheetSubmitted", BrowserTime.format(state.submittedAt()));
+            case PROCESSED -> Texts.t("games.empire.sheetProcessed", BrowserTime.format(state.submittedAt()));
         };
     }
 
     private Div footer(int gameNumber) {
-        Div footer = new Div(new RouterLink("Back to the game", GameAdminView.class, GameAdminView.game(gameNumber)),
-                new Button("Log out", e -> authentication.logout()));
+        Div footer = new Div(new RouterLink(getTranslation("games.backToGame"), GameAdminView.class,
+                GameAdminView.game(gameNumber)), new Button(getTranslation("common.logOut"), e -> authentication.logout()));
         footer.addClassName("public-page-footer");
         return footer;
     }
 
     private Div footer() {
-        Div footer = new Div(new RouterLink("My games", MyGamesView.class), new Button("Log out", e -> authentication.logout()));
+        Div footer = new Div(new RouterLink(getTranslation("games.myGames"), MyGamesView.class),
+                new Button(getTranslation("common.logOut"), e -> authentication.logout()));
         footer.addClassName("public-page-footer");
         return footer;
     }

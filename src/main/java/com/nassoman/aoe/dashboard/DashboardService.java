@@ -1,5 +1,6 @@
 package com.nassoman.aoe.dashboard;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.model.game.Game;
@@ -89,7 +90,7 @@ public class DashboardService {
         // Orders can be given (UC-006 BR-01); after the deadline the turn waits for its evaluation.
         boolean open = game.getStatus() == GameStatus.ACTIVE && current.filter(t -> schedule.ordersOpen(game, t)).isPresent();
         return new DashboardGame(game.getGameNumber(), game.getName(),
-                last.map(EmpireTurnState::getRulerName).orElse("Ruler " + empire.getPlayerNumber()),
+                last.map(EmpireTurnState::getRulerName).orElseGet(() -> Texts.t("dashboard.rulerN", empire.getPlayerNumber())),
                 empire.getPlayerNumber(), game.getStatus(), empire.getStatus(),
                 // an ended game shows its last evaluated turn, not a turn the game master closed (UC-003)
                 game.getStatus() == GameStatus.ENDED ? game.getCurrentTurnNumber()

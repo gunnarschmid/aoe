@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.communication.NewsCategory;
 import com.nassoman.aoe.model.communication.NewsItem;
 import com.nassoman.aoe.model.communication.NewsSource;
@@ -72,35 +73,30 @@ public class OrderSheetService {
     private final GameTurnRepository turns;
     private final EmpireRepository empires;
     private final EmpireTurnStateRepository empireStates;
-    static final String NO_SHIPS = "Send at least one fighter or transporter.";
-    static final String NOT_IN_ORBIT = "You have no ships in orbit at planet %d.";
-    static final String SAME_PLANET = "Pick a destination other than the origin.";
-    static final String TOO_MANY = "Only %d FI and %d TR are left in orbit at %s.";
-    static final String NAME_TOO_LONG = "Names have at most " + SpecialOrders.MAX_NAME + " characters.";
-    static final String NOT_ENOUGH_PP = "Not enough PP: %d of %d left.";
-    static final String PRESS_TOO_LONG = "Press has at most " + PressOrders.MAX_LINES + " lines; this text has %d.";
-    static final String SIGNATURE_TOO_LONG = "Signatures have at most " + PressOrders.MAX_SIGNATURE + " characters.";
-    static final String OTHER_PLAYERS_NAME = "You cannot sign with another player's name.";
-    static final String EMPTY_MESSAGE = "Write a message first.";
-    static final String MESSAGE_TOO_LONG = "Messages have at most " + PressOrders.MAX_MESSAGE + " characters.";
-    static final String NO_RECIPIENT = "Pick an empire that is still in the game.";
-    static final String ALREADY_DELIVERED = "This message was already delivered.";
-    static final String EXTENSION_NEXT = "Every empire votes on it with the next orders: 0 to "
-            + Economy.MAX_EXTENSION + " more turns.";
-    static final String EXTENSION_NOT_YET = "Extensions can be requested once the length of the game is decided, "
-            + "after the first turn.";
-    static final String EXTENSION_REQUESTED = "An extension has been requested this turn. Every empire votes on it "
-            + "with the next orders.";
-    static final String EXTENSION_OPEN = "The extension vote is open above.";
-    static final String ABORT_NEXT = "The remaining empires vote on it with the next orders. If most of them agree, "
-            + "the game ends and the empire with the best GNP wins.";
-    static final String ABORT_REQUESTED = "Ending the game has been proposed this turn. The remaining empires vote "
-            + "on it with the next orders.";
-    static final String ABORT_OPEN = "The vote on ending the game is open above.";
-    static final String ABORT_NOBODY_OUT = "Ending the game can only be proposed once an empire is out.";
-    static final String ONE_STEP = "PV can only change by 1 per turn.";
-    static final String NO_CARGO_SHIPS = "Load at least one cargo ship.";
-    static final String NOT_AN_ORIGIN = "You cannot load cargo at planet %d: you need own FI and TR in orbit there.";
+    static final String NO_SHIPS = "orders.flights.noShipsSent";
+    static final String NOT_IN_ORBIT = "orders.flights.notInOrbit";
+    static final String SAME_PLANET = "orders.samePlanet";
+    static final String TOO_MANY = "orders.flights.tooMany";
+    static final String NAME_TOO_LONG = "orders.special.nameTooLong";
+    static final String NOT_ENOUGH_PP = "orders.special.notEnoughPpLeft";
+    static final String PRESS_TOO_LONG = "orders.press.tooLong";
+    static final String SIGNATURE_TOO_LONG = "orders.press.signatureTooLong";
+    static final String OTHER_PLAYERS_NAME = "orders.press.otherPlayersName";
+    static final String EMPTY_MESSAGE = "orders.press.emptyMessage";
+    static final String MESSAGE_TOO_LONG = "orders.press.messageTooLong";
+    static final String NO_RECIPIENT = "orders.press.noRecipient";
+    static final String ALREADY_DELIVERED = "orders.press.alreadyDelivered";
+    static final String EXTENSION_NEXT = "orders.vote.extensionNext";
+    static final String EXTENSION_NOT_YET = "orders.vote.extensionNotYet";
+    static final String EXTENSION_REQUESTED = "orders.vote.extensionRequested";
+    static final String EXTENSION_OPEN = "orders.vote.extensionOpen";
+    static final String ABORT_NEXT = "orders.vote.abortNext";
+    static final String ABORT_REQUESTED = "orders.vote.abortRequested";
+    static final String ABORT_OPEN = "orders.vote.abortOpen";
+    static final String ABORT_NOBODY_OUT = "orders.vote.abortNobodyOut";
+    static final String ONE_STEP = "orders.diplomacy.oneStep";
+    static final String NO_CARGO_SHIPS = "orders.cargo.noCargoShips";
+    static final String NOT_AN_ORIGIN = "orders.cargo.cannotLoadAt";
 
     private final OrderSheetRepository sheets;
     private final VoteRepository votes;
@@ -187,7 +183,7 @@ public class OrderSheetService {
             if (!request.possible()) {
                 return new OrderResult.Rejected(request.note());
             }
-            votes.save(request(seat, VoteType.EXTENSION, VoteRequests.EXTENSION_QUESTION, 0, Economy.MAX_EXTENSION));
+            votes.save(request(seat, VoteType.EXTENSION, VoteRequests.stored(VoteRequests.EXTENSION_QUESTION), 0, Economy.MAX_EXTENSION));
             return new OrderResult.Saved(false);
         });
     }
@@ -198,9 +194,9 @@ public class OrderSheetService {
         return change(gameNumber, username, seat -> {
             VoteRequests.Request request = requests(seat).abort();
             if (!request.possible()) {
-                return new OrderResult.Rejected(request.visible() ? request.note() : ABORT_NOBODY_OUT);
+                return new OrderResult.Rejected(request.visible() ? request.note() : Texts.t(ABORT_NOBODY_OUT));
             }
-            votes.save(request(seat, VoteType.ABORT, VoteRequests.ABORT_QUESTION, 0, 1));
+            votes.save(request(seat, VoteType.ABORT, VoteRequests.stored(VoteRequests.ABORT_QUESTION), 0, 1));
             return new OrderResult.Saved(false);
         });
     }
@@ -222,16 +218,16 @@ public class OrderSheetService {
         List<Vote> open = votes.findByGameAndStatus(game, VoteStatus.OPEN);
         int now = seat.turn().getTurnNumber();
         VoteRequests.Request extension = open.stream().filter(v -> v.getVoteType() == VoteType.EXTENSION).findFirst()
-                .map(v -> new VoteRequests.Request(true, false, v.getOpenedInTurn() >= now ? EXTENSION_REQUESTED : EXTENSION_OPEN))
+                .map(v -> new VoteRequests.Request(true, false, v.getOpenedInTurn() >= now ? Texts.t(EXTENSION_REQUESTED) : Texts.t(EXTENSION_OPEN)))
                 .orElseGet(() -> game.getPlannedTurnCount() == null
-                        ? new VoteRequests.Request(true, false, EXTENSION_NOT_YET)
-                        : new VoteRequests.Request(true, true, EXTENSION_NEXT));
+                        ? new VoteRequests.Request(true, false, Texts.t(EXTENSION_NOT_YET))
+                        : new VoteRequests.Request(true, true, Texts.t(EXTENSION_NEXT, Economy.MAX_EXTENSION)));
         boolean someoneOut = empires.findByGameOrderByPlayerNumber(game).stream()
                 .anyMatch(e -> e.getStatus() != EmpireStatus.ACTIVE);
-        VoteRequests.Request abort = !someoneOut ? new VoteRequests.Request(false, false, ABORT_NOBODY_OUT)
+        VoteRequests.Request abort = !someoneOut ? new VoteRequests.Request(false, false, Texts.t(ABORT_NOBODY_OUT))
                 : open.stream().filter(v -> v.getVoteType() == VoteType.ABORT).findFirst()
-                .map(v -> new VoteRequests.Request(true, false, v.getOpenedInTurn() >= now ? ABORT_REQUESTED : ABORT_OPEN))
-                .orElseGet(() -> new VoteRequests.Request(true, true, ABORT_NEXT));
+                .map(v -> new VoteRequests.Request(true, false, v.getOpenedInTurn() >= now ? Texts.t(ABORT_REQUESTED) : Texts.t(ABORT_OPEN)))
+                .orElseGet(() -> new VoteRequests.Request(true, true, Texts.t(ABORT_NEXT)));
         return new VoteRequests(extension, abort);
     }
 
@@ -242,7 +238,7 @@ public class OrderSheetService {
             Optional<OrderSheet> sheet = sheets.findByEmpireAndTurn(seat.empire(), seat.turn())
                     .filter(s -> s.getStatus() == OrderSheetStatus.SUBMITTED);
             if (sheet.isEmpty()) {
-                return new OrderResult.Rejected("Your orders are not submitted.");
+                return new OrderResult.Rejected(Texts.t("orders.notSubmitted"));
             }
             sheet.get().setStatus(OrderSheetStatus.DRAFT);
             sheets.save(sheet.get());
@@ -262,11 +258,10 @@ public class OrderSheetService {
                     .filter(v -> v.getGame().getId().equals(seat.empire().getGame().getId()))
                     .filter(v -> v.getStatus() == VoteStatus.OPEN && votable(v, seat.turn()));
             if (vote.isEmpty()) {
-                return new OrderResult.Rejected("This vote is closed.");
+                return new OrderResult.Rejected(Texts.t("orders.vote.closed"));
             }
             if (value != null && (value < vote.get().getMinValue() || value > vote.get().getMaxValue())) {
-                return new OrderResult.Rejected("Enter a value from " + vote.get().getMinValue()
-                        + " to " + vote.get().getMaxValue() + ".");
+                return new OrderResult.Rejected(Texts.t("orders.vote.enterValue", vote.get().getMinValue(), vote.get().getMaxValue()));
             }
             OrderSheet sheet = sheetFor(seat);
             Optional<VoteBallot> ballot = sheet.getVoteBallots().stream()
@@ -293,10 +288,10 @@ public class OrderSheetService {
     public OrderResult saveProduction(int gameNumber, String username, int planetNumber, Production amounts) {
         return change(gameNumber, username, seat -> {
             if (amounts.hasNegative()) {
-                return new OrderResult.Rejected("Quantities must be 0 or more."); // BR-08
+                return new OrderResult.Rejected(Texts.t("orders.production.quantities")); // BR-08
             }
             if (production.owned(seat.empire(), seat.turn()).stream().noneMatch(p -> p.getPlanetNumber() == planetNumber)) {
-                return new OrderResult.Rejected("You do not own planet " + planetNumber + ".");
+                return new OrderResult.Rejected(Texts.t("orders.notYourPlanet", planetNumber));
             }
             OrderSheet sheet = sheetFor(seat);
             Optional<ProductionOrder> order = sheet.getProductionOrders().stream()
@@ -325,21 +320,21 @@ public class OrderSheetService {
                                  int transporters) {
         return change(gameNumber, username, seat -> {
             if (fighters < 0 || transporters < 0 || fighters + transporters == 0) {
-                return new OrderResult.Rejected(NO_SHIPS);
+                return new OrderResult.Rejected(Texts.t(NO_SHIPS));
             }
             Optional<OrderSheet> existing = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
             Optional<FlightOrbit> orbit = flights.of(seat.empire(), seat.turn(), existing).orbit(origin);
             if (orbit.isEmpty()) {
-                return new OrderResult.Rejected(NOT_IN_ORBIT.formatted(origin)); // BR-01
+                return new OrderResult.Rejected(Texts.t(NOT_IN_ORBIT, origin)); // BR-01
             }
             if (destination == origin) {
-                return new OrderResult.Rejected(SAME_PLANET); // AF-2
+                return new OrderResult.Rejected(Texts.t(SAME_PLANET)); // AF-2
             }
             if (orbit.get().destinations().stream().noneMatch(d -> d.planet() == destination)) {
-                return new OrderResult.Rejected("There is no planet " + destination + ".");
+                return new OrderResult.Rejected(Texts.t("orders.noPlanet", destination));
             }
             if (fighters > orbit.get().fightersLeft() || transporters > orbit.get().transportersLeft()) {
-                return new OrderResult.Rejected(TOO_MANY.formatted(orbit.get().fightersLeft(),
+                return new OrderResult.Rejected(Texts.t(TOO_MANY, orbit.get().fightersLeft(),
                         orbit.get().transportersLeft(), orbit.get().label())); // AF-1
             }
             OrderSheet sheet = sheetFor(seat);
@@ -361,7 +356,7 @@ public class OrderSheetService {
             Optional<FlightOrder> order = sheet.stream().flatMap(s -> s.getFlightOrders().stream())
                     .filter(o -> o.getId() == flightId).findFirst();
             if (order.isEmpty()) {
-                return new OrderResult.Rejected("This flight order no longer exists.");
+                return new OrderResult.Rejected(Texts.t("orders.flights.gone"));
             }
             sheet.get().removeFlightOrder(order.get());
             return changed(sheet.get());
@@ -377,22 +372,22 @@ public class OrderSheetService {
                                 int destination) {
         return change(gameNumber, username, seat -> {
             if (ships < 1) {
-                return new OrderResult.Rejected(NO_CARGO_SHIPS);
+                return new OrderResult.Rejected(Texts.t(NO_CARGO_SHIPS));
             }
             Optional<OrderSheet> existing = sheets.findByEmpireAndTurn(seat.empire(), seat.turn());
             Optional<CargoOrigin> from = cargo.of(seat.empire(), seat.turn(), existing).origin(origin);
             if (from.isEmpty()) {
-                return new OrderResult.Rejected(NOT_AN_ORIGIN.formatted(origin));
+                return new OrderResult.Rejected(Texts.t(NOT_AN_ORIGIN, origin));
             }
             if (destination == origin) {
-                return new OrderResult.Rejected(SAME_PLANET);
+                return new OrderResult.Rejected(Texts.t(SAME_PLANET));
             }
             if (from.get().destinations().stream().noneMatch(d -> d.planet() == destination)) {
-                return new OrderResult.Rejected("There is no planet " + destination + ".");
+                return new OrderResult.Rejected(Texts.t("orders.noPlanet", destination));
             }
             Optional<CargoType> type = cargoTypes.findById(cargoType);
             if (type.isEmpty()) {
-                return new OrderResult.Rejected("There is no cargo type " + cargoType + ".");
+                return new OrderResult.Rejected(Texts.t("orders.cargo.noType", cargoType));
             }
             OrderSheet sheet = sheetFor(seat);
             CargoOrder order = new CargoOrder();
@@ -416,13 +411,13 @@ public class OrderSheetService {
             Optional<DiplomacyRow> row = diplomacy.of(seat.empire(), seat.turn(), existing).stream()
                     .filter(r -> r.playerNumber() == playerNumber).findFirst();
             if (row.isEmpty()) {
-                return new OrderResult.Rejected("There is no other empire " + playerNumber + "."); // AF-2
+                return new OrderResult.Rejected(Texts.t("orders.diplomacy.noEmpire", playerNumber)); // AF-2
             }
             if (value < 0 || value > 2) {
-                return new OrderResult.Rejected("PV is 0, 1 or 2."); // BR-01
+                return new OrderResult.Rejected(Texts.t("orders.diplomacy.pvRange")); // BR-01
             }
             if (!row.get().allowed(value)) {
-                return new OrderResult.Rejected(ONE_STEP); // AF-1, BR-03
+                return new OrderResult.Rejected(Texts.t(ONE_STEP)); // AF-1, BR-03
             }
             Empire target = empires.findByGameAndPlayerNumber(seat.empire().getGame(), playerNumber).orElseThrow();
             OrderSheet sheet = sheetFor(seat);
@@ -447,7 +442,7 @@ public class OrderSheetService {
         return change(gameNumber, username, seat -> {
             SpecialOrders now = special.of(seat.empire(), seat.turn(), sheets.findByEmpireAndTurn(seat.empire(), seat.turn()));
             if (now.ownPlanets().stream().noneMatch(p -> p.number() == planet)) {
-                return new OrderResult.Rejected("You do not own planet " + planet + ".");
+                return new OrderResult.Rejected(Texts.t("orders.notYourPlanet", planet));
             }
             OrderSheet sheet = sheetFor(seat);
             if (planet == now.homePlanet()) {
@@ -474,14 +469,14 @@ public class OrderSheetService {
         return change(gameNumber, username, seat -> {
             String value = name == null ? "" : name.strip();
             if (value.length() > SpecialOrders.MAX_NAME) {
-                return new OrderResult.Rejected(NAME_TOO_LONG);
+                return new OrderResult.Rejected(Texts.t(NAME_TOO_LONG, SpecialOrders.MAX_NAME));
             }
             SpecialOrders now = special.of(seat.empire(), seat.turn(), sheets.findByEmpireAndTurn(seat.empire(), seat.turn()));
             String current;
             if (target == RenameTarget.PLANET) {
                 Optional<PlanetChoice> choice = planet == null ? Optional.empty() : now.planet(planet);
                 if (choice.isEmpty()) {
-                    return new OrderResult.Rejected("There is no planet " + planet + ".");
+                    return new OrderResult.Rejected(Texts.t("orders.noPlanet", planet));
                 }
                 current = choice.get().name();
             } else {
@@ -520,17 +515,17 @@ public class OrderSheetService {
             SpecialOrders now = special.of(seat.empire(), seat.turn(), sheets.findByEmpireAndTurn(seat.empire(), seat.turn()));
             int cost = action == PoliticalPointsAction.SPY ? Economy.SPY_COST : points;
             if (cost < 1) {
-                return new OrderResult.Rejected("Spend at least 1 PP.");
+                return new OrderResult.Rejected(Texts.t("orders.special.atLeastOne"));
             }
             boolean needsPlanet = action == PoliticalPointsAction.SPY || action == PoliticalPointsAction.RESEARCH_PR;
             if (needsPlanet && (planet == null || now.planet(planet).isEmpty())) {
-                return new OrderResult.Rejected("Pick a planet.");
+                return new OrderResult.Rejected(Texts.t("orders.special.pickPlanet"));
             }
             if (action == PoliticalPointsAction.RESEARCH_PR && !now.planet(planet).orElseThrow().own()) {
-                return new OrderResult.Rejected("PR research needs a planet you own.");
+                return new OrderResult.Rejected(Texts.t("orders.special.prNeedsOwn"));
             }
             if (cost > now.left()) {
-                return new OrderResult.Rejected(NOT_ENOUGH_PP.formatted(Math.max(0, now.left()), now.politicalPoints()));
+                return new OrderResult.Rejected(Texts.t(NOT_ENOUGH_PP, Math.max(0, now.left()), now.politicalPoints()));
             }
             OrderSheet sheet = sheetFor(seat);
             PoliticalPointsOrder order = new PoliticalPointsOrder();
@@ -550,7 +545,7 @@ public class OrderSheetService {
             Optional<PoliticalPointsOrder> order = sheet.stream().flatMap(s -> s.getPoliticalPointsOrders().stream())
                     .filter(o -> o.getId() == id).findFirst();
             if (order.isEmpty()) {
-                return new OrderResult.Rejected("This order no longer exists.");
+                return new OrderResult.Rejected(Texts.t("orders.special.gone"));
             }
             sheet.get().removePoliticalPointsOrder(order.get());
             return changed(sheet.get());
@@ -565,7 +560,7 @@ public class OrderSheetService {
             Optional<CargoOrder> order = sheet.stream().flatMap(s -> s.getCargoOrders().stream())
                     .filter(o -> o.getId() == cargoId).findFirst();
             if (order.isEmpty()) {
-                return new OrderResult.Rejected("This cargo order no longer exists.");
+                return new OrderResult.Rejected(Texts.t("orders.cargo.gone"));
             }
             sheet.get().removeCargoOrder(order.get());
             return changed(sheet.get());
@@ -601,13 +596,13 @@ public class OrderSheetService {
             String sign = signature == null ? "" : signature.strip();
             int lines = PressOrders.lines(text);
             if (lines > PressOrders.MAX_LINES) {
-                return new OrderResult.Rejected(PRESS_TOO_LONG.formatted(lines));
+                return new OrderResult.Rejected(Texts.t(PRESS_TOO_LONG, PressOrders.MAX_LINES, lines));
             }
             if (sign.length() > PressOrders.MAX_SIGNATURE) {
-                return new OrderResult.Rejected(SIGNATURE_TOO_LONG);
+                return new OrderResult.Rejected(Texts.t(SIGNATURE_TOO_LONG, PressOrders.MAX_SIGNATURE));
             }
             if (othersNames(seat).contains(sign.toLowerCase(Locale.ROOT))) {
-                return new OrderResult.Rejected(OTHER_PLAYERS_NAME);
+                return new OrderResult.Rejected(Texts.t(OTHER_PLAYERS_NAME));
             }
             Optional<NewsItem> existing = press.press(seat.empire(), seat.turn());
             if (text.isBlank()) {
@@ -662,15 +657,15 @@ public class OrderSheetService {
         return change(gameNumber, username, seat -> {
             String text = body == null ? "" : body.strip();
             if (text.isEmpty()) {
-                return new OrderResult.Rejected(EMPTY_MESSAGE);
+                return new OrderResult.Rejected(Texts.t(EMPTY_MESSAGE));
             }
             if (text.length() > PressOrders.MAX_MESSAGE) {
-                return new OrderResult.Rejected(MESSAGE_TOO_LONG);
+                return new OrderResult.Rejected(Texts.t(MESSAGE_TOO_LONG, PressOrders.MAX_MESSAGE));
             }
             Optional<Empire> to = empires.findByGameAndPlayerNumber(seat.empire().getGame(), recipient)
                     .filter(e -> e.getStatus() == EmpireStatus.ACTIVE && !e.getId().equals(seat.empire().getId()));
             if (to.isEmpty()) {
-                return new OrderResult.Rejected(NO_RECIPIENT);
+                return new OrderResult.Rejected(Texts.t(NO_RECIPIENT));
             }
             SecretMessage message = new SecretMessage();
             message.setGame(seat.empire().getGame());
@@ -697,7 +692,7 @@ public class OrderSheetService {
                 return new OrderResult.NotFound();
             }
             if (message.get().getDeliveredAt() != null) {
-                return new OrderResult.Rejected(ALREADY_DELIVERED);
+                return new OrderResult.Rejected(Texts.t(ALREADY_DELIVERED));
             }
             messages.delete(message.get());
             return new OrderResult.Saved(false);
@@ -794,14 +789,14 @@ public class OrderSheetService {
         List<BallotItem> ballots = votes.findByGameAndStatus(game, VoteStatus.OPEN).stream()
                 .filter(v -> votable(v, seat.turn()))
                 .sorted(Comparator.comparing((Vote v) -> v.getVoteType() != VoteType.GAME_LENGTH).thenComparing(Vote::getId))
-                .map(v -> new BallotItem(v.getId(), v.getVoteType(), v.getQuestion(), v.getMinValue(), v.getMaxValue(),
+                .map(v -> new BallotItem(v.getId(), v.getVoteType(), VoteRequests.question(v), v.getMinValue(), v.getMaxValue(),
                         sheet.stream().flatMap(s -> s.getVoteBallots().stream())
                                 .filter(b -> b.getVote().getId().equals(v.getId()))
                                 .map(VoteBallot::getBallotValue).findFirst().orElse(null)))
                 .toList();
         String ruler = turns.findByGameOrderByTurnNumber(game).reversed().stream()
                 .map(t -> empireStates.findByEmpireAndTurn(seat.empire(), t)).flatMap(Optional::stream)
-                .map(EmpireTurnState::getRulerName).findFirst().orElse("Ruler " + seat.empire().getPlayerNumber());
+                .map(EmpireTurnState::getRulerName).findFirst().orElse(Texts.t("orders.ruler", seat.empire().getPlayerNumber()));
         return new OrderSheetState(game.getGameNumber(), game.getName(), ruler, seat.empire().getPlayerNumber(),
                 seat.turn().getTurnNumber(), seat.turn().getDeadline(),
                 schedule.earlyStart(game, seat.turn()).orElse(null), sheet.map(OrderSheet::getStatus).orElse(null),

@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.model.game.GameTurn;
@@ -60,7 +61,7 @@ class DiplomacyPlanner {
                     Empire other = r.getToEmpire();
                     int declared = r.getDeclaredValue();
                     return new DiplomacyRow(other.getPlayerNumber(),
-                            rulers.getOrDefault(other.getId(), "Ruler " + other.getPlayerNumber()), declared,
+                            rulers.getOrDefault(other.getId(), Texts.t("orders.ruler", other.getPlayerNumber())), declared,
                             Math.min(declared, towardsMe.getOrDefault(other.getId(), 1)), ordered.get(other.getId()));
                 })
                 .sorted(Comparator.comparingInt(DiplomacyRow::playerNumber)).toList();

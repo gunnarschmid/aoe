@@ -1,5 +1,6 @@
 package com.nassoman.aoe.usecases.uc003_gm_end_game;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.evaluation.TurnEvaluationService;
 import com.nassoman.aoe.games.CreateGameResult;
 import com.nassoman.aoe.games.GameAdminView;
@@ -321,7 +322,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
 
         confirm();
 
-        assertThat(lastNotification()).isEqualTo(GameAdminView.END_FAILED);
+        assertThat(lastNotification()).isEqualTo(Texts.t(GameAdminView.END_FAILED));
         assertThat($(Dialog.class).exists()).as("the GM can try again").isTrue();
         reset(games);
         assertThat(game().getStatus()).isEqualTo(GameStatus.ACTIVE);
@@ -342,7 +343,7 @@ class UC003GmEndGame extends SpringBrowserlessTest {
         assertThat(reason.getErrorMessage()).isEqualTo("Enter a reason.");
         assertThat(game().getStatus()).isEqualTo(GameStatus.ACTIVE);
         assertThat(ending.end(gameNumber, "Hydra", Choice.CANCEL, "x".repeat(GameEndService.MAX_REASON + 1)))
-                .isEqualTo(new GameEndService.Result.Rejected(GameEndService.REASON_TOO_LONG));
+                .isEqualTo(new GameEndService.Result.Rejected(GameEndService.reasonTooLong()));
     }
 
     // --- Business rules ---------------------------------------------------------------------

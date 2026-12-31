@@ -1,6 +1,7 @@
 package com.nassoman.aoe.games;
 
 import com.nassoman.aoe.games.StartGameResult.Field;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.EmpireTurnState;
 import com.nassoman.aoe.model.game.Game;
 import com.nassoman.aoe.bots.BotRunner;
@@ -58,11 +59,11 @@ public class GameSetupService {
     /** Vote.question is at most 500 characters (AF-3). */
     public static final int MAX_QUESTION_LENGTH = 500;
 
-    static final String CHOOSE_EIGHT = "Choose exactly " + EMPIRES + " seats: players and bots.";
-    static final String NO_DEADLINE = "Enter the first deadline.";
-    static final String DEADLINE_IN_PAST = "The deadline must be in the future.";
-    static final String BAD_INTERVAL = "Enter 1 to 28 days.";
-    static final String QUESTION_TOO_LONG = "At most " + MAX_QUESTION_LENGTH + " characters per question.";
+    static final String CHOOSE_EIGHT = "games.setup.chooseEight";
+    static final String NO_DEADLINE = "games.setup.noDeadline";
+    static final String DEADLINE_IN_PAST = "games.setup.deadlineInPast";
+    static final String BAD_INTERVAL = "games.setup.badInterval";
+    static final String QUESTION_TOO_LONG = "games.setup.questionTooLong";
 
     private static final Logger log = LoggerFactory.getLogger(GameSetupService.class);
 
@@ -134,20 +135,16 @@ public class GameSetupService {
         if (game.getStatus() != GameStatus.ENDED || game.getEndReason() == null) {
             return null;
         }
-        String reason = switch (game.getEndReason()) {
-            case TURN_LIMIT -> "Turn limit reached";
-            case PLANET_VICTORY -> "Planet victory";
-            case MAJORITY_ABORT -> "Only one empire left";
-            case GM_ABORT -> "Ended by the game master";
-        };
+        String reason = Texts.t("games.result." + game.getEndReason().name());
         Empire winner = game.getWinner();
         if (winner == null) {
-            return reason + ".";
+            return Texts.t("games.result.noWinner", reason);
         }
         String ruler = turns.findByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.EVALUATED).stream()
                 .flatMap(t -> empireStates.findByEmpireAndTurn(winner, t).stream()).findFirst()
                 .map(EmpireTurnState::getRulerName).orElse("Ruler " + winner.getPlayerNumber());
-        return reason + ". Winner: " + ruler + (winner.getUser() == null ? "" : " (" + winner.getUser().displayName() + ")");
+        return Texts.t("games.result.winner", reason, ruler)
+                + (winner.getUser() == null ? "" : " (" + winner.getUser().displayName() + ")");
     }
 
     @Transactional(readOnly = true)
@@ -230,23 +227,23 @@ public class GameSetupService {
         List<String> botKeys = botSeats == null ? List.of() : List.copyOf(botSeats);
         Set<Long> chosen = new HashSet<>(ids);
         if (chosen.size() != ids.size() || chosen.size() + botKeys.size() != EMPIRES) {
-            errors.put(Field.PLAYERS, CHOOSE_EIGHT);
+            errors.put(Field.PLAYERS, Texts.t(CHOOSE_EIGHT, EMPIRES));
         }
         if (!botKeys.stream().allMatch(botTypes::exists)) {
             throw new IllegalArgumentException("Unknown bot type in " + botKeys); // AF-8
         }
         if (deadline == null) {
-            errors.put(Field.DEADLINE, NO_DEADLINE);
+            errors.put(Field.DEADLINE, Texts.t(NO_DEADLINE));
         } else if (!deadline.isAfter(Instant.now(clock))) {
-            errors.put(Field.DEADLINE, DEADLINE_IN_PAST); // AF-2
+            errors.put(Field.DEADLINE, Texts.t(DEADLINE_IN_PAST)); // AF-2
         }
         if (settings == null || !settings.validDays()) {
-            errors.put(Field.TURN_INTERVAL, BAD_INTERVAL); // AF-2
+            errors.put(Field.TURN_INTERVAL, Texts.t(BAD_INTERVAL)); // AF-2
         }
         List<String> questions = (ruleQuestions == null ? List.<String>of() : ruleQuestions).stream()
                 .filter(Objects::nonNull).map(String::strip).filter(q -> !q.isEmpty()).toList();
         if (questions.stream().anyMatch(q -> q.length() > MAX_QUESTION_LENGTH)) {
-            errors.put(Field.RULE_QUESTIONS, QUESTION_TOO_LONG);
+            errors.put(Field.RULE_QUESTIONS, Texts.t(QUESTION_TOO_LONG, MAX_QUESTION_LENGTH));
         }
         if (!strategies.isOption(strategy)) {
             throw new IllegalArgumentException("Unknown neutral strategy " + strategy);

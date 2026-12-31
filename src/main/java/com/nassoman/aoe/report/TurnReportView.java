@@ -7,6 +7,7 @@ import com.nassoman.aoe.galaxymap.GalaxyMapService;
 import com.nassoman.aoe.fame.FinalStandingsView;
 import com.nassoman.aoe.fame.GameStandings;
 import com.nassoman.aoe.home.StartView;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.orders.OrderSheetService;
 import com.nassoman.aoe.orders.OrderSheetView;
 import com.nassoman.aoe.ui.BrowserTime;
@@ -42,6 +43,7 @@ import jakarta.annotation.security.PermitAll;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -54,44 +56,50 @@ import java.util.Optional;
 @PermitAll
 public class TurnReportView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    /** UI Surface: glossary tooltips for every abbreviation (rulebook terms). */
+    /** The column of the fleet stage; its header is translated, its glossary entry found by this name. */
+    static final String STAGE = "Stage";
+
+    /**
+     * UI Surface: glossary tooltips for every abbreviation (rulebook terms), as text keys. The
+     * abbreviations stay the same in every language, their explanations are translated (UC-036 BR-02).
+     */
     static final Map<String, String> GLOSSARY = Map.ofEntries(
-            Map.entry("A", "Workforce (Arbeitskräfte)"),
-            Map.entry("PR", "Production rate: output per plant"),
-            Map.entry("HD", "Home defence: defence of the planet's own workforce"),
-            Map.entry("PM%", "Planet morale"),
-            Map.entry("GIP", "Gross industrial product"),
-            Map.entry("FUEL", "Fuel in stock"),
-            Map.entry("ORE", "Ore in stock"),
-            Map.entry("RARE", "Rare elements in stock"),
-            Map.entry("SP", "Stock piles: FUEL + ORE + RARE"),
-            Map.entry("PDU", "Planetary defence units"),
-            Map.entry("FP", "Fuel plants"),
-            Map.entry("OP", "Ore plants"),
-            Map.entry("RP", "Rare-element plants"),
-            Map.entry("FY", "Fighter yards"),
-            Map.entry("TY", "Transporter yards"),
-            Map.entry("FI", "Fighters"),
-            Map.entry("TR", "Transporters"),
-            Map.entry("FM%", "Fighter morale"),
-            Map.entry("TM%", "Transporter morale"),
-            Map.entry("PP", "Political points"),
-            Map.entry("PV", "Political relation: 0 hostile, 1 neutral, 2 allied; the lower of both sides counts"),
-            Map.entry("GNP", "Gross national product: the average of the 12 ranks; 1 is best"),
-            Map.entry("PL", "Planets"),
-            Map.entry("Stage", "I: in orbit. D: arrives next turn; D+1, D+2 and D+3 one, two or three turns later. Waiting cargo is D+0."));
+            Map.entry("A", "report.glossary.workforce"),
+            Map.entry("PR", "report.glossary.productionRate"),
+            Map.entry("HD", "report.glossary.homeDefence"),
+            Map.entry("PM%", "report.glossary.planetMorale"),
+            Map.entry("GIP", "report.glossary.gip"),
+            Map.entry("FUEL", "report.glossary.fuel"),
+            Map.entry("ORE", "report.glossary.ore"),
+            Map.entry("RARE", "report.glossary.rare"),
+            Map.entry("SP", "report.glossary.stockPiles"),
+            Map.entry("PDU", "report.glossary.pdu"),
+            Map.entry("FP", "report.glossary.fuelPlants"),
+            Map.entry("OP", "report.glossary.orePlants"),
+            Map.entry("RP", "report.glossary.rarePlants"),
+            Map.entry("FY", "report.glossary.fighterYards"),
+            Map.entry("TY", "report.glossary.transporterYards"),
+            Map.entry("FI", "report.glossary.fighters"),
+            Map.entry("TR", "report.glossary.transporters"),
+            Map.entry("FM%", "report.glossary.fighterMorale"),
+            Map.entry("TM%", "report.glossary.transporterMorale"),
+            Map.entry("PP", "report.glossary.politicalPoints"),
+            Map.entry("PV", "report.glossary.pv"),
+            Map.entry("GNP", "report.glossary.gnp"),
+            Map.entry("PL", "report.glossary.planets"),
+            Map.entry(STAGE, "report.glossary.stage"));
 
     /** The 12 GNP categories, in the order of {@link TurnReportService#ranks}. */
     static final List<String> GNP_CATEGORIES = List.of("PL", "FP", "OP", "RP", "FY", "TY", "PDU", "SP", "FI", "TR", "GIP", "PP");
 
-    static final String NOT_PARTICIPATING = "Your empire was no longer in the game in this turn. Only the Galactic Media is shown.";
+    static final String NOT_PARTICIPATING = "report.notParticipating";
 
     private final TurnReportService service;
     private final OrderSheetService orders;
     private final HallOfFameService fame;
     private final GalaxyMapService maps;
     private final AuthenticationContext authentication;
-    private String title = "Turn report | Ashes of Empire";
+    private String title;
     private TabSheet shownTabs;
     private String requestedTab;
 
@@ -129,42 +137,42 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     @Override
     public String getPageTitle() {
-        return title;
+        return title == null ? getTranslation("report.pageTitle") : title;
     }
 
     private void show(TurnReport report) {
         clearContent();
-        title = "Turn " + report.turnNumber() + " · Game " + report.gameNumber() + " | Ashes of Empire";
+        title = getTranslation("report.pageTitleTurn", report.turnNumber(), report.gameNumber());
 
         // Main Flow step 2
-        H1 heading = new H1(report.rulerName() + ", turn " + report.turnNumber());
-        Paragraph subtitle = new Paragraph("Game " + report.gameNumber() + ": " + report.gameName()
-                + " · " + report.empireName() + " · Player " + report.playerNumber());
+        H1 heading = new H1(getTranslation("report.heading", report.rulerName(), report.turnNumber()));
+        Paragraph subtitle = new Paragraph(getTranslation("report.subtitle", report.gameNumber(), report.gameName(),
+                report.empireName(), report.playerNumber()));
         subtitle.addClassName("turn-report-subtitle");
         Div header = new Div(heading, subtitle);
         header.addClassName("turn-report-header");
 
         Select<Integer> turnSelect = new Select<>();
-        turnSelect.setLabel("Turn");
+        turnSelect.setLabel(getTranslation("report.turn"));
         turnSelect.setItems(report.turns().reversed());
-        turnSelect.setItemLabelGenerator(n -> "Turn " + n);
+        turnSelect.setItemLabelGenerator(n -> getTranslation("report.turnN", n));
         turnSelect.setValue(report.turnNumber());
         turnSelect.addValueChangeListener(e -> {
             if (e.isFromClient() && e.getValue() != null) {
                 // UC-035 Main Flow step 11: the open tab stays open in the other turn
                 QueryParameters tab = shownTabs == null || shownTabs.getSelectedTab() == null ? QueryParameters.empty()
-                        : QueryParameters.of(TAB_PARAMETER, shownTabs.getSelectedTab().getLabel());
+                        : QueryParameters.of(TAB_PARAMETER, tabId(shownTabs.getSelectedTab()));
                 getUI().ifPresent(ui -> ui.navigate(TurnReportView.class, turn(report.gameNumber(), e.getValue()), tab));
             }
         });
         turnSelect.addClassName("turn-report-select");
-        Paragraph deadline = new Paragraph("Next deadline: " + BrowserTime.format(report.nextDeadline()));
+        Paragraph deadline = new Paragraph(getTranslation("report.nextDeadline", BrowserTime.format(report.nextDeadline())));
         deadline.addClassName("turn-report-deadline");
         Div bar = new Div(turnSelect, deadline);
         bar.addClassName("turn-report-bar");
         // UC-005 step 6: the way to the order sheet while the player can give orders
         orders.state(report.gameNumber(), authentication.getPrincipalName().orElse(null)).ifPresent(sheet -> {
-            RouterLink link = new RouterLink("Orders for turn " + sheet.turnNumber(), OrderSheetView.class,
+            RouterLink link = new RouterLink(getTranslation("report.ordersForTurn", sheet.turnNumber()), OrderSheetView.class,
                     OrderSheetView.of(report.gameNumber()));
             link.addClassName("turn-report-orders");
             Div right = new Div(deadline, link);
@@ -172,8 +180,8 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
             bar.add(right);
         });
         if (fame.hasEnded(report.gameNumber())) { // UC-023 UI Surface
-            deadline.setText("The game has ended.");
-            RouterLink standings = new RouterLink("Final standings", FinalStandingsView.class,
+            deadline.setText(getTranslation("report.gameEnded"));
+            RouterLink standings = new RouterLink(getTranslation("report.finalStandings"), FinalStandingsView.class,
                     FinalStandingsView.of(report.gameNumber()));
             standings.addClassName("turn-report-orders");
             Div right = new Div(deadline, standings);
@@ -189,7 +197,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         });
 
         if (!report.participating()) {
-            Paragraph note = new Paragraph(NOT_PARTICIPATING);
+            Paragraph note = new Paragraph(getTranslation(NOT_PARTICIPATING));
             note.addClassName("game-read-only-note");
             addContent(note);
         }
@@ -203,16 +211,19 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         }
         addContent(tabs);
 
-        Div footer = new Div(new RouterLink("Back to start", StartView.class),
-                new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
+        Div footer = new Div(new RouterLink(getTranslation("common.backToStart"), StartView.class),
+                new Button(getTranslation("common.logOut"), e -> authentication.logout())); // UC-009 BR-03
         footer.addClassName("public-page-footer");
         addContent(footer);
     }
 
     // --- Galaxy map (UC-035) -------------------------------------------------------------------
 
-    static final String MAP_TAB = "Map";
+    /** Tab ids: the same in every language, for the {@code ?tab=} parameter (UC-035 Main Flow step 11). */
+    static final String MAP_TAB = "map";
     static final String TAB_PARAMETER = "tab";
+    private static final String TAB_ID = "data-tab";
+    /** AF-3: the values of the switch; shown translated. */
     static final String WHAT_I_KNEW = "What I knew";
     static final String FINAL_STATE = "Final state";
 
@@ -220,7 +231,8 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
     private void addMapTab(TabSheet tabs, TurnReport report) {
         Div holder = new Div();
         holder.addClassName("turn-report-section");
-        Tab tab = tabs.add(new Tab(MAP_TAB), holder, 1);
+        Tab tab = tabs.add(new Tab(getTranslation("report.tab.map")), holder, 1);
+        tab.getElement().setAttribute(TAB_ID, MAP_TAB);
         tabs.addSelectedChangeListener(e -> {
             if (e.getSelectedTab() == tab && holder.getChildren().findAny().isEmpty()) {
                 showMap(tabs, holder, report, true);
@@ -233,14 +245,15 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         Optional<GalaxyMap> map = maps.forPlayer(report.gameNumber(), username, report.turnNumber(), finalState);
         holder.removeAll();
         if (map.isEmpty()) {
-            holder.add(new Paragraph("No map for this turn."));
+            holder.add(new Paragraph(getTranslation("report.map.none")));
             return;
         }
         RadioButtonGroup<String> view = null;
         if (map.get().finalTurn()) { // AF-3
             view = new RadioButtonGroup<>();
-            view.setAriaLabel("Map view");
+            view.setAriaLabel(getTranslation("report.map.view"));
             view.setItems(WHAT_I_KNEW, FINAL_STATE);
+            view.setItemLabelGenerator(v -> getTranslation(FINAL_STATE.equals(v) ? "report.map.finalState" : "report.map.whatIKnew"));
             view.setValue(finalState ? FINAL_STATE : WHAT_I_KNEW);
             view.addClassName("galaxy-map-final-switch");
             view.addThemeVariants(RadioGroupVariant.AURA_HORIZONTAL);
@@ -250,12 +263,16 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
                 }
             });
         }
-        holder.add(new GalaxyMapPanel(map.get(), view, planet -> selectTab(tabs, "Planets")));
+        holder.add(new GalaxyMapPanel(map.get(), view, planet -> selectTab(tabs, "planets")));
     }
 
-    private static void selectTab(TabSheet tabs, String label) {
+    private static String tabId(Tab tab) {
+        return tab.getElement().getAttribute(TAB_ID);
+    }
+
+    private static void selectTab(TabSheet tabs, String id) {
         for (int i = 0; i < tabs.getTabCount(); i++) {
-            if (label.equals(tabs.getTabAt(i).getLabel())) {
+            if (id.equalsIgnoreCase(tabId(tabs.getTabAt(i)))) {
                 tabs.setSelectedIndex(i);
                 return;
             }
@@ -267,19 +284,23 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         TabSheet tabs = new TabSheet();
         tabs.addClassName("turn-report-tabs");
         if (report.participating()) {
-            tabs.add("Overview", overview(report));
-            tabs.add("Planets", section(planetGrid(report.planets())));
-            tabs.add("Fleets", fleets(report));
-            tabs.add("GNP", gnp(report));
+            tab(tabs, "overview", Texts.t("report.tab.overview"), overview(report));
+            tab(tabs, "planets", Texts.t("report.tab.planets"), section(planetGrid(report.planets())));
+            tab(tabs, "fleets", Texts.t("report.tab.fleets"), fleets(report));
+            tab(tabs, "gnp", "GNP", gnp(report));
             if (report.hasCombat()) { // AF-3
-                tabs.add("Combat", combat(report));
+                tab(tabs, "combat", Texts.t("report.tab.combat"), combat(report));
             }
             if (report.hasIntelligence()) { // AF-3
-                tabs.add("Intelligence", intelligence(report));
+                tab(tabs, "intelligence", Texts.t("report.tab.intelligence"), intelligence(report));
             }
         }
-        tabs.add("Galactic Media", media(report));
+        tab(tabs, "media", "Galactic Media", media(report)); // UC-036 BR-02: names stay
         return tabs;
+    }
+
+    private static void tab(TabSheet tabs, String id, String label, Component content) {
+        tabs.add(label, content).getElement().setAttribute(TAB_ID, id);
     }
 
     // --- Overview: PV and status (Main Flow steps 3 and 7) ----------------------------------
@@ -304,10 +325,10 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         stat(status, "TM%", s.transporterMorale());
         stat(status, "PP", s.politicalPoints()); // BR-02: only here
 
-        Paragraph neutral = new Paragraph("Neutral planets: " + report.neutralStrategy()); // UC-026 BR-05
+        Paragraph neutral = new Paragraph(Texts.t("report.neutralPlanets", report.neutralStrategy())); // UC-026 BR-05
         neutral.addClassName("turn-report-neutral");
-        return section(new H2("Status"), status, new H2("Political relations"), relationGrid(report.relations(), report.playerNumber()),
-                new H2("Game"), neutral);
+        return section(new H2(Texts.t("report.status")), status, new H2(Texts.t("report.politicalRelations")),
+                relationGrid(report.relations(), report.playerNumber()), new H2(Texts.t("report.game")), neutral);
     }
 
     private static void stat(Div status, String abbreviation, int value) {
@@ -322,8 +343,8 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     private static Grid<TurnReport.Relation> relationGrid(List<TurnReport.Relation> relations, int self) {
         Grid<TurnReport.Relation> grid = new Grid<>();
-        grid.addColumn(TurnReport.Relation::playerNumber).setHeader("No.").setAutoWidth(true).setFlexGrow(0);
-        grid.addColumn(TurnReport.Relation::rulerName).setHeader("Ruler").setFlexGrow(1);
+        grid.addColumn(TurnReport.Relation::playerNumber).setHeader(Texts.t("report.column.number")).setAutoWidth(true).setFlexGrow(0);
+        grid.addColumn(TurnReport.Relation::rulerName).setHeader(Texts.t("report.column.ruler")).setFlexGrow(1);
         grid.addComponentColumn(r -> {
             Span badge = new Span(r.playerNumber() == self ? "–" : r.pv() + " " + pvLabel(r.pv()));
             badge.addClassName("pv-badge");
@@ -339,9 +360,9 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     static String pvLabel(int pv) {
         return switch (pv) {
-            case 0 -> "hostile";
-            case 2 -> "allied";
-            default -> "neutral";
+            case 0 -> Texts.t("report.pv.hostile");
+            case 2 -> Texts.t("report.pv.allied");
+            default -> Texts.t("report.pv.neutral");
         };
     }
 
@@ -349,13 +370,13 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     private static Grid<TurnReport.Planet> planetGrid(List<TurnReport.Planet> planets) {
         Grid<TurnReport.Planet> grid = new Grid<>();
-        grid.addColumn(TurnReport.Planet::number).setHeader("No.").setAutoWidth(true).setFlexGrow(0).setFrozen(true);
-        grid.addColumn(TurnReport.Planet::name).setHeader("Name").setAutoWidth(true).setFlexGrow(1).setFrozen(true);
-        grid.addColumn(TurnReport.Planet::owner).setHeader("Owner").setAutoWidth(true).setFlexGrow(0);
+        grid.addColumn(TurnReport.Planet::number).setHeader(Texts.t("report.column.number")).setAutoWidth(true).setFlexGrow(0).setFrozen(true);
+        grid.addColumn(TurnReport.Planet::name).setHeader(Texts.t("report.column.name")).setAutoWidth(true).setFlexGrow(1).setFrozen(true);
+        grid.addColumn(TurnReport.Planet::owner).setHeader(Texts.t("report.column.owner")).setAutoWidth(true).setFlexGrow(0);
         number(grid, "GIP", TurnReport.Planet::gip);
         number(grid, "PM%", TurnReport.Planet::morale);
         number(grid, "A", TurnReport.Planet::workforce);
-        number(grid, "PR", p -> p.productionRate().setScale(3, RoundingMode.HALF_UP).toPlainString());
+        number(grid, "PR", p -> decimal(p.productionRate().setScale(3, RoundingMode.HALF_UP)));
         number(grid, "HD", TurnReport.Planet::homeDefense);
         number(grid, "FUEL", TurnReport.Planet::fuel);
         number(grid, "ORE", TurnReport.Planet::ore);
@@ -370,7 +391,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         number(grid, "TR", TurnReport.Planet::transporters);
         grid.setItems(planets);
         grid.setAllRowsVisible(true);
-        grid.setEmptyStateText("You own no planets.");
+        grid.setEmptyStateText(Texts.t("report.noPlanets"));
         grid.addClassName("turn-report-grid");
         return grid;
     }
@@ -389,22 +410,22 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
     private static Component fleets(TurnReport report) {
         Component cargo;
         if (report.cargo().isEmpty()) {
-            cargo = new Paragraph("No cargo ships are in transit.");
+            cargo = new Paragraph(Texts.t("report.noCargo"));
         } else {
             Grid<TurnReport.Cargo> grid = new Grid<>();
-            grid.addColumn(TurnReport.Cargo::type).setHeader("Type").setAutoWidth(true).setFlexGrow(0);
-            grid.addColumn(TurnReport.Cargo::good).setHeader("Load").setAutoWidth(true).setFlexGrow(0);
-            grid.addColumn(TurnReport.Cargo::ships).setHeader("Ships").setAutoWidth(true).setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
-            grid.addColumn(TurnReport.Cargo::origin).setHeader("From").setAutoWidth(true).setFlexGrow(1);
-            grid.addColumn(TurnReport.Cargo::destination).setHeader("To").setAutoWidth(true).setFlexGrow(1);
-            grid.addColumn(TurnReport.Cargo::stage).setHeader(abbr("Stage")).setAutoWidth(true).setFlexGrow(0);
+            grid.addColumn(TurnReport.Cargo::type).setHeader(Texts.t("report.column.type")).setAutoWidth(true).setFlexGrow(0);
+            grid.addColumn(TurnReport.Cargo::good).setHeader(Texts.t("report.column.load")).setAutoWidth(true).setFlexGrow(0);
+            grid.addColumn(TurnReport.Cargo::ships).setHeader(Texts.t("report.column.ships")).setAutoWidth(true).setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
+            grid.addColumn(TurnReport.Cargo::origin).setHeader(Texts.t("report.column.from")).setAutoWidth(true).setFlexGrow(1);
+            grid.addColumn(TurnReport.Cargo::destination).setHeader(Texts.t("report.column.to")).setAutoWidth(true).setFlexGrow(1);
+            grid.addColumn(TurnReport.Cargo::stage).setHeader(abbr(STAGE)).setAutoWidth(true).setFlexGrow(0);
             grid.setItems(report.cargo());
             grid.setAllRowsVisible(true);
             grid.addClassName("turn-report-grid");
             cargo = grid;
         }
-        return section(new H2("Your fleets"), fleetGrid(report.fleets(), "You have no ships."),
-                new H2("Cargo in transit"), cargo);
+        return section(new H2(Texts.t("report.yourFleets")), fleetGrid(report.fleets(), Texts.t("report.noShips")),
+                new H2(Texts.t("report.cargoInTransit")), cargo);
     }
 
     private static Grid<FleetRow> fleetGrid(List<TurnReport.FleetGroup> groups, String empty) {
@@ -416,8 +437,8 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
             }
         }
         Grid<FleetRow> grid = new Grid<>();
-        grid.addColumn(FleetRow::destination).setHeader("Planet").setFlexGrow(1);
-        grid.addColumn(FleetRow::stage).setHeader(abbr("Stage")).setAutoWidth(true).setFlexGrow(0);
+        grid.addColumn(FleetRow::destination).setHeader(Texts.t("report.column.planet")).setFlexGrow(1);
+        grid.addColumn(FleetRow::stage).setHeader(abbr(STAGE)).setAutoWidth(true).setFlexGrow(0);
         number(grid, "FI", FleetRow::fighters);
         number(grid, "TR", FleetRow::transporters);
         grid.setItems(rows);
@@ -431,8 +452,8 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     private static Component gnp(TurnReport report) {
         Grid<TurnReport.Gnp> grid = new Grid<>();
-        grid.addColumn(TurnReport.Gnp::position).setHeader("Pos.").setAutoWidth(true).setFlexGrow(0).setFrozen(true);
-        grid.addColumn(g -> g.playerNumber() + " " + g.rulerName()).setHeader("Empire").setAutoWidth(true).setFlexGrow(1).setFrozen(true);
+        grid.addColumn(TurnReport.Gnp::position).setHeader(Texts.t("report.column.position")).setAutoWidth(true).setFlexGrow(0).setFrozen(true);
+        grid.addColumn(g -> g.playerNumber() + " " + g.rulerName()).setHeader(Texts.t("report.column.empire")).setAutoWidth(true).setFlexGrow(1).setFrozen(true);
         for (int i = 0; i < GNP_CATEGORIES.size(); i++) {
             int category = i;
             number(grid, GNP_CATEGORIES.get(i), g -> g.ranks().get(category));
@@ -442,13 +463,22 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         grid.setItems(report.gnp());
         grid.setAllRowsVisible(true);
         grid.setPartNameGenerator(g -> g.playerNumber() == report.playerNumber() ? "own-row" : null);
-        grid.setEmptyStateText("No GNP table for this turn.");
+        grid.setEmptyStateText(Texts.t("report.noGnp"));
         grid.addClassName("turn-report-grid");
-        return section(new Paragraph("Rank of every empire in each category; 1 is best. The values behind the ranks stay secret."), grid);
+        return section(new Paragraph(Texts.t("report.gnpExplanation")), grid);
     }
 
     public static String gnpText(BigDecimal gnp) {
-        return gnp.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return decimal(gnp.setScale(2, RoundingMode.HALF_UP));
+    }
+
+    /** A decimal with its own scale, in the reader's way: "1.50", in German "1,50" (UC-036 BR-06). */
+    static String decimal(BigDecimal value) {
+        NumberFormat format = NumberFormat.getNumberInstance(Texts.locale());
+        format.setGroupingUsed(false);
+        format.setMinimumFractionDigits(Math.max(0, value.scale()));
+        format.setMaximumFractionDigits(Math.max(0, value.scale()));
+        return format.format(value);
     }
 
     // --- Combat (Main Flow step 8) ----------------------------------------------------------
@@ -457,17 +487,17 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
         Div content = section();
         for (TurnReport.Combat combat : report.combats()) {
             Grid<TurnReport.Participant> grid = new Grid<>();
-            grid.addColumn(TurnReport.Participant::empire).setHeader("Empire").setFlexGrow(1);
-            grid.addColumn(TurnReport.Participant::stance).setHeader("Side").setAutoWidth(true).setFlexGrow(0);
+            grid.addColumn(TurnReport.Participant::empire).setHeader(Texts.t("report.column.empire")).setFlexGrow(1);
+            grid.addColumn(TurnReport.Participant::stance).setHeader(Texts.t("report.column.side")).setAutoWidth(true).setFlexGrow(0);
             number(grid, "FI", TurnReport.Participant::fighters);
             number(grid, "TR", TurnReport.Participant::transporters);
-            grid.addColumn(TurnReport.Participant::fightersLost).setHeader("FI lost").setAutoWidth(true).setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
-            grid.addColumn(TurnReport.Participant::transportersLost).setHeader("TR lost").setAutoWidth(true).setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
+            grid.addColumn(TurnReport.Participant::fightersLost).setHeader(Texts.t("report.column.fightersLost")).setAutoWidth(true).setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
+            grid.addColumn(TurnReport.Participant::transportersLost).setHeader(Texts.t("report.column.transportersLost")).setAutoWidth(true).setFlexGrow(0).setTextAlign(ColumnTextAlign.END);
             grid.setItems(combat.participants());
             grid.setAllRowsVisible(true);
             grid.addClassName("turn-report-grid");
             content.add(new H3(combat.planet()),
-                    new Paragraph("Owner: " + combat.owner() + " · PDU: " + combat.pdu() + ". " + combat.result()), grid);
+                    new Paragraph(Texts.t("report.combat.summary", combat.owner(), combat.pdu(), combat.result())), grid);
         }
         return content;
     }
@@ -477,28 +507,29 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
     private static Component intelligence(TurnReport report) {
         Div content = section();
         if (!report.allies().isEmpty()) {
-            content.add(new H2("Ally reports"));
+            content.add(new H2(Texts.t("report.allyReports")));
             int threshold = 2 * report.turnNumber() + 10; // BR-03
             for (TurnReport.Ally ally : report.allies()) {
                 content.add(new H3(ally.playerNumber() + " " + ally.rulerName()),
                         relationGrid(ally.relations(), ally.playerNumber()),
-                        new Paragraph("Fleets with at least " + threshold + " fighters per planet:"),
-                        fleetGrid(ally.fleets(), "No fleets above the reporting threshold."));
+                        new Paragraph(Texts.t("report.allyThreshold", threshold)),
+                        fleetGrid(ally.fleets(), Texts.t("report.allyNoFleets")));
             }
         }
         if (!report.spyReports().isEmpty()) {
-            content.add(new H2("Spy reports"),
-                    new Paragraph("Each spied planet as it was at the end of the previous turn."),
+            content.add(new H2(Texts.t("report.spyReports")),
+                    new Paragraph(Texts.t("report.spyExplanation")),
                     planetGrid(report.spyReports()));
         }
         if (!report.messages().isEmpty()) {
-            content.add(new H2("Secret messages"));
+            content.add(new H2(Texts.t("report.secretMessages")));
             for (TurnReport.Message message : report.messages()) {
-                Article article = new Article(new H3((message.express() ? "Express · " : "") + "From " + message.sender()),
+                Article article = new Article(new H3(Texts.t(message.express() ? "report.messageFromExpress" : "report.messageFrom",
+                        message.sender())),
                         new Paragraph(message.body()));
                 article.addClassName("turn-report-message");
                 if (message.realSender() != null) { // UC-007 BR-04
-                    article.addComponentAtIndex(1, hiddenIdentity("Sent by " + message.realSender()));
+                    article.addComponentAtIndex(1, hiddenIdentity(Texts.t("report.sentBy", message.realSender())));
                 }
                 content.add(article);
             }
@@ -511,7 +542,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
     private static Component media(TurnReport report) {
         Div content = section();
         if (report.news().isEmpty()) {
-            content.add(new Paragraph("No news this turn."));
+            content.add(new Paragraph(Texts.t("report.noNews")));
         }
         for (TurnReport.News item : report.news()) {
             Span source = new Span(item.source());
@@ -520,7 +551,7 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
             Article article = new Article(source, body);
             article.addClassName("turn-report-news");
             if (item.author() != null) { // UC-007 BR-04
-                article.addComponentAtIndex(1, hiddenIdentity("Written by " + item.author()));
+                article.addComponentAtIndex(1, hiddenIdentity(Texts.t("report.writtenBy", item.author())));
             }
             content.add(article);
         }
@@ -531,18 +562,18 @@ public class TurnReportView extends PublicPage implements BeforeEnterObserver, H
 
     /** What only the game master sees (UC-007 BR-04). */
     private static Span hiddenIdentity(String text) {
-        Span span = new Span(text + " · only you see this");
+        Span span = new Span(Texts.t("report.onlyYouSeeThis", text));
         span.addClassName("turn-report-gm-identity");
         return span;
     }
 
     /** An abbreviation with its glossary text as tooltip (UI Surface). */
     static Span abbr(String abbreviation) {
-        Span span = new Span(abbreviation);
-        String meaning = GLOSSARY.get(abbreviation);
+        Span span = new Span(STAGE.equals(abbreviation) ? Texts.t("report.column.stage") : abbreviation);
+        String meaning = GLOSSARY.containsKey(abbreviation) ? Texts.t(GLOSSARY.get(abbreviation)) : null;
         if (meaning != null) {
             Tooltip.forComponent(span).withText(meaning);
-            span.getElement().setAttribute("aria-label", abbreviation + ": " + meaning);
+            span.getElement().setAttribute("aria-label", span.getText() + ": " + meaning);
             span.addClassName("abbr");
         }
         return span;

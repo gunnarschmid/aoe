@@ -1,5 +1,7 @@
 package com.nassoman.aoe.media;
 
+import com.nassoman.aoe.i18n.Texts;
+
 import java.io.Serializable;
 import java.util.List;
 
@@ -17,7 +19,7 @@ public record MediaDesk(int gameNumber, String gameName, int turnNumber, boolean
     /** BR-02: an editorial goes to all empires or to one. */
     public record Recipient(int playerNumber, String ruler) implements Serializable {
         public String label() {
-            return "Player " + playerNumber + " · " + ruler;
+            return Texts.t("media.recipient", playerNumber, ruler);
         }
     }
 
@@ -28,7 +30,8 @@ public record MediaDesk(int gameNumber, String gameName, int turnNumber, boolean
     public record Press(long id, int playerNumber, String ruler, String username, String signature, String body,
                         boolean rejected, String reason) implements Serializable {
         public String author() {
-            return "Player " + playerNumber + " · " + ruler + (username.isEmpty() ? "" : " (" + username + ")");
+            return username.isEmpty() ? Texts.t("media.recipient", playerNumber, ruler)
+                    : Texts.t("media.author", playerNumber, ruler, username);
         }
     }
 

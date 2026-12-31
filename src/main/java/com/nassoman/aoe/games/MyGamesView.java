@@ -8,7 +8,7 @@ import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.spring.security.AuthenticationContext;
@@ -18,11 +18,10 @@ import jakarta.annotation.security.PermitAll;
  * "My games as game master" (UC-011 UI Surface): the games the user runs.
  */
 @Route(value = "games", autoLayout = false)
-@PageTitle("My games | Ashes of Empire")
 @PermitAll
-public class MyGamesView extends PublicPage implements BeforeEnterObserver {
+public class MyGamesView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    static final String NO_GAMES = "You do not run any games. The administrator chooses the game master of each game.";
+    static final String NO_GAMES = "games.mine.noGames";
 
     final Grid<GameSummary> games = new Grid<>();
 
@@ -35,15 +34,20 @@ public class MyGamesView extends PublicPage implements BeforeEnterObserver {
         useWideColumn();
 
         games.addComponentColumn(game -> new RouterLink(game.gameNumber() + ": " + game.name(), GameAdminView.class,
-                GameAdminView.game(game.gameNumber()))).setHeader("Game").setFlexGrow(1);
-        games.addColumn(game -> GamesView.statusLabel(game.status())).setHeader("Status").setAutoWidth(true).setFlexGrow(0);
+                GameAdminView.game(game.gameNumber()))).setHeader(getTranslation("games.col.game")).setFlexGrow(1);
+        games.addColumn(game -> GamesView.statusLabel(game.status())).setHeader(getTranslation("games.col.status")).setAutoWidth(true).setFlexGrow(0);
         games.setAllRowsVisible(true);
-        games.setEmptyStateText(NO_GAMES);
+        games.setEmptyStateText(getTranslation(NO_GAMES));
 
-        Div footer = new Div(new RouterLink("Back to start", StartView.class),
-                new Button("Log out", e -> authentication.logout())); // UC-009 BR-03
+        Div footer = new Div(new RouterLink(getTranslation("common.backToStart"), StartView.class),
+                new Button(getTranslation("common.logOut"), e -> authentication.logout())); // UC-009 BR-03
         footer.addClassName("public-page-footer");
-        addContent(new H1("My games as game master"), games, footer);
+        addContent(new H1(getTranslation("games.mine.title")), games, footer);
+    }
+
+    @Override
+    public String getPageTitle() {
+        return getTranslation("games.mine.pageTitle");
     }
 
     @Override

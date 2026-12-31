@@ -1,5 +1,7 @@
 package com.nassoman.aoe.waitinglist;
 
+import com.nassoman.aoe.i18n.Texts;
+
 import java.io.Serializable;
 
 /**
@@ -30,10 +32,11 @@ public record GameWishes(Integer turnIntervalDays, Boolean earlyEvaluation) impl
     public String describe() {
         StringBuilder text = new StringBuilder();
         if (turnIntervalDays != null) {
-            text.append(turnIntervalDays).append(turnIntervalDays == 1 ? " day" : " days").append(" between turns");
+            text.append(Texts.t("waitinglist.wishes.days", turnIntervalDays));
         }
         if (earlyEvaluation != null) {
-            text.append(text.isEmpty() ? "" : " · ").append("early evaluation: ").append(earlyEvaluation ? "yes" : "no");
+            text.append(text.isEmpty() ? "" : " · ")
+                    .append(Texts.t(earlyEvaluation ? "waitinglist.wishes.earlyYes" : "waitinglist.wishes.earlyNo"));
         }
         return text.toString();
     }

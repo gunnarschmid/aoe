@@ -18,12 +18,12 @@ class BotSeatDialog extends Dialog {
 
     final Select<String> type = new Select<>();
     final Button confirm;
-    final Button cancel = new Button("Cancel");
+    final Button cancel = new Button(getTranslation("games.cancel"));
 
     BotSeatDialog(BotTypes types, String title, String text, String confirmLabel, String current, Consumer<String> onConfirm) {
         setHeaderTitle(title);
         addClassName("bot-seat-dialog");
-        type.setLabel("Bot type");
+        type.setLabel(getTranslation("games.bot.type"));
         type.setItems(types.all().stream().map(BotType::key).toList());
         type.setItemLabelGenerator(types::label);
         type.setValue(current != null && types.exists(current) ? current : types.all().getFirst().key());

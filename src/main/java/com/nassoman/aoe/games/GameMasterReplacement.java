@@ -1,5 +1,6 @@
 package com.nassoman.aoe.games;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.game.Game;
 import com.nassoman.aoe.model.game.GameStatus;
@@ -21,6 +22,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -31,13 +33,12 @@ import java.util.Optional;
 @Service
 public class GameMasterReplacement {
 
-    static final String NO_LONGER_ELIGIBLE = "This user can no longer take over. Choose another one.";
-    static final String ENDED = "This game has ended.";
-    static final String NOT_ALLOWED = "Only the admin can replace a game master.";
-    static final String FAILED = "Failed to save. Please try again.";
-    static final String MAIL_FAILED = " An email could not be sent.";
-    public static final String NO_CANDIDATES = "No user can take over this game. A game master needs an active account "
-            + "with a confirmed email address and no seat in this game.";
+    static final String NO_LONGER_ELIGIBLE = "games.replace.noLongerEligible";
+    static final String ENDED = "games.replace.ended";
+    static final String NOT_ALLOWED = "games.replace.notAllowed";
+    static final String FAILED = "games.replace.failed";
+    static final String MAIL_FAILED = "games.replace.mailFailed";
+    public static final String NO_CANDIDATES = "games.replace.noCandidates";
 
     private static final Logger log = LoggerFactory.getLogger(GameMasterReplacement.class);
 
@@ -86,15 +87,15 @@ public class GameMasterReplacement {
             change = change(gameNumber, adminUsername, newGameMasterId);
         } catch (DataAccessException e) {
             log.error("Replacing the game master of game {} failed", gameNumber, e); // AF-6
-            return new Result.Rejected(FAILED);
+            return new Result.Rejected(Texts.t(FAILED));
         }
         if (change.rejected() != null) {
-            return change.rejected();
+            return new Result.Rejected(Texts.t(change.rejected().message()));
         }
         Mails mails = change.mails();
         boolean sent = notifyNew(mails) & notifyOld(mails);
-        return new Result.Done(mails.newUsername() + " is now game master of game " + mails.gameNumber() + "."
-                + (sent ? "" : MAIL_FAILED));
+        return new Result.Done(Texts.t("games.replace.done", mails.newUsername(), mails.gameNumber())
+                + (sent ? "" : " " + Texts.t(MAIL_FAILED)));
     }
 
     private Change change(int gameNumber, String adminUsername, long newGameMasterId) {
@@ -119,7 +120,8 @@ public class GameMasterReplacement {
             log.info("Admin {} replaced the game master of game {}: {} -> {}", adminUsername, gameNumber,
                     old.getUsername(), next.get().getUsername()); // BR-06
             return new Change(null, new Mails(game.getGameNumber(), game.getName(), next.get().getUsername(),
-                    next.get().getEmail(), old.getUsername(), old.getEmail()));
+                    next.get().getEmail(), GameCreationService.languageOf(next.get()), old.getUsername(), old.getEmail(),
+                    GameCreationService.languageOf(old)));
         });
     }
 
@@ -138,19 +140,14 @@ public class GameMasterReplacement {
     private boolean notifyNew(Mails m) {
         String url = UriComponentsBuilder.fromUriString(baseUrl)
                 .pathSegment("games", Integer.toString(m.gameNumber()), "admin").toUriString();
-        return send(m.newEmail(), "You are game master of game " + m.gameNumber() + ": " + m.gameName(),
-                "Hello " + m.newUsername() + ",\n\n"
-                        + "the administrator has made you game master of game " + m.gameNumber() + ", \"" + m.gameName()
-                        + "\". You take over from its previous game master at once.\n\n"
-                        + "Run it here (you need to log in):\n\n" + url + "\n");
+        return send(m.newEmail(), Texts.t(m.newLanguage(), "games.mail.created.subject", m.gameNumber(), m.gameName()),
+                Texts.t(m.newLanguage(), "games.mail.replaced.newBody", m.newUsername(), m.gameNumber(), m.gameName(), url));
     }
 
     /** Main Flow step 5, BR-05: without naming the successor. */
     private boolean notifyOld(Mails m) {
-        return send(m.oldEmail(), "You no longer run game " + m.gameNumber() + ": " + m.gameName(),
-                "Hello " + m.oldUsername() + ",\n\n"
-                        + "the administrator has handed game " + m.gameNumber() + ", \"" + m.gameName()
-                        + "\", to another game master. You no longer run it.\n");
+        return send(m.oldEmail(), Texts.t(m.oldLanguage(), "games.mail.replaced.oldSubject", m.gameNumber(), m.gameName()),
+                Texts.t(m.oldLanguage(), "games.mail.replaced.oldBody", m.oldUsername(), m.gameNumber(), m.gameName()));
     }
 
     private boolean send(String to, String subject, String body) {
@@ -163,11 +160,11 @@ public class GameMasterReplacement {
         }
     }
 
-    private record Mails(int gameNumber, String gameName, String newUsername, String newEmail, String oldUsername,
-                         String oldEmail) {
+    private record Mails(int gameNumber, String gameName, String newUsername, String newEmail, Locale newLanguage,
+                         String oldUsername, String oldEmail, Locale oldLanguage) {
     }
 
-    private record Change(Result rejected, Mails mails) {
+    private record Change(Result.Rejected rejected, Mails mails) {
     }
 
     public sealed interface Result extends Serializable {

@@ -1,6 +1,7 @@
 package com.nassoman.aoe.games;
 
 import com.nassoman.aoe.games.CreateGameResult.Field;
+import com.nassoman.aoe.i18n.Texts;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -18,14 +19,13 @@ import java.util.function.Consumer;
  */
 class CreateGameDialog extends Dialog {
 
-    static final String NO_CANDIDATES =
-            "No user can be game master yet. A game master needs an active account with a confirmed email address.";
+    static final String NO_CANDIDATES = "games.create.noCandidates";
 
-    final TextField name = new TextField("Name");
-    final ComboBox<GameMasterCandidate> gameMaster = new ComboBox<>("Game master");
-    final Paragraph noCandidates = new Paragraph(NO_CANDIDATES);
-    final Button create = new Button("Create");
-    final Button cancel = new Button("Cancel");
+    final TextField name = new TextField(getTranslation("games.create.name"));
+    final ComboBox<GameMasterCandidate> gameMaster = new ComboBox<>(getTranslation("games.create.gameMaster"));
+    final Paragraph noCandidates = new Paragraph(getTranslation(NO_CANDIDATES));
+    final Button create = new Button(getTranslation("games.create.create"));
+    final Button cancel = new Button(getTranslation("games.cancel"));
 
     private final GameCreationService service;
     private final Consumer<CreateGameResult.Created> onCreated;
@@ -33,15 +33,15 @@ class CreateGameDialog extends Dialog {
     CreateGameDialog(GameCreationService service, Consumer<CreateGameResult.Created> onCreated) {
         this.service = service;
         this.onCreated = onCreated;
-        setHeaderTitle("Create game");
+        setHeaderTitle(getTranslation("games.create.title"));
         addClassName("create-game-dialog");
 
-        name.setHelperText("Optional, at most " + GameCreationService.MAX_NAME_LENGTH + " characters.");
-        name.setPlaceholder("Game " + service.nextGameNumber()); // BR-05: the name it gets when left empty
+        name.setHelperText(getTranslation("games.create.nameHelp", GameCreationService.MAX_NAME_LENGTH));
+        name.setPlaceholder(GameCreationService.defaultName(service.nextGameNumber())); // BR-05: the name it gets when left empty
         name.setWidthFull();
         gameMaster.setItemLabelGenerator(GameMasterCandidate::label);
         gameMaster.setRequiredIndicatorVisible(true);
-        gameMaster.setHelperText("Fills the game with players and starts it.");
+        gameMaster.setHelperText(getTranslation("games.create.gameMasterHelp"));
         gameMaster.setWidthFull();
         noCandidates.addClassName("create-game-empty");
         Div form = new Div(name, gameMaster, noCandidates);
@@ -90,7 +90,7 @@ class CreateGameDialog extends Dialog {
         }
         String gameMasterError = invalid.errors().get(Field.GAME_MASTER);
         if (gameMasterError != null) {
-            if (gameMasterError.equals(GameCreationService.NOT_ELIGIBLE)) {
+            if (gameMasterError.equals(Texts.t(GameCreationService.NOT_ELIGIBLE))) {
                 // AF-3: the list may have changed since the dialog opened.
                 List<GameMasterCandidate> candidates = service.candidates();
                 gameMaster.setItems(candidates);

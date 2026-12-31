@@ -1,22 +1,19 @@
 package com.nassoman.aoe.accounts;
 
+import com.nassoman.aoe.i18n.Texts;
+
 /**
  * What the admin can do with an account (UC-032 BR-03).
  */
 public enum AccountAction {
-    DISABLE("Disable"),
-    ENABLE("Enable"),
-    CONFIRM_EMAIL("Confirm email"),
-    RESEND_LINK("Send confirmation link again"),
-    DELETE("Delete");
+    DISABLE,
+    ENABLE,
+    CONFIRM_EMAIL,
+    RESEND_LINK,
+    DELETE;
 
-    private final String label;
-
-    AccountAction(String label) {
-        this.label = label;
-    }
-
+    /** In the language in effect (UC-036). */
     public String label() {
-        return label;
+        return Texts.t("accounts.action." + name());
     }
 }

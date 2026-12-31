@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.communication.NewsItem;
 import com.nassoman.aoe.model.communication.NewsSource;
 import com.nassoman.aoe.model.communication.SecretMessage;
@@ -23,7 +24,7 @@ import java.util.Optional;
 @Component
 class PressPlanner {
 
-    static final String UNKNOWN_SENDER = "Unknown sender";
+    static final String UNKNOWN_SENDER = "orders.press.unknownSender";
 
     private final GameTurnRepository turns;
     private final EmpireRepository empires;
@@ -51,7 +52,7 @@ class PressPlanner {
                 .toList();
         List<PressOrders.MessageItem> received = messages.findByTurnAndRecipientEmpireOrderById(turn, empire).stream()
                 .filter(m -> m.getDeliveredAt() != null)
-                .map(m -> item(m, m.isShowSender() ? ruler(rulers, m.getSenderEmpire()) : UNKNOWN_SENDER)).toList();
+                .map(m -> item(m, m.isShowSender() ? ruler(rulers, m.getSenderEmpire()) : Texts.t(UNKNOWN_SENDER))).toList();
         return new PressOrders(press.map(NewsItem::getBody).orElse(""),
                 press.map(NewsItem::getSignature).orElse(ruler(rulers, empire)), recipients, sent, received);
     }
@@ -69,7 +70,7 @@ class PressPlanner {
     }
 
     static String ruler(Map<Integer, String> rulers, Empire empire) {
-        return rulers.getOrDefault(empire.getPlayerNumber(), "Ruler " + empire.getPlayerNumber());
+        return rulers.getOrDefault(empire.getPlayerNumber(), Texts.t("orders.ruler", empire.getPlayerNumber()));
     }
 
     private static PressOrders.MessageItem item(SecretMessage m, String other) {

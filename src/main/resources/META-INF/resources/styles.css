@@ -1664,6 +1664,30 @@ vaadin-confirm-dialog.waiting-list-confirm > [slot="confirm-button"] {
     overflow-wrap: anywhere;
 }
 
+/* UC-036 "My account": the account's facts as label and value pairs. */
+.my-account-facts {
+    display: grid;
+    gap: var(--vaadin-gap-xs);
+}
+
+.my-account-facts p {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: var(--vaadin-gap-s);
+    margin: 0;
+}
+
+.my-account-label {
+    color: var(--vaadin-text-color-secondary);
+}
+
+@media (max-width: 30rem) {
+    .my-account-facts p {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+}
+
 /* Buttons outside a form keep their natural width. */
 .public-page-column > vaadin-button {
     align-self: flex-start;

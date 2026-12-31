@@ -3,6 +3,7 @@ package com.nassoman.aoe.usecases.uc005_player_view_game_data;
 import com.nassoman.aoe.dashboard.DashboardGame;
 import com.nassoman.aoe.dashboard.DashboardService;
 import com.nassoman.aoe.dashboard.PlayerDashboard;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.games.CreateGameResult;
 import com.nassoman.aoe.games.GameCreationService;
 import com.nassoman.aoe.games.GameSetupService;
@@ -200,7 +201,7 @@ class UC005PlayerViewGameData extends SpringBrowserlessTest {
         openStartPage();
 
         Paragraph empty = $(Paragraph.class).withClassName("dashboard-empty").single();
-        assertThat(empty.getElement().getTextRecursively()).startsWith(PlayerDashboard.NO_GAMES);
+        assertThat(empty.getElement().getTextRecursively()).startsWith(Texts.t(PlayerDashboard.NO_GAMES));
         RouterLink link = $(RouterLink.class).withText("Join a waiting list").single();
         UI.getCurrent().navigate(link.getHref());
         assertThat(getCurrentView()).isInstanceOf(WaitingListView.class);
@@ -264,13 +265,13 @@ class UC005PlayerViewGameData extends SpringBrowserlessTest {
         openStartPage();
         RouterLink card = $(RouterLink.class).withClassName("dashboard-game").single();
         assertThat(card.hasClassName("orders-due")).isTrue();
-        assertThat(cardText()).contains(PlayerDashboard.ORDERS_DUE);
+        assertThat(cardText()).contains(Texts.t(PlayerDashboard.ORDERS_DUE));
 
         orderSheet(OrderSheetStatus.SUBMITTED);
         openStartPage();
         card = $(RouterLink.class).withClassName("dashboard-game").single();
         assertThat(card.hasClassName("orders-due")).isFalse();
-        assertThat(cardText()).contains("Submitted").doesNotContain(PlayerDashboard.ORDERS_DUE);
+        assertThat(cardText()).contains("Submitted").doesNotContain(Texts.t(PlayerDashboard.ORDERS_DUE));
     }
 
     @Test
@@ -282,7 +283,7 @@ class UC005PlayerViewGameData extends SpringBrowserlessTest {
         DashboardGame row = service.gamesOf("Alpha").getFirst();
         assertThat(row.ordersDue()).isFalse();
         openStartPage();
-        assertThat(cardText()).contains("Being evaluated").doesNotContain(PlayerDashboard.ORDERS_DUE);
+        assertThat(cardText()).contains("Being evaluated").doesNotContain(Texts.t(PlayerDashboard.ORDERS_DUE));
     }
 
     @Test

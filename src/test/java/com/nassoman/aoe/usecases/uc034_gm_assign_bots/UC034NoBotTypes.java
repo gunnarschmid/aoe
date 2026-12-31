@@ -1,5 +1,6 @@
 package com.nassoman.aoe.usecases.uc034_gm_assign_bots;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.bots.BotTypes;
 import com.nassoman.aoe.games.CreateGameResult;
 import com.nassoman.aoe.games.GameAdminView;
@@ -97,7 +98,7 @@ class UC034NoBotTypes extends SpringBrowserlessTest {
         navigate("games/" + gameNumber + "/setup", GameSetupView.class);
 
         assertThat($(Button.class).withText("Add bot").exists()).isFalse();
-        assertThat($(Paragraph.class).all()).extracting(Paragraph::getText).doesNotContain(GameSetupView.BOTS_INTRO);
+        assertThat($(Paragraph.class).all()).extracting(Paragraph::getText).doesNotContain(Texts.t(GameSetupView.BOTS_INTRO));
         assertThatThrownBy(() -> setup.start(gameNumber, "Hydra", List.of(), Instant.now().plus(7, ChronoUnit.DAYS),
                 NeutralStrategies.DEFAULT, List.of(), GameSettings.DEFAULT, List.of("BALANCED")))
                 .isInstanceOf(IllegalArgumentException.class);

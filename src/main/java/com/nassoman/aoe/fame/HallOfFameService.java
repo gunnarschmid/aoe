@@ -1,5 +1,6 @@
 package com.nassoman.aoe.fame;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.games.GameSetupService;
 import com.nassoman.aoe.model.game.Empire;
 import com.nassoman.aoe.model.game.EmpireTurnState;
@@ -89,7 +90,7 @@ public class HallOfFameService {
         Optional<EmpireTurnState> last = empire.flatMap(em -> turns.findByGameOrderByTurnNumber(game).reversed().stream()
                 .map(t -> empireStates.findByEmpireAndTurn(em, t)).flatMap(Optional::stream).findFirst());
         String ruler = last.map(EmpireTurnState::getRulerName)
-                .orElse(empire.map(em -> "Ruler " + em.getPlayerNumber()).orElse(""));
+                .orElse(empire.map(em -> Texts.t("fame.rulerN", em.getPlayerNumber())).orElse(""));
         return new FameEntry(e.getFinalRank(), e.getUser().displayName(), ruler,
                 last.map(EmpireTurnState::getEmpireName).orElse(""), game.getGameNumber(), game.getName(),
                 e.getFinalGnp(), e.getVictoryType());

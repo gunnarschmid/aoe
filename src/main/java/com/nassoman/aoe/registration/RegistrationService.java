@@ -2,6 +2,8 @@ package com.nassoman.aoe.registration;
 
 import com.nassoman.aoe.account.AccountRules;
 import com.nassoman.aoe.account.LinkTokens;
+import com.nassoman.aoe.i18n.Languages;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.user.AppUser;
 import com.nassoman.aoe.model.user.EmailConfirmation;
@@ -27,6 +29,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -112,6 +115,7 @@ public class RegistrationService {
                 user.setRole(Role.USER);
                 user.setEnabled(false);
                 user.setCreatedAt(now());
+                user.setLanguage(Texts.locale().getLanguage()); // UC-036 AF-2: the language the visitor reads
                 users.saveAndFlush(user);
                 return newLink(user);
             });
@@ -129,30 +133,30 @@ public class RegistrationService {
     private Map<Field, String> validate(RegistrationForm form) {
         Map<Field, String> errors = new EnumMap<>(Field.class);
         if (StringUtils.isBlank(form.username())) {
-            errors.put(Field.USERNAME, "Enter a username.");
+            errors.put(Field.USERNAME, Texts.t("auth.error.enterUsername"));
         } else {
-            rules.usernameProblem(form.username()).ifPresent(p -> errors.put(Field.USERNAME, "Username " + p + "."));
+            rules.usernameError(form.username()).ifPresent(p -> errors.put(Field.USERNAME, p));
         }
         if (StringUtils.isBlank(form.email())) {
-            errors.put(Field.EMAIL, "Enter your email address.");
+            errors.put(Field.EMAIL, Texts.t("auth.error.enterEmail"));
         } else {
-            rules.emailProblem(form.email()).ifPresent(p -> errors.put(Field.EMAIL, "This " + p + "."));
+            rules.emailError(form.email()).ifPresent(p -> errors.put(Field.EMAIL, p));
         }
         if (StringUtils.isEmpty(form.password())) {
-            errors.put(Field.PASSWORD, "Enter a password.");
+            errors.put(Field.PASSWORD, Texts.t("auth.error.enterPassword"));
         } else {
-            rules.passwordProblem(form.password()).ifPresent(p -> errors.put(Field.PASSWORD, "Password " + p + "."));
+            rules.passwordError(form.password()).ifPresent(p -> errors.put(Field.PASSWORD, p));
         }
         if (StringUtils.isEmpty(form.repeatedPassword())) {
-            errors.put(Field.REPEATED_PASSWORD, "Repeat the password.");
+            errors.put(Field.REPEATED_PASSWORD, Texts.t("auth.error.repeatPassword"));
         } else if (!form.repeatedPassword().equals(form.password())) {
-            errors.put(Field.REPEATED_PASSWORD, "The passwords do not match.");
+            errors.put(Field.REPEATED_PASSWORD, Texts.t("auth.error.passwordsDiffer"));
         }
         return errors;
     }
 
     private static RegistrationResult usernameTaken() {
-        return new RegistrationResult.Invalid(Map.of(Field.USERNAME, "This username is already taken."));
+        return new RegistrationResult.Invalid(Map.of(Field.USERNAME, Texts.t("auth.error.usernameTaken")));
     }
 
     /**
@@ -170,13 +174,11 @@ public class RegistrationService {
     }
 
     private void sendSignupWarning(String email) {
+        Locale lang = users.findByEmail(email).map(u -> Languages.of(u.getLanguage())).orElse(null);
+        lang = lang == null ? Texts.locale() : lang; // UC-036 BR-09
         try {
-            mailer.send(email, "Sign-up attempt with your email address",
-                    "Someone tried to create an Ashes of Empire account with your email address. "
-                            + "If this was you, log in or reset your password. "
-                            + "Otherwise you can ignore this email.\n\n"
-                            + "Log in: " + baseUrl + "/login\n"
-                            + "Reset your password: " + baseUrl + "/forgot-password\n");
+            mailer.send(email, Texts.t(lang, "mail.signupWarning.subject"),
+                    Texts.t(lang, "mail.signupWarning.body", baseUrl + "/login", baseUrl + "/forgot-password"));
         } catch (MailException e) {
             log.warn("Sign-up warning email could not be sent", e);
         }
@@ -321,13 +323,11 @@ public class RegistrationService {
     private boolean sendConfirmation(NewLink link) {
         String url = UriComponentsBuilder.fromUriString(baseUrl)
                 .path("/register/confirm").queryParam("token", link.token()).toUriString();
+        Locale lang = Languages.of(link.user().getLanguage());
+        lang = lang == null ? Texts.locale() : lang; // UC-036 BR-09
         try {
-            mailer.send(link.user().getEmail(), "Confirm your Ashes of Empire account",
-                    "Hello " + link.user().getUsername() + ",\n\n"
-                            + "please confirm your email address to activate your Ashes of Empire account:\n\n"
-                            + url + "\n\n"
-                            + "The link is valid for 24 hours. If you did not create this account, "
-                            + "you can ignore this email.\n");
+            mailer.send(link.user().getEmail(), Texts.t(lang, "mail.confirm.subject"),
+                    Texts.t(lang, "mail.confirm.body", link.user().getUsername(), url));
             return true;
         } catch (MailException e) {
             log.warn("Confirmation email for account {} could not be sent", link.user().getId(), e);

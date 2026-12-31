@@ -1,6 +1,7 @@
 package com.nassoman.aoe.games;
 
 import com.nassoman.aoe.evaluation.Economy;
+import com.nassoman.aoe.i18n.NewsText;
 import com.nassoman.aoe.model.communication.NewsCategory;
 import com.nassoman.aoe.model.communication.NewsItem;
 import com.nassoman.aoe.model.communication.NewsSource;
@@ -207,7 +208,7 @@ class TurnZero {
         item.setSource(NewsSource.SYSTEM);
         item.setCategory(NewsCategory.VOTE);
         item.setReviewStatus(ReviewStatus.PUBLISHED);
-        item.setBody(welcomeNews(game, ruleQuestions.size()));
+        welcomeNews(item, game, ruleQuestions.size());
         news.save(item);
     }
 
@@ -324,14 +325,13 @@ class TurnZero {
         return vote;
     }
 
-    static String welcomeNews(Game game, int ruleQuestions) {
-        String text = "Game " + game.getGameNumber() + ", \"" + game.getName() + "\", has begun. Eight empires rise from the ashes."
-                + " With your first orders, vote on the length of the game: " + MIN_GAME_LENGTH + " to " + MAX_GAME_LENGTH + " turns.";
-        if (ruleQuestions == 1) {
-            text += " The game master also asks you to vote on a rule question.";
-        } else if (ruleQuestions > 1) {
-            text += " The game master also asks you to vote on " + ruleQuestions + " rule questions.";
+    /** UC-036 BR-07: the English body for the bots, and the message each reader gets in their language. */
+    static void welcomeNews(NewsItem item, Game game, int ruleQuestions) {
+        if (ruleQuestions == 0) {
+            NewsText.apply(item, "news.games.welcome", game.getGameNumber(), game.getName(), MIN_GAME_LENGTH, MAX_GAME_LENGTH);
+        } else {
+            NewsText.apply(item, "news.games.welcomeQuestions", game.getGameNumber(), game.getName(), MIN_GAME_LENGTH,
+                    MAX_GAME_LENGTH, ruleQuestions);
         }
-        return text;
     }
 }

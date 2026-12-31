@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import java.io.Serializable;
 import java.util.List;
 
@@ -26,8 +27,9 @@ public record CargoItem(Long id, CargoKind kind, int origin, String originName, 
 
     /** E.g. "3 × C2 = 12 FP", or "2 of 3 × C2 = 8 FP" when not all ships can be loaded (AF-1). */
     public String load() {
-        return (loaded == ordered ? "" : loaded + " of ") + ordered + " × " + kind.code() + " = "
-                + loaded * kind.perShip() + " " + kind.unit();
+        return loaded == ordered
+                ? ordered + " × " + kind.code() + " = " + loaded * kind.perShip() + " " + kind.unit()
+                : Texts.t("orders.cargo.loadPartly", loaded, ordered, kind.code(), loaded * kind.perShip(), kind.unit());
     }
 
     public String stage() {

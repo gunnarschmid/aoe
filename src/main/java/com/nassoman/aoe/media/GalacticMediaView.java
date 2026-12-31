@@ -38,16 +38,17 @@ import java.util.Optional;
 @PermitAll
 public class GalacticMediaView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    static final String INTRO = "Everything queued here is published with the report of turn %d, unless you reject it.";
-    static final String EVALUATING = "The turn is being evaluated; the Galactic Media can no longer be changed.";
-    static final String NO_PRESS = "No player has written press for this turn yet.";
-    static final String NO_NAMES = "No new names have been ordered for this turn yet.";
-    static final String NO_EDITORIALS = "No editorials yet.";
+    /** Text keys (UC-036). */
+    static final String INTRO = "media.intro";
+    static final String EVALUATING = "media.evaluating";
+    static final String NO_PRESS = "media.noPress";
+    static final String NO_NAMES = "media.noNames";
+    static final String NO_EDITORIALS = "media.noEditorials";
 
     private final GalacticMediaService service;
     private final AuthenticationContext authentication;
     private int gameNumber;
-    private String title = "Galactic Media | Ashes of Empire";
+    private String title;
     private TextArea editorial;
 
     public GalacticMediaView(GalacticMediaService service, AuthenticationContext authentication) {
@@ -74,7 +75,7 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
 
     @Override
     public String getPageTitle() {
-        return title;
+        return title != null ? title : getTranslation("media.pageTitle");
     }
 
     private void reload() {
@@ -84,30 +85,30 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
 
     private void show(MediaDesk desk) {
         clearContent();
-        title = "Galactic Media · Game " + desk.gameNumber() + " | Ashes of Empire";
-        Paragraph subtitle = new Paragraph("Game " + desk.gameNumber() + ": " + desk.gameName() + " · turn " + desk.turnNumber());
+        title = getTranslation("media.title", desk.gameNumber());
+        Paragraph subtitle = new Paragraph(getTranslation("media.subtitle", desk.gameNumber(), desk.gameName(), desk.turnNumber()));
         subtitle.addClassName("turn-report-subtitle");
         addContent(new H1("Galactic Media"), subtitle);
         if (desk.evaluating()) {
-            addContent(note(EVALUATING));
+            addContent(note(getTranslation(EVALUATING)));
         } else if (!desk.canChange()) {
-            addContent(note(GameAdminView.READ_ONLY_NOTE));
+            addContent(note(getTranslation(GameAdminView.READ_ONLY_NOTE)));
         }
-        addContent(new Paragraph(INTRO.formatted(desk.turnNumber())));
+        addContent(new Paragraph(getTranslation(INTRO, desk.turnNumber())));
 
-        addContent(new H2("Editorials"));
+        addContent(new H2(getTranslation("media.editorials")));
         if (desk.canChange()) {
             addContent(composer(desk));
         }
         addContent(editorials(desk));
-        addContent(new H2("Player press (" + desk.press().size() + ")"), press(desk));
-        addContent(new H2("New names (" + desk.names().size() + ")"), names(desk));
-        addContent(new H2("Published with the report of turn " + desk.reportTurn()), published(desk));
+        addContent(new H2(getTranslation("media.pressHeading", desk.press().size())), press(desk));
+        addContent(new H2(getTranslation("media.namesHeading", desk.names().size())), names(desk));
+        addContent(new H2(getTranslation("media.publishedHeading", desk.reportTurn())), published(desk));
 
-        Div links = new Div(new RouterLink("Back to the game", GameAdminView.class, GameAdminView.game(gameNumber)),
-                new RouterLink("Manage turn", TurnManagementView.class, TurnManagementView.game(gameNumber)));
+        Div links = new Div(new RouterLink(getTranslation("media.backToGame"), GameAdminView.class, GameAdminView.game(gameNumber)),
+                new RouterLink(getTranslation("media.manageTurn"), TurnManagementView.class, TurnManagementView.game(gameNumber)));
         links.addClassName("media-footer-links");
-        Div footer = new Div(links, new Button("Log out", e -> authentication.logout()));
+        Div footer = new Div(links, new Button(getTranslation("common.logOut"), e -> authentication.logout()));
         footer.addClassName("public-page-footer");
         addContent(footer);
     }
@@ -115,19 +116,19 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
     /** Main Flow step 2, BR-02. */
     private Component composer(MediaDesk desk) {
         Select<MediaDesk.Recipient> to = new Select<>();
-        to.setLabel("To");
+        to.setLabel(getTranslation("media.to"));
         to.setItems(desk.recipients());
-        to.setItemLabelGenerator(r -> r == null ? GalacticMediaService.ALL_EMPIRES : r.label());
+        to.setItemLabelGenerator(r -> r == null ? getTranslation(GalacticMediaService.ALL_EMPIRES) : r.label());
         to.setEmptySelectionAllowed(true);
-        to.setEmptySelectionCaption(GalacticMediaService.ALL_EMPIRES);
+        to.setEmptySelectionCaption(getTranslation(GalacticMediaService.ALL_EMPIRES));
         to.addClassName("media-recipient");
-        editorial = new TextArea("Editorial");
+        editorial = new TextArea(getTranslation("media.editorial"));
         editorial.setMaxLength(GalacticMediaService.MAX_EDITORIAL);
         editorial.setValueChangeMode(ValueChangeMode.EAGER);
         editorial.setHelperText("0 / " + GalacticMediaService.MAX_EDITORIAL);
         editorial.addValueChangeListener(e -> editorial.setHelperText(e.getValue().length() + " / " + GalacticMediaService.MAX_EDITORIAL));
         editorial.addClassName("media-editorial");
-        Button save = new Button("Save editorial", e -> {
+        Button save = new Button(getTranslation("media.saveEditorial"), e -> {
             MediaResult result = service.writeEditorial(gameNumber, username(),
                     to.getValue() == null ? null : to.getValue().playerNumber(), editorial.getValue());
             if (result instanceof MediaResult.Rejected rejected) {
@@ -146,12 +147,13 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
     private Component editorials(MediaDesk desk) {
         Div list = list();
         if (desk.editorials().isEmpty()) {
-            list.add(empty(NO_EDITORIALS));
+            list.add(empty(getTranslation(NO_EDITORIALS)));
         }
         for (MediaDesk.Editorial item : desk.editorials()) {
-            Div card = card(head(new Span("To " + item.to()), badge("Queued", false)), body(item.body()));
+            Div card = card(head(new Span(getTranslation("media.toRecipient", item.to())), badge(getTranslation("media.queued"), false)),
+                    body(item.body()));
             if (desk.canChange()) {
-                Button remove = new Button("Remove", e -> handle(service.removeEditorial(gameNumber, username(), item.id())));
+                Button remove = new Button(getTranslation("media.remove"), e -> handle(service.removeEditorial(gameNumber, username(), item.id())));
                 remove.addThemeVariants(ButtonVariant.TERTIARY);
                 card.add(actions(remove));
             }
@@ -164,26 +166,26 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
     private Component press(MediaDesk desk) {
         Div list = list();
         if (desk.press().isEmpty()) {
-            list.add(empty(NO_PRESS));
+            list.add(empty(getTranslation(NO_PRESS)));
         }
         for (MediaDesk.Press item : desk.press()) {
             Span author = new Span(item.author());
             author.addClassName("media-author");
-            Span signature = new Span(item.signature().isEmpty() ? "unsigned, shown as Anonymous"
-                    : "signed \"" + item.signature() + "\"");
+            Span signature = new Span(item.signature().isEmpty() ? getTranslation("media.unsigned")
+                    : getTranslation("media.signed", item.signature()));
             signature.addClassName("media-meta");
-            Div card = card(head(new Div(author, signature), badge(item.rejected() ? "Rejected" : "Queued", item.rejected())),
-                    body(item.body()));
+            Div card = card(head(new Div(author, signature), badge(getTranslation(item.rejected() ? "media.rejected" : "media.queued"),
+                    item.rejected())), body(item.body()));
             card.addClassName("media-press");
             if (item.rejected()) {
-                Paragraph reason = new Paragraph("Reason: " + item.reason());
+                Paragraph reason = new Paragraph(getTranslation("media.reason", item.reason()));
                 reason.addClassName("media-reason");
                 card.add(reason);
             }
             if (desk.canChange()) {
                 Button action = item.rejected()
-                        ? new Button("Accept again", e -> handle(service.restorePress(gameNumber, username(), item.id())))
-                        : new Button("Reject…", e -> rejectPress(item));
+                        ? new Button(getTranslation("media.acceptAgain"), e -> handle(service.restorePress(gameNumber, username(), item.id())))
+                        : new Button(getTranslation("media.rejectEllipsis"), e -> rejectPress(item));
                 action.addThemeVariants(ButtonVariant.TERTIARY);
                 if (!item.rejected()) {
                     action.addThemeVariants(ButtonVariant.ERROR);
@@ -196,14 +198,14 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
     }
 
     private void rejectPress(MediaDesk.Press item) {
-        Dialog dialog = new Dialog("Reject the press of player " + item.playerNumber() + "?");
+        Dialog dialog = new Dialog(getTranslation("media.rejectDialog.title", item.playerNumber()));
         dialog.addClassName("media-reject-dialog");
-        TextField reason = new TextField("Reason");
-        reason.setHelperText("The author sees it by email and on the order sheet. The other players see nothing.");
+        TextField reason = new TextField(getTranslation("media.rejectDialog.reason"));
+        reason.setHelperText(getTranslation("media.rejectDialog.help"));
         reason.setMaxLength(GalacticMediaService.MAX_REASON);
         reason.setWidthFull();
         dialog.add(reason);
-        Button reject = new Button("Reject", e -> {
+        Button reject = new Button(getTranslation("media.reject"), e -> {
             MediaResult result = service.rejectPress(gameNumber, username(), item.id(), reason.getValue());
             if (result instanceof MediaResult.Rejected rejected) {
                 reason.setErrorMessage(rejected.message());
@@ -214,7 +216,7 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
             handle(result);
         });
         reject.addThemeVariants(ButtonVariant.PRIMARY, ButtonVariant.ERROR);
-        dialog.getFooter().add(new Button("Cancel", e -> dialog.close()), reject);
+        dialog.getFooter().add(new Button(getTranslation("media.cancel"), e -> dialog.close()), reject);
         dialog.open();
         reason.focus();
     }
@@ -223,17 +225,17 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
     private Component names(MediaDesk desk) {
         Div list = list();
         if (desk.names().isEmpty()) {
-            list.add(empty(NO_NAMES));
+            list.add(empty(getTranslation(NO_NAMES)));
         }
         for (MediaDesk.Name name : desk.names()) {
-            Span who = new Span("Player " + name.playerNumber() + " · " + name.ruler());
+            Span who = new Span(getTranslation("media.recipient", name.playerNumber(), name.ruler()));
             who.addClassName("media-meta");
             Span change = new Span(name.what() + ": " + name.oldName() + " → " + name.newName());
             change.addClassName("media-name-change");
-            Div row = new Div(new Div(change, who), badge(name.rejected() ? "Rejected" : "Queued", name.rejected()));
+            Div row = new Div(new Div(change, who), badge(getTranslation(name.rejected() ? "media.rejected" : "media.queued"), name.rejected()));
             row.addClassName("media-name");
             if (desk.canChange()) {
-                Button action = new Button(name.rejected() ? "Accept again" : "Reject",
+                Button action = new Button(getTranslation(name.rejected() ? "media.acceptAgain" : "media.reject"),
                         e -> handle(service.rejectName(gameNumber, username(), name.id(), !name.rejected())));
                 action.addThemeVariants(ButtonVariant.TERTIARY);
                 if (!name.rejected()) {
@@ -250,17 +252,18 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
     private Component published(MediaDesk desk) {
         Div list = list();
         if (desk.published().isEmpty()) {
-            list.add(empty("Nothing was published."));
+            list.add(empty(getTranslation("media.nothingPublished")));
         }
         for (MediaDesk.Published item : desk.published()) {
             Span category = new Span(item.category());
             category.addClassName("media-category");
-            Span source = new Span(item.source() + (item.to().equals(GalacticMediaService.ALL_EMPIRES) ? "" : " · to " + item.to()));
+            Span source = new Span(item.to().equals(getTranslation(GalacticMediaService.ALL_EMPIRES)) ? item.source()
+                    : getTranslation("media.sourceTo", item.source(), item.to()));
             source.addClassName("media-meta");
             Div row = new Div(new Div(category, source), body(item.body()));
             row.addClassName("media-published");
             if (item.system() && desk.canChange()) {
-                Button comment = new Button("Comment", e -> comment(item.body()));
+                Button comment = new Button(getTranslation("media.comment"), e -> comment(item.body()));
                 comment.addThemeVariants(ButtonVariant.TERTIARY);
                 row.add(actions(comment));
             }
@@ -271,7 +274,7 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
 
     private void comment(String text) {
         String quote = text.length() > 60 ? text.substring(0, 57) + "…" : text;
-        editorial.setValue("On \"" + quote + "\": ");
+        editorial.setValue(getTranslation("media.commentOn", quote));
         editorial.focus();
         editorial.scrollIntoView();
     }
@@ -282,7 +285,7 @@ public class GalacticMediaView extends PublicPage implements BeforeEnterObserver
                     .addThemeVariants(NotificationVariant.SUCCESS);
             case MediaResult.Rejected rejected -> Notification.show(rejected.message(), 6000, Notification.Position.BOTTOM_START)
                     .addThemeVariants(NotificationVariant.ERROR);
-            case MediaResult.NotFound ignored -> Notification.show("This can no longer be changed.", 6000,
+            case MediaResult.NotFound ignored -> Notification.show(getTranslation("media.noLongerChangeable"), 6000,
                     Notification.Position.BOTTOM_START).addThemeVariants(NotificationVariant.ERROR);
         }
         reload();

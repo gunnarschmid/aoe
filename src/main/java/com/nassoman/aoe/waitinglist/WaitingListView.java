@@ -14,7 +14,7 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Section;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.spring.security.AuthenticationContext;
@@ -29,12 +29,11 @@ import java.util.stream.Collectors;
  * The waiting lists for a new game and for stand-by (UC-010).
  */
 @Route(value = "waiting-list", autoLayout = false)
-@PageTitle("Join a game | Ashes of Empire")
 @PermitAll
-public class WaitingListView extends PublicPage implements BeforeEnterObserver {
+public class WaitingListView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    static final String STANDBY_CONFIRMATION =
-            "As a stand-by player you take over a free seat in a running game. You cannot choose the game or the seat.";
+    /** Text key (UC-036). */
+    static final String STANDBY_CONFIRMATION = "waitinglist.standby.confirmation";
 
     private final WaitingListService service;
     private final AuthenticationContext authentication;
@@ -49,13 +48,17 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
         newGame.addClassName("waiting-list-section");
         standby.addClassName("waiting-list-section");
 
-        Button logout = new Button("Log out", e -> authentication.logout()); // UC-009 BR-03
-        Div footer = new Div(new RouterLink("Back to start", StartView.class), logout);
+        Button logout = new Button(getTranslation("common.logOut"), e -> authentication.logout()); // UC-009 BR-03
+        Div footer = new Div(new RouterLink(getTranslation("common.backToStart"), StartView.class), logout);
         footer.addClassName("public-page-footer");
 
-        addContent(new H1("Join a game"),
-                new Paragraph("Put yourself on a waiting list. When enough players are waiting, a game master starts a new game; stand-by players take over free seats in running games."),
+        addContent(new H1(getTranslation("waitinglist.heading")), new Paragraph(getTranslation("waitinglist.intro")),
                 newGame, standby, footer);
+    }
+
+    @Override
+    public String getPageTitle() {
+        return getTranslation("waitinglist.pageTitle");
     }
 
     @Override
@@ -70,8 +73,8 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
     /** Main Flow step 1 and 7. */
     private void refresh() {
         WaitingListOverview overview = service.overview(username());
-        fill(newGame, WaitingListType.NEW_GAME, "New game", overview);
-        fill(standby, WaitingListType.STANDBY, "Stand-by", overview);
+        fill(newGame, WaitingListType.NEW_GAME, getTranslation("waitinglist.newGame"), overview);
+        fill(standby, WaitingListType.STANDBY, getTranslation("waitinglist.standby"), overview);
     }
 
     private void fill(Section section, WaitingListType type, String title, WaitingListOverview overview) {
@@ -81,19 +84,19 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
         Div actions = new Div();
         actions.addClassName("public-page-actions");
         overview.own(type).ifPresentOrElse(own -> {
-            section.add(new Paragraph("You are number " + own.position() + " of " + waiting + "."));
+            section.add(new Paragraph(getTranslation("waitinglist.position", own.position(), waiting)));
             if (type == WaitingListType.NEW_GAME) {
                 section.add(new Paragraph(preferencesText(own.preferences())));
                 if (!own.wishes().isEmpty()) {
-                    section.add(new Paragraph("Wishes: " + own.wishes().describe() + "."));
+                    section.add(new Paragraph(getTranslation("waitinglist.wishes", own.wishes().describe())));
                 }
-                Button change = new Button("Change preferences", e -> openRanking(own.preferences(), own.wishes(), false));
+                Button change = new Button(getTranslation("waitinglist.changePreferences"), e -> openRanking(own.preferences(), own.wishes(), false));
                 actions.add(change);
             }
-            actions.add(new Button("Withdraw", e -> confirmWithdraw(type)));
+            actions.add(new Button(getTranslation("waitinglist.withdraw"), e -> confirmWithdraw(type)));
         }, () -> {
-            section.add(new Paragraph(waiting == 1 ? "1 player is waiting." : waiting + " players are waiting."));
-            Button join = new Button("Join", e -> {
+            section.add(new Paragraph(getTranslation("waitinglist.waiting", waiting)));
+            Button join = new Button(getTranslation("waitinglist.join"), e -> {
                 if (type == WaitingListType.NEW_GAME) {
                     openRanking(List.of(), GameWishes.NONE, true);
                 } else {
@@ -101,7 +104,8 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
                 }
             });
             join.addThemeVariants(ButtonVariant.PRIMARY);
-            join.setAriaLabel("Join the list for " + (type == WaitingListType.NEW_GAME ? "a new game" : "stand-by"));
+            join.setAriaLabel(getTranslation(type == WaitingListType.NEW_GAME ? "waitinglist.joinNewGameAria"
+                    : "waitinglist.joinStandbyAria"));
             actions.add(join);
         });
         section.add(actions);
@@ -109,23 +113,22 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
 
     private String preferencesText(List<Integer> preferences) {
         if (preferences.isEmpty()) {
-            return "No preferences: your home planet is assigned by lot.";
+            return getTranslation("waitinglist.noPreferences");
         }
         Function<Integer, String> label = number -> homePlanets.stream()
                 .filter(p -> p.number() == number).findFirst().map(HomePlanet::label).orElse("#" + number);
-        return "Your preferences: " + preferences.stream().map(label).collect(Collectors.joining(", ")) + ".";
+        return getTranslation("waitinglist.preferences", preferences.stream().map(label).collect(Collectors.joining(", ")));
     }
 
     /** Main Flow steps 3–6 (joining) or AF-4 (changing). */
     private void openRanking(List<Integer> current, GameWishes currentWishes, boolean joining) {
-        Dialog dialog = new Dialog(joining ? "Join the list for a new game" : "Change preferences");
+        Dialog dialog = new Dialog(getTranslation(joining ? "waitinglist.ranking.joinTitle" : "waitinglist.changePreferences"));
         dialog.addClassName("planet-ranking-dialog");
         HomePlanetRanking ranking = new HomePlanetRanking(homePlanets, current);
         GameWishesFields wishes = new GameWishesFields(currentWishes);
-        dialog.add(new Paragraph("Tick the home planets you would like, most wanted first. Drag them or use the arrows to change the order."),
-                ranking, wishes);
-        Button cancel = new Button("Cancel", e -> dialog.close());
-        Button confirm = new Button(joining ? "Join the list" : "Save", e -> {
+        dialog.add(new Paragraph(getTranslation("waitinglist.ranking.intro")), ranking, wishes);
+        Button cancel = new Button(getTranslation("waitinglist.cancel"), e -> dialog.close());
+        Button confirm = new Button(getTranslation(joining ? "waitinglist.joinList" : "waitinglist.save"), e -> {
             Optional<GameWishes> given = wishes.wishes();
             if (given.isEmpty()) {
                 return; // the field shows the error
@@ -145,23 +148,26 @@ public class WaitingListView extends PublicPage implements BeforeEnterObserver {
 
     /** AF-2. */
     private void confirmStandby() {
-        ConfirmDialog dialog = new ConfirmDialog("Join the stand-by list?", STANDBY_CONFIRMATION, "Join the list", e -> {
+        ConfirmDialog dialog = new ConfirmDialog(getTranslation("waitinglist.standby.title"), getTranslation(STANDBY_CONFIRMATION),
+                getTranslation("waitinglist.joinList"), e -> {
             service.join(username(), WaitingListType.STANDBY, List.of());
             refresh();
         });
         dialog.setCancelable(true);
+        dialog.setCancelText(getTranslation("waitinglist.cancel"));
         dialog.addClassName("waiting-list-confirm");
         dialog.open();
     }
 
     /** AF-5. */
     private void confirmWithdraw(WaitingListType type) {
-        ConfirmDialog dialog = new ConfirmDialog("Withdraw from the list?",
-                "You lose your place. If you join again later, you start at the end.", "Withdraw", e -> {
+        ConfirmDialog dialog = new ConfirmDialog(getTranslation("waitinglist.withdraw.title"),
+                getTranslation("waitinglist.withdraw.text"), getTranslation("waitinglist.withdraw"), e -> {
             service.withdraw(username(), type);
             refresh();
         });
         dialog.setCancelable(true);
+        dialog.setCancelText(getTranslation("waitinglist.cancel"));
         dialog.setConfirmButtonTheme("error primary");
         dialog.addClassName("waiting-list-confirm");
         dialog.open();

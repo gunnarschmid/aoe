@@ -7,7 +7,7 @@ import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.server.VaadinSession;
@@ -18,15 +18,15 @@ import com.vaadin.flow.server.auth.AnonymousAllowed;
  * Looks the same whether or not an account matched (BR-02).
  */
 @Route(value = "forgot-password/sent", autoLayout = false)
-@PageTitle("Check your inbox | Ashes of Empire")
 @AnonymousAllowed
-public class PasswordResetSentView extends PublicPage implements BeforeEnterObserver {
+public class PasswordResetSentView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    static final String SENT_AGAIN = "If an account matches, we have sent a new link.";
+    /** Key of the answer to "Send again" (BR-02). */
+    static final String SENT_AGAIN = "auth.reset.sentAgain";
 
     private final PasswordResetService passwordReset;
 
-    final Button sendAgain = new Button("Send again");
+    final Button sendAgain = new Button();
     final Paragraph status = new Paragraph();
 
     private PasswordResetRequest request;
@@ -35,12 +35,17 @@ public class PasswordResetSentView extends PublicPage implements BeforeEnterObse
         this.passwordReset = passwordReset;
         status.getElement().setAttribute("role", "status");
         status.setVisible(false);
+        sendAgain.setText(getTranslation("auth.sendAgain"));
         sendAgain.addClickListener(e -> sendAgain());
-        addContent(new H1("Check your inbox"),
-                new Paragraph("If an account matches what you entered, we have sent a link to its email address. "
-                        + "Open it to set a new password. The link is valid for 1 hour."),
-                new Paragraph("Didn't get the email?"), sendAgain, status,
-                new Paragraph(new RouterLink("Back to login", LoginView.class)));
+        addContent(new H1(getTranslation("auth.sent.heading")),
+                new Paragraph(getTranslation("auth.reset.sentText")),
+                new Paragraph(getTranslation("auth.noEmail")), sendAgain, status,
+                new Paragraph(new RouterLink(getTranslation("auth.backToLogin"), LoginView.class)));
+    }
+
+    @Override
+    public String getPageTitle() {
+        return getTranslation("auth.sent.pageTitle");
     }
 
     @Override
@@ -54,7 +59,7 @@ public class PasswordResetSentView extends PublicPage implements BeforeEnterObse
     /** AF-5: the same answer in every case (BR-02). */
     private void sendAgain() {
         passwordReset.requestReset(request.usernameOrEmail());
-        status.setText(SENT_AGAIN);
+        status.setText(getTranslation(SENT_AGAIN));
         status.setVisible(true);
     }
 }

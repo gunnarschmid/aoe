@@ -13,7 +13,7 @@ import com.vaadin.flow.component.login.LoginForm;
 import com.vaadin.flow.component.login.LoginI18n;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.server.VaadinSession;
@@ -34,8 +34,7 @@ import java.util.List;
  * (UC-030).
  */
 @Route(value = "login", autoLayout = false)
-@PageTitle("Login | Ashes of Empire")
-public class LoginView extends PublicPage implements BeforeEnterObserver {
+public class LoginView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
     private final AuthenticationContext authentication;
     private final ApplicationSettingsService settings;
@@ -44,10 +43,10 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
     /** Query parameter of the login page right after a logout (UC-009). */
     public static final String LOGGED_OUT = "logout";
 
-    final Paragraph loggedOut = new Paragraph("You have been logged out.");
+    final Paragraph loggedOut = new Paragraph();
     final LoginForm login = new LoginForm();
-    final Paragraph createAccount = new Paragraph(new Text("New here? "), new RouterLink("Create account", RegisterView.class));
-    final Button sendConfirmation = new Button("Send a new confirmation link");
+    final Paragraph createAccount = new Paragraph();
+    final Button sendConfirmation = new Button();
     final Paragraph status = new Paragraph();
 
     public LoginView(AuthenticationContext authentication, ApplicationSettingsService settings,
@@ -55,6 +54,10 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
         this.authentication = authentication;
         this.settings = settings;
         this.registration = registration;
+        loggedOut.setText(getTranslation("auth.login.loggedOut"));
+        createAccount.add(new Text(getTranslation("auth.login.newHere") + " "),
+                new RouterLink(getTranslation("auth.createAccount"), RegisterView.class));
+        sendConfirmation.setText(getTranslation("auth.login.sendConfirmation"));
         login.setAction("login");
         login.setI18n(i18n());
         login.setForgotPasswordButtonVisible(true);
@@ -89,20 +92,34 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
         LoginI18n i18n = i18n();
         String username = disabledUsername();
         if (username != null && registration.awaitsConfirmation(username)) {
-            i18n.getErrorMessage().setTitle("Email not confirmed");
-            i18n.getErrorMessage().setMessage("Confirm your email address with the link we sent you, then log in.");
+            i18n.getErrorMessage().setTitle(getTranslation("auth.login.unconfirmedTitle"));
+            i18n.getErrorMessage().setMessage(getTranslation("auth.login.unconfirmedMessage"));
             sendConfirmation.setVisible(true);
         } else {
-            i18n.getErrorMessage().setTitle("Account not active");
-            i18n.getErrorMessage().setMessage("Your account is not active. Contact the administrator.");
+            i18n.getErrorMessage().setTitle(getTranslation("auth.login.inactiveTitle"));
+            i18n.getErrorMessage().setMessage(getTranslation("auth.reset.inactive"));
         }
         login.setI18n(i18n);
         login.setError(true);
     }
 
-    private static LoginI18n i18n() {
+    @Override
+    public String getPageTitle() {
+        return getTranslation("auth.login.pageTitle");
+    }
+
+    /** The login form's texts in the language in effect (UC-036). */
+    private LoginI18n i18n() {
         LoginI18n i18n = LoginI18n.createDefault();
-        i18n.getForm().setForgotPassword("Forgot password?");
+        i18n.getForm().setTitle(getTranslation("auth.logIn"));
+        i18n.getForm().setUsername(getTranslation("auth.username"));
+        i18n.getForm().setPassword(getTranslation("auth.password"));
+        i18n.getForm().setSubmit(getTranslation("auth.logIn"));
+        i18n.getForm().setForgotPassword(getTranslation("auth.login.forgotPassword"));
+        i18n.getErrorMessage().setTitle(getTranslation("auth.login.errorTitle"));
+        i18n.getErrorMessage().setMessage(getTranslation("auth.login.errorMessage"));
+        i18n.getErrorMessage().setUsername(getTranslation("auth.login.usernameRequired"));
+        i18n.getErrorMessage().setPassword(getTranslation("auth.login.passwordRequired"));
         return i18n;
     }
 
@@ -111,12 +128,12 @@ public class LoginView extends PublicPage implements BeforeEnterObserver {
         status.setVisible(true);
         switch (username == null ? null : registration.resendForUsername(username)) {
             case SENT -> {
-                status.setText("We have sent a new link. Please check your inbox.");
+                status.setText(getTranslation("auth.confirm.newLinkSent"));
                 sendConfirmation.setVisible(false);
             }
-            case RATE_LIMITED -> status.setText("Please wait before requesting another email.");
-            case MAIL_FAILED -> status.setText("We could not send the email. Please try again later.");
-            case null -> status.setText("Please log in again first.");
+            case RATE_LIMITED -> status.setText(getTranslation("auth.pleaseWait"));
+            case MAIL_FAILED -> status.setText(getTranslation("auth.mailFailed"));
+            case null -> status.setText(getTranslation("auth.login.again"));
         }
     }
 

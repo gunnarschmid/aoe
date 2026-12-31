@@ -1,5 +1,6 @@
 package com.nassoman.aoe.fame;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.home.StartView;
 import com.nassoman.aoe.report.TurnReportView;
 import com.nassoman.aoe.ui.BrowserTime;
@@ -29,12 +30,12 @@ import java.util.Optional;
 @PermitAll
 public class FinalStandingsView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
-    static final String CANCELLED = "The game was cancelled without a result. It has no final standings.";
-    static final String NONE_RECORDED = "No final standings were recorded for this game.";
+    static final String CANCELLED = "fame.cancelled";
+    static final String NONE_RECORDED = "fame.noneRecorded";
 
     private final HallOfFameService service;
     private final AuthenticationContext authentication;
-    private String title = "Final standings | Ashes of Empire";
+    private String title;
 
     public FinalStandingsView(HallOfFameService service, AuthenticationContext authentication) {
         this.service = service;
@@ -49,7 +50,7 @@ public class FinalStandingsView extends PublicPage implements BeforeEnterObserve
 
     @Override
     public String getPageTitle() {
-        return title;
+        return title == null ? getTranslation("fame.standings.pageTitle") : title;
     }
 
     @Override
@@ -64,10 +65,11 @@ public class FinalStandingsView extends PublicPage implements BeforeEnterObserve
 
     private void show(GameStandings game) {
         clearContent();
-        title = "Final standings · Game " + game.gameNumber() + " | Ashes of Empire";
-        H1 heading = new H1("Game " + game.gameNumber() + ": " + game.gameName());
-        Paragraph subtitle = new Paragraph("Final standings · " + (game.result() == null ? "Ended." : game.result()) + " · "
-                + (game.turns() == 0 ? "no turn evaluated" : game.turns() == 1 ? "1 turn" : game.turns() + " turns") + " · ended " + BrowserTime.format(game.endedAt()));
+        title = getTranslation("fame.standings.pageTitleGame", game.gameNumber());
+        H1 heading = new H1(getTranslation("fame.gameTitle", game.gameNumber(), game.gameName()));
+        Paragraph subtitle = new Paragraph(getTranslation("fame.standings.subtitle",
+                game.result() == null ? getTranslation("fame.standings.ended") : game.result(), game.turns(),
+                BrowserTime.format(game.endedAt())));
         subtitle.addClassName("fame-subtitle");
         addContent(heading, subtitle);
         if (game.gmMessage() != null) { // UC-003 UI Surface
@@ -76,13 +78,14 @@ public class FinalStandingsView extends PublicPage implements BeforeEnterObserve
             addContent(notice);
         }
         if (game.entries().isEmpty()) {
-            addContent(new Paragraph(game.result() == null ? NONE_RECORDED : CANCELLED));
+            addContent(new Paragraph(getTranslation(game.result() == null ? NONE_RECORDED : CANCELLED)));
         } else {
             addContent(grid(game));
         }
-        Div links = new Div(new RouterLink("Hall of Fame", HallOfFameView.class), new RouterLink("Back to start", StartView.class));
+        Div links = new Div(new RouterLink("Hall of Fame", HallOfFameView.class), // UC-036 BR-02: a name
+                new RouterLink(getTranslation("common.backToStart"), StartView.class));
         links.addClassName("fame-footer-links");
-        Div footer = new Div(links, new Button("Log out", e -> authentication.logout()));
+        Div footer = new Div(links, new Button(getTranslation("common.logOut"), e -> authentication.logout()));
         footer.addClassName("public-page-footer");
         addContent(footer);
     }
@@ -90,14 +93,14 @@ public class FinalStandingsView extends PublicPage implements BeforeEnterObserve
     private static Grid<FameEntry> grid(GameStandings game) {
         Grid<FameEntry> grid = new Grid<>();
         grid.addClassName("fame-grid");
-        grid.addColumn(FameEntry::finalRank).setHeader("Place").setAutoWidth(true).setFlexGrow(0)
+        grid.addColumn(FameEntry::finalRank).setHeader(Texts.t("fame.column.place")).setAutoWidth(true).setFlexGrow(0)
                 .setTextAlign(ColumnTextAlign.END);
-        grid.addColumn(FameEntry::rulerName).setHeader("Ruler").setAutoWidth(true).setFlexGrow(1);
-        grid.addColumn(FameEntry::empireName).setHeader("Empire").setAutoWidth(true).setFlexGrow(1);
-        grid.addColumn(FameEntry::username).setHeader("Player").setAutoWidth(true).setFlexGrow(1);
-        grid.addColumn(e -> TurnReportView.gnpText(e.finalGnp())).setHeader("Final GNP").setAutoWidth(true).setFlexGrow(0)
+        grid.addColumn(FameEntry::rulerName).setHeader(Texts.t("fame.column.ruler")).setAutoWidth(true).setFlexGrow(1);
+        grid.addColumn(FameEntry::empireName).setHeader(Texts.t("fame.column.empire")).setAutoWidth(true).setFlexGrow(1);
+        grid.addColumn(FameEntry::username).setHeader(Texts.t("fame.column.player")).setAutoWidth(true).setFlexGrow(1);
+        grid.addColumn(e -> TurnReportView.gnpText(e.finalGnp())).setHeader(Texts.t("fame.column.finalGnp")).setAutoWidth(true).setFlexGrow(0)
                 .setTextAlign(ColumnTextAlign.END);
-        grid.addComponentColumn(HallOfFameView::victory).setHeader("Victory").setAutoWidth(true).setFlexGrow(0);
+        grid.addComponentColumn(HallOfFameView::victory).setHeader(Texts.t("fame.column.victory")).setAutoWidth(true).setFlexGrow(0);
         grid.setItems(game.entries());
         grid.setAllRowsVisible(true);
         grid.setPartNameGenerator(e -> e.winner() ? "fame-winner" : null);

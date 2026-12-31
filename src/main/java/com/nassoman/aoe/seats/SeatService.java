@@ -5,6 +5,9 @@ import com.nassoman.aoe.games.GameRole;
 import com.nassoman.aoe.games.GameSetupService;
 import com.nassoman.aoe.bots.BotRunner;
 import com.nassoman.aoe.bots.BotTypes;
+import com.nassoman.aoe.i18n.Languages;
+import com.nassoman.aoe.i18n.NewsText;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.mail.Mailer;
 import com.nassoman.aoe.model.communication.NewsCategory;
 import com.nassoman.aoe.model.communication.NewsItem;
@@ -48,6 +51,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -61,19 +65,21 @@ public class SeatService {
     /** BR-01 */
     public static final int MISSED_TURNS = EmpireSummary.MISSED_TURNS_FOR_REMOVAL;
 
-    static final String NOT_REMOVABLE = "Only players who missed " + MISSED_TURNS + " turns in a row, or whose account "
-            + "is disabled, can be removed.";
-    static final String NOT_OFFERABLE = "Only a vacant seat without an open offer can be offered.";
-    static final String NO_STANDBY = "No stand-by player is available. The seat stays vacant.";
-    static final String EVALUATING = "The turn is being evaluated. Try again in a moment.";
-    static final String NO_OFFER = "This offer is no longer open.";
-    static final String NOT_WITHDRAWABLE = "This seat has no open offer.";
-    static final String NOT_GIVABLE = "Only a vacant seat can be given to a bot.";
-    static final String NOT_A_BOT = "This seat is not played by a bot.";
-    static final String NO_BOT_TYPE = "There is no such bot type.";
+    /** Text keys (UC-036). */
+    static final String NOT_REMOVABLE = "seats.error.notRemovable";
+    static final String NOT_OFFERABLE = "seats.error.notOfferable";
+    static final String NO_STANDBY = "seats.noStandby";
+    static final String EVALUATING = "seats.error.evaluating";
+    static final String NO_OFFER = "seats.error.noOffer";
+    static final String NOT_WITHDRAWABLE = "seats.error.notWithdrawable";
+    static final String NOT_GIVABLE = "seats.error.notGivable";
+    static final String NOT_A_BOT = "seats.error.notABot";
+    static final String NO_BOT_TYPE = "seats.error.noBotType";
 
-    static final String WAITS = " The empire waits for a new ruler.";
-    static final String TAKEN_OVER = "A new ruler has taken over the empire of %s.";
+    /** Galactic Media keys (UC-036 BR-07): a departure is "{0} {1}", who left and what becomes of the empire. */
+    static final String DEPARTURE = "news.seats.departure";
+    static final String WAITS = "news.seats.waits";
+    static final String TAKEN_OVER = "news.seats.takenOver";
 
     /** How long a stand-by player has to answer an offer before it passes on (2026-12-24). */
     public static final Duration OFFER_VALIDITY = Duration.ofDays(7);
@@ -140,23 +146,21 @@ public class SeatService {
             return new SeatResult.NotFound();
         }
         if (!removable(empire.get())) {
-            return new SeatResult.Rejected(NOT_REMOVABLE);
+            return new SeatResult.Rejected(Texts.t(NOT_REMOVABLE, MISSED_TURNS));
         }
         if (evaluating(empire.get().getGame())) {
-            return new SeatResult.Rejected(EVALUATING);
+            return new SeatResult.Rejected(Texts.t(EVALUATING));
         }
         String ruler = ruler(empire.get());
         boolean disabled = empire.get().getUser() != null && !empire.get().getUser().isEnabled()
                 && empire.get().getConsecutiveNmr() < MISSED_TURNS;
-        vacate(empire.get(), SeatDeparture.Reason.REMOVED, removal(ruler, disabled) + WAITS);
-        return new SeatResult.Done(offerNext(empire.get(), null)
-                ? "Removed. The seat is offered to the first stand-by player."
-                : "Removed. " + NO_STANDBY);
+        vacate(empire.get(), SeatDeparture.Reason.REMOVED, removal(ruler, disabled), NewsText.text(WAITS));
+        return new SeatResult.Done(Texts.t(offerNext(empire.get(), null) ? "seats.removedOffered" : "seats.removedNoStandby"));
     }
 
     private static String removal(String ruler, boolean disabled) {
-        return ruler + (disabled ? " has been removed from the game." : " has been removed after " + MISSED_TURNS
-                + " turns without orders.");
+        return disabled ? NewsText.text("news.seats.removedDisabled", ruler)
+                : NewsText.text("news.seats.removed", ruler, MISSED_TURNS);
     }
 
     // --- Bots (UC-034) -------------------------------------------------------------------------
@@ -172,13 +176,13 @@ public class SeatService {
             return new SeatResult.NotFound();
         }
         if (!botTypes.exists(botType)) {
-            return new SeatResult.Rejected(NO_BOT_TYPE); // AF-8
+            return new SeatResult.Rejected(Texts.t(NO_BOT_TYPE)); // AF-8
         }
         if (empire.get().getStatus() != EmpireStatus.VACANT) {
-            return new SeatResult.Rejected(NOT_GIVABLE);
+            return new SeatResult.Rejected(Texts.t(NOT_GIVABLE));
         }
         if (evaluating(empire.get().getGame())) {
-            return new SeatResult.Rejected(EVALUATING); // AF-5
+            return new SeatResult.Rejected(Texts.t(EVALUATING)); // AF-5
         }
         WaitingListEntry offered = empire.get().getOfferedEntry();
         if (offered != null) {
@@ -186,8 +190,8 @@ public class SeatService {
         }
         String ruler = ruler(empire.get());
         seatBot(empire.get(), botType);
-        publish(empire.get().getGame(), TAKEN_OVER.formatted(ruler)); // step 4, BR-05
-        return new SeatResult.Done("The seat is now played by a bot (" + botTypes.label(botType) + ").");
+        publish(empire.get().getGame(), TAKEN_OVER, ruler); // step 4, BR-05
+        return new SeatResult.Done(Texts.t("seats.botSeat", botTypes.label(botType)));
     }
 
     /** UC-034 AF-2: a player the GM may remove (BR-01, BR-07) is replaced by a bot at once. */
@@ -198,20 +202,20 @@ public class SeatService {
             return new SeatResult.NotFound();
         }
         if (!botTypes.exists(botType)) {
-            return new SeatResult.Rejected(NO_BOT_TYPE);
+            return new SeatResult.Rejected(Texts.t(NO_BOT_TYPE));
         }
         if (!removable(empire.get())) {
-            return new SeatResult.Rejected(NOT_REMOVABLE);
+            return new SeatResult.Rejected(Texts.t(NOT_REMOVABLE, MISSED_TURNS));
         }
         if (evaluating(empire.get().getGame())) {
-            return new SeatResult.Rejected(EVALUATING);
+            return new SeatResult.Rejected(Texts.t(EVALUATING));
         }
         String ruler = ruler(empire.get());
         boolean disabled = empire.get().getUser() != null && !empire.get().getUser().isEnabled()
                 && empire.get().getConsecutiveNmr() < MISSED_TURNS;
-        vacate(empire.get(), SeatDeparture.Reason.REMOVED, removal(ruler, disabled) + " A new ruler has taken over the empire.");
+        vacate(empire.get(), SeatDeparture.Reason.REMOVED, removal(ruler, disabled), NewsText.text("news.seats.newRuler"));
         seatBot(empire.get(), botType);
-        return new SeatResult.Done("Removed. The seat is now played by a bot (" + botTypes.label(botType) + ").");
+        return new SeatResult.Done(Texts.t("seats.removedBot", botTypes.label(botType)));
     }
 
     /** UC-034 AF-3: the bot leaves; the seat is offered to the first stand-by player. */
@@ -222,16 +226,15 @@ public class SeatService {
             return new SeatResult.NotFound();
         }
         if (!empire.get().isBot() || empire.get().getStatus() != EmpireStatus.ACTIVE) {
-            return new SeatResult.Rejected(NOT_A_BOT);
+            return new SeatResult.Rejected(Texts.t(NOT_A_BOT));
         }
         if (evaluating(empire.get().getGame())) {
-            return new SeatResult.Rejected(EVALUATING);
+            return new SeatResult.Rejected(Texts.t(EVALUATING));
         }
         empire.get().setBotType(null);
-        vacate(empire.get(), SeatDeparture.Reason.LEFT, ruler(empire.get()) + " has left the game." + WAITS);
-        return new SeatResult.Done(offerNext(empire.get(), null)
-                ? "The bot has left. The seat is offered to the first stand-by player."
-                : "The bot has left. " + NO_STANDBY);
+        vacate(empire.get(), SeatDeparture.Reason.LEFT, NewsText.text("news.seats.left", ruler(empire.get())),
+                NewsText.text(WAITS));
+        return new SeatResult.Done(Texts.t(offerNext(empire.get(), null) ? "seats.botLeftOffered" : "seats.botLeftNoStandby"));
     }
 
     /** UC-034 AF-4: the new type gives the open turn's orders again. */
@@ -242,20 +245,20 @@ public class SeatService {
             return new SeatResult.NotFound();
         }
         if (!botTypes.exists(botType)) {
-            return new SeatResult.Rejected(NO_BOT_TYPE);
+            return new SeatResult.Rejected(Texts.t(NO_BOT_TYPE));
         }
         if (!empire.get().isBot() || empire.get().getStatus() != EmpireStatus.ACTIVE) {
-            return new SeatResult.Rejected(NOT_A_BOT);
+            return new SeatResult.Rejected(Texts.t(NOT_A_BOT));
         }
         if (evaluating(empire.get().getGame())) {
-            return new SeatResult.Rejected(EVALUATING);
+            return new SeatResult.Rejected(Texts.t(EVALUATING));
         }
         if (!botType.equals(empire.get().getBotType())) {
             dropOpenSheet(empire.get());
             empire.get().setBotType(botType);
             bots.playAfterCommit(gameNumber);
         }
-        return new SeatResult.Done("The seat is now played by a bot (" + botTypes.label(botType) + ").");
+        return new SeatResult.Done(Texts.t("seats.botSeat", botTypes.label(botType)));
     }
 
     /** UC-024 AF-5: the offer ends; the stand-by player moves to the end of the list and hears about it. */
@@ -263,9 +266,9 @@ public class SeatService {
         Game game = empire.getGame();
         clearOffer(empire);
         toEndOfStandby(entry);
-        mail(entry.getUser(), "Ashes of Empire: the seat in game " + game.getGameNumber() + " is no longer offered to you",
-                "Hello " + entry.getUser().getUsername() + ",\n\nThe game master has withdrawn the offer of a seat in game "
-                        + game.getGameNumber() + ", \"" + game.getName() + "\". You stay on the stand-by list, at its end.\n");
+        AppUser user = entry.getUser();
+        mail(user, "seats.mail.withdrawn", new Object[] {game.getGameNumber()},
+                user.getUsername(), game.getGameNumber(), game.getName());
     }
 
     private void seatBot(Empire empire, String botType) {
@@ -290,10 +293,10 @@ public class SeatService {
             return new SeatResult.NotFound();
         }
         if (empire.get().getStatus() != EmpireStatus.VACANT || empire.get().getOfferedEntry() != null) {
-            return new SeatResult.Rejected(NOT_OFFERABLE);
+            return new SeatResult.Rejected(Texts.t(NOT_OFFERABLE));
         }
-        return offerNext(empire.get(), null) ? new SeatResult.Done("The seat is offered to the first stand-by player.")
-                : new SeatResult.Rejected(NO_STANDBY);
+        return offerNext(empire.get(), null) ? new SeatResult.Done(Texts.t("seats.offered"))
+                : new SeatResult.Rejected(Texts.t(NO_STANDBY));
     }
 
     /** The GM takes an open offer back; it passes to the next stand-by player at once (2026-12-24). */
@@ -304,13 +307,11 @@ public class SeatService {
             return new SeatResult.NotFound();
         }
         if (empire.get().getStatus() != EmpireStatus.VACANT || empire.get().getOfferedEntry() == null) {
-            return new SeatResult.Rejected(NOT_WITHDRAWABLE);
+            return new SeatResult.Rejected(Texts.t(NOT_WITHDRAWABLE));
         }
         WaitingListEntry entry = empire.get().getOfferedEntry();
         withdraw(empire.get(), entry);
-        return new SeatResult.Done(offerNext(empire.get(), entry)
-                ? "Offer withdrawn. The seat is offered to the next stand-by player."
-                : "Offer withdrawn. " + NO_STANDBY);
+        return new SeatResult.Done(Texts.t(offerNext(empire.get(), entry) ? "seats.withdrawnOffered" : "seats.withdrawnNoStandby"));
     }
 
     /**
@@ -326,11 +327,9 @@ public class SeatService {
             Game game = empire.getGame();
             clearOffer(empire);
             toEndOfStandby(entry);
-            mail(entry.getUser(), "Ashes of Empire: the offer of a seat in game " + game.getGameNumber() + " has expired",
-                    "Hello " + entry.getUser().getUsername() + ",\n\nYou did not answer the offer of a seat in game "
-                            + game.getGameNumber() + ", \"" + game.getName() + "\", within " + OFFER_VALIDITY.toDays()
-                            + " days, so it went to the next stand-by player. You stay on the stand-by list, at its end.\n");
-            reofferOrTell(empire, entry, "did not answer within " + OFFER_VALIDITY.toDays() + " days to the offer of");
+            mail(entry.getUser(), "seats.mail.expired", new Object[] {game.getGameNumber()},
+                    entry.getUser().getUsername(), game.getGameNumber(), game.getName(), OFFER_VALIDITY.toDays());
+            reofferOrTell(empire, entry, "seats.mail.what.expired", OFFER_VALIDITY.toDays());
             log.info("The offer of seat {} in game {} expired", empire.getPlayerNumber(), game.getGameNumber());
         }
         return expired.size();
@@ -345,7 +344,7 @@ public class SeatService {
         entries.findByUserAndListTypeAndStatus(user, WaitingListType.STANDBY, WaitingListStatus.WAITING)
                 .ifPresent(entry -> empires.findByOfferedEntry(entry).ifPresent(empire -> {
                     clearOffer(empire);
-                    reofferOrTell(empire, entry, "can no longer answer the offer of");
+                    reofferOrTell(empire, entry, "seats.mail.what.disabled");
                 }));
     }
 
@@ -377,17 +376,16 @@ public class SeatService {
             return new SeatResult.NotFound();
         }
         if (evaluating(empire.get().getGame())) {
-            return new SeatResult.Rejected(EVALUATING);
+            return new SeatResult.Rejected(Texts.t(EVALUATING));
         }
         Game game = empire.get().getGame();
         String ruler = ruler(empire.get());
-        vacate(empire.get(), SeatDeparture.Reason.LEFT, ruler + " has left the game." + WAITS);
+        vacate(empire.get(), SeatDeparture.Reason.LEFT, NewsText.text("news.seats.left", ruler), NewsText.text(WAITS));
         boolean offered = offerNext(empire.get(), null);
-        mail(game.getGameMaster(), "Ashes of Empire: " + ruler + " has left game " + game.getGameNumber(),
-                ruler + " (player " + empire.get().getPlayerNumber() + ") has left game " + game.getGameNumber() + ", \""
-                        + game.getName() + "\".\n\n" + (offered ? "The seat is offered to the first stand-by player."
-                        : NO_STANDBY + " You can offer it again later on the game page:") + "\n" + gamePage(game) + "\n");
-        return new SeatResult.Done("You have left the game.");
+        mail(game.getGameMaster(), offered ? "seats.mail.left.offered" : "seats.mail.left.vacant",
+                new Object[] {ruler, game.getGameNumber()},
+                ruler, empire.get().getPlayerNumber(), game.getGameNumber(), game.getName(), gamePage(game));
+        return new SeatResult.Done(Texts.t("seats.leftGame"));
     }
 
     // --- The stand-by player (steps 5–6, AF-2) -----------------------------------------------
@@ -407,13 +405,13 @@ public class SeatService {
                 .filter(e -> e.getGame().getGameNumber() == gameNumber && e.getGame().getStatus() == GameStatus.ACTIVE)
                 .filter(e -> !expired(e, Instant.now(clock)));
         if (empire.isEmpty()) {
-            return new SeatResult.Rejected(NO_OFFER);
+            return new SeatResult.Rejected(Texts.t(NO_OFFER));
         }
         Empire seat = empire.get();
         if (!eligible(entry.get().getUser(), seat.getGame())) { // BR-04, BR-06, checked again
             clearOffer(seat);
             offerNext(seat, entry.get());
-            return new SeatResult.Rejected(NO_OFFER);
+            return new SeatResult.Rejected(Texts.t(NO_OFFER));
         }
         String ruler = ruler(seat);
         clearOffer(seat);
@@ -422,12 +420,11 @@ public class SeatService {
         seat.setConsecutiveNmr(0);
         seat.setJoinedAt(Instant.now(clock));
         entry.get().setStatus(WaitingListStatus.ASSIGNED);
-        publish(seat.getGame(), TAKEN_OVER.formatted(ruler));
+        publish(seat.getGame(), TAKEN_OVER, ruler);
         Game game = seat.getGame();
-        mail(game.getGameMaster(), "Ashes of Empire: a new player in game " + game.getGameNumber(),
-                entry.get().getUser().getUsername() + " has taken over the seat of " + ruler + " (player "
-                        + seat.getPlayerNumber() + ") in game " + game.getGameNumber() + ", \"" + game.getName() + "\".\n");
-        return new SeatResult.Done("Welcome! You now rule the empire of " + ruler + ".");
+        mail(game.getGameMaster(), "seats.mail.newPlayer", new Object[] {game.getGameNumber()},
+                entry.get().getUser().getUsername(), ruler, seat.getPlayerNumber(), game.getGameNumber(), game.getName());
+        return new SeatResult.Done(Texts.t("seats.welcome", ruler));
     }
 
     /** AF-2: back to the end of the stand-by list; the next stand-by player gets the offer. */
@@ -437,12 +434,12 @@ public class SeatService {
         Optional<Empire> empire = entry.flatMap(empires::findByOfferedEntry)
                 .filter(e -> e.getGame().getGameNumber() == gameNumber);
         if (empire.isEmpty()) {
-            return new SeatResult.Rejected(NO_OFFER);
+            return new SeatResult.Rejected(Texts.t(NO_OFFER));
         }
         clearOffer(empire.get());
         toEndOfStandby(entry.get());
-        reofferOrTell(empire.get(), entry.get(), "declined");
-        return new SeatResult.Done("Declined. You stay on the stand-by list, at its end.");
+        reofferOrTell(empire.get(), entry.get(), "seats.mail.what.declined");
+        return new SeatResult.Done(Texts.t("seats.declined"));
     }
 
     /** A stand-by player left the list while a seat was offered to them: as AF-2, without the new place. */
@@ -450,24 +447,26 @@ public class SeatService {
     public void withdrawn(WaitingListEntry entry) {
         empires.findByOfferedEntry(entry).ifPresent(empire -> {
             clearOffer(empire);
-            reofferOrTell(empire, entry, "left the stand-by list instead of answering");
+            reofferOrTell(empire, entry, "seats.mail.what.left");
         });
     }
 
-    private void reofferOrTell(Empire empire, WaitingListEntry previous, String what) {
+    /** @param what the key of what the stand-by player did, with its parameters */
+    private void reofferOrTell(Empire empire, WaitingListEntry previous, String what, Object... whatArgs) {
         if (!offerNext(empire, previous)) { // AF-3
             Game game = empire.getGame();
-            mail(game.getGameMaster(), "Ashes of Empire: a seat in game " + game.getGameNumber() + " stays vacant",
-                    previous.getUser().getUsername() + " " + what + " the seat of " + ruler(empire) + " (player "
-                            + empire.getPlayerNumber() + ") in game " + game.getGameNumber() + ". " + NO_STANDBY
-                            + " You can offer it again later on the game page:\n" + gamePage(game) + "\n");
+            AppUser gm = game.getGameMaster();
+            String did = Texts.t(language(gm), what, whatArgs);
+            mail(gm, "seats.mail.vacant", new Object[] {game.getGameNumber()},
+                    previous.getUser().getUsername(), did, ruler(empire), empire.getPlayerNumber(), game.getGameNumber(),
+                    gamePage(game));
         }
     }
 
     // --- Internals ---------------------------------------------------------------------------
 
     /** Step 3 and AF-1: no user, VACANT, and the draft of the open turn is dropped. */
-    private void vacate(Empire empire, SeatDeparture.Reason reason, String text) {
+    private void vacate(Empire empire, SeatDeparture.Reason reason, String who, String then) {
         Game game = empire.getGame();
         if (empire.getUser() != null) {
             departures.save(new SeatDeparture(empire, empire.getUser(), reason, Instant.now(clock)));
@@ -475,7 +474,7 @@ public class SeatService {
         dropOpenSheet(empire);
         empire.setUser(null);
         empire.setStatus(EmpireStatus.VACANT);
-        publish(game, text);
+        publish(game, DEPARTURE, who, then);
     }
 
     /**
@@ -496,10 +495,8 @@ public class SeatService {
         empire.setOfferedAt(Instant.now(clock));
         empires.saveAndFlush(empire); // the unique offered entry guards against a second offer at the same time
         AppUser user = next.get().getUser();
-        mail(user, "Ashes of Empire: a seat in game " + empire.getGame().getGameNumber() + " is offered to you",
-                "Hello " + user.getUsername() + ",\n\nA seat in game " + empire.getGame().getGameNumber() + ", \""
-                        + empire.getGame().getName() + "\", has become free, and you are next on the stand-by list. "
-                        + "Log in to see the empire and to accept or decline:\n" + baseUrl + "/\n");
+        mail(user, "seats.mail.offer", new Object[] {empire.getGame().getGameNumber()},
+                user.getUsername(), empire.getGame().getGameNumber(), empire.getGame().getName(), baseUrl + "/");
         return true;
     }
 
@@ -544,11 +541,11 @@ public class SeatService {
     private String ruler(Empire empire) {
         return turns.findTopByGameAndStatusOrderByTurnNumberDesc(empire.getGame(), TurnStatus.EVALUATED)
                 .flatMap(t -> empireStates.findByEmpireAndTurn(empire, t)).map(EmpireTurnState::getRulerName)
-                .orElse("Ruler " + empire.getPlayerNumber());
+                .orElseGet(() -> Texts.t("seats.ruler", empire.getPlayerNumber()));
     }
 
     /** Published with the latest evaluated turn, so the players see it in the report they are reading. */
-    private void publish(Game game, String text) {
+    private void publish(Game game, String key, Object... args) {
         GameTurn report = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.EVALUATED).orElseThrow();
         NewsItem item = new NewsItem();
         item.setGame(game);
@@ -556,7 +553,7 @@ public class SeatService {
         item.setSource(NewsSource.SYSTEM);
         item.setCategory(NewsCategory.PLAYER_CHANGE);
         item.setReviewStatus(ReviewStatus.PUBLISHED);
-        item.setBody(text);
+        NewsText.apply(item, key, args); // UC-036 BR-07
         news.save(item);
     }
 
@@ -571,6 +568,24 @@ public class SeatService {
 
     private String gamePage(Game game) {
         return baseUrl + "/games/" + game.getGameNumber() + "/admin";
+    }
+
+    /** UC-036 BR-09: the recipient's language, English if they have none. */
+    private static Locale language(AppUser user) {
+        Locale language = user == null ? null : Languages.of(user.getLanguage());
+        return language != null ? language : Languages.ENGLISH;
+    }
+
+    /**
+     * A mail in the recipient's language (UC-036 BR-09): {@code key + ".subject"} with
+     * {@code subjectArgs}, {@code key + ".body"} with {@code bodyArgs}.
+     */
+    private void mail(AppUser to, String key, Object[] subjectArgs, Object... bodyArgs) {
+        if (to == null || !to.isEnabled()) {
+            return;
+        }
+        Locale language = language(to);
+        mail(to, Texts.t(language, key + ".subject", subjectArgs), Texts.t(language, key + ".body", bodyArgs));
     }
 
     /** Mails go out once the change is committed; a failed mail never undoes it. */

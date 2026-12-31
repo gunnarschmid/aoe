@@ -20,7 +20,7 @@ import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
-import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.HasDynamicTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.RouterLink;
 import com.vaadin.flow.server.VaadinSession;
@@ -33,25 +33,34 @@ import java.util.Map;
  * Sign-up form (UC-028 Main Flow steps 2–4, AF-1 – AF-4).
  */
 @Route(value = "register", autoLayout = false)
-@PageTitle("Create account | Ashes of Empire")
 @AnonymousAllowed
-public class RegisterView extends PublicPage implements BeforeEnterObserver {
+public class RegisterView extends PublicPage implements BeforeEnterObserver, HasDynamicTitle {
 
     private final AuthenticationContext authentication;
     private final ApplicationSettingsService settings;
     private final RegistrationService registration;
 
-    final TextField username = new TextField("Username");
-    final EmailField email = new EmailField("Email");
-    final PasswordField password = new PasswordField("Password");
-    final PasswordField repeatedPassword = new PasswordField("Repeat password");
-    final Button createAccount = new Button("Create account");
+    final TextField username = new TextField();
+    final EmailField email = new EmailField();
+    final PasswordField password = new PasswordField();
+    final PasswordField repeatedPassword = new PasswordField();
+    final Button createAccount = new Button();
 
     public RegisterView(AuthenticationContext authentication, ApplicationSettingsService settings,
                         RegistrationService registration) {
         this.authentication = authentication;
         this.settings = settings;
         this.registration = registration;
+        username.setLabel(getTranslation("auth.username"));
+        email.setLabel(getTranslation("auth.email"));
+        password.setLabel(getTranslation("auth.password"));
+        repeatedPassword.setLabel(getTranslation("auth.repeatPassword"));
+        createAccount.setText(getTranslation("auth.createAccount"));
+    }
+
+    @Override
+    public String getPageTitle() {
+        return getTranslation("auth.register.pageTitle");
     }
 
     @Override
@@ -70,17 +79,23 @@ public class RegisterView extends PublicPage implements BeforeEnterObserver {
     }
 
     private void showClosed() {
-        addContent(new H1("Create account"),
-                new Paragraph("Registration is currently closed."),
-                new Paragraph(new Text("Already have an account? "), new RouterLink("Log in", LoginView.class)));
+        addContent(new H1(getTranslation("auth.createAccount")),
+                new Paragraph(getTranslation("auth.register.closed")),
+                loginLink());
+    }
+
+    private Paragraph loginLink() {
+        return new Paragraph(new Text(getTranslation("auth.register.haveAccount") + " "),
+                new RouterLink(getTranslation("auth.logIn"), LoginView.class));
     }
 
     private void showForm() {
-        username.setHelperText("3–20 characters: letters, digits, - and _");
+        username.setHelperText(getTranslation("auth.register.usernameHelp", AccountRules.USERNAME_MIN_LENGTH,
+                AccountRules.USERNAME_MAX_LENGTH));
         username.setMaxLength(AccountRules.USERNAME_MAX_LENGTH);
         username.setAutocomplete(Autocomplete.USERNAME);
         email.setAutocomplete(Autocomplete.EMAIL);
-        password.setHelperText("At least " + AccountRules.PASSWORD_MIN_LENGTH + " characters");
+        password.setHelperText(getTranslation("auth.passwordHelp", AccountRules.PASSWORD_MIN_LENGTH));
         password.setAutocomplete(Autocomplete.NEW_PASSWORD);
         repeatedPassword.setAutocomplete(Autocomplete.NEW_PASSWORD);
         for (var field : new com.vaadin.flow.component.textfield.TextFieldBase<?, ?>[] {username, email, password, repeatedPassword}) {
@@ -95,8 +110,7 @@ public class RegisterView extends PublicPage implements BeforeEnterObserver {
 
         Div form = new Div(username, email, password, repeatedPassword, createAccount);
         form.addClassName("public-page-form");
-        addContent(new H1("Create account"), form,
-                new Paragraph(new Text("Already have an account? "), new RouterLink("Log in", LoginView.class)));
+        addContent(new H1(getTranslation("auth.createAccount")), form, loginLink());
         username.focus();
     }
 

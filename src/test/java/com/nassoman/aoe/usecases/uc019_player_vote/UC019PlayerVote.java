@@ -4,6 +4,7 @@ import com.nassoman.aoe.evaluation.TurnEvaluationService;
 import com.nassoman.aoe.turns.TurnManagementService;
 import com.nassoman.aoe.turns.TurnOverview;
 import com.nassoman.aoe.turns.TurnChange;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.orders.VoteRequests;
 import com.nassoman.aoe.orders.OrderSheetState;
 import com.nassoman.aoe.model.game.GameStatus;
@@ -176,7 +177,7 @@ class UC019PlayerVote extends SpringBrowserlessTest {
 
         assertThat(ballotValues()).containsExactly(18);
         assertThat($(Notification.class).exists()).as("drafts are saved silently").isFalse();
-        assertThat(paragraphTexts()).contains(OrderSheetView.AUTOSAVE);
+        assertThat(paragraphTexts()).contains(Texts.t(OrderSheetView.AUTOSAVE));
         assertThat(summaryText()).contains("Game length18 turns");
         assertThat(sheet().getStatus()).as("a ballot alone is no submission").isEqualTo(OrderSheetStatus.DRAFT);
     }
@@ -274,7 +275,7 @@ class UC019PlayerVote extends SpringBrowserlessTest {
                 .satisfies(b -> {
                     assertThat(b.min()).isZero();
                     assertThat(b.max()).isEqualTo(10);
-                    assertThat(b.question()).isEqualTo(VoteRequests.EXTENSION_QUESTION);
+                    assertThat(b.question()).isEqualTo(Texts.t(VoteRequests.EXTENSION_QUESTION));
                 });
     }
 

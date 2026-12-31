@@ -1,5 +1,6 @@
 package com.nassoman.aoe.fame;
 
+import com.nassoman.aoe.i18n.Texts;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.List;
@@ -17,6 +18,6 @@ public record GameStandings(int gameNumber, String gameName, String result, int 
 
     /** UC-003 UI Surface, e.g. "The game master ended the game on Wed 23 Dec 2026, 23:38: Too many players left." */
     public static String notice(String endedAt, String gmMessage) {
-        return "The game master ended the game on " + endedAt + ": " + gmMessage;
+        return Texts.t("fame.gmEndNotice", endedAt, gmMessage);
     }
 }

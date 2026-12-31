@@ -1,5 +1,7 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
+
 import java.io.Serializable;
 
 /**
@@ -12,8 +14,8 @@ import java.io.Serializable;
 public record DiplomacyRow(int playerNumber, String ruler, int declared, int effective, Integer ordered)
         implements Serializable {
 
-    static final String LOWER = "Takes effect at the evaluation, before any flight: PV %d %s with %s.";
-    static final String RAISE = "Takes effect only if %s also declares at least %d.";
+    static final String LOWER = "orders.diplomacy.lower";
+    static final String RAISE = "orders.diplomacy.raise";
 
     public String label() {
         return playerNumber + " " + ruler;
@@ -35,16 +37,16 @@ public record DiplomacyRow(int playerNumber, String ruler, int declared, int eff
             return "";
         }
         if (ordered < declared) {
-            return LOWER.formatted(Math.min(ordered, effective), name(Math.min(ordered, effective)), ruler);
+            return Texts.t(LOWER, Math.min(ordered, effective), name(Math.min(ordered, effective)), ruler);
         }
-        return RAISE.formatted(ruler, ordered);
+        return Texts.t(RAISE, ruler, ordered);
     }
 
     public static String name(int pv) {
         return switch (pv) {
-            case 0 -> "war";
-            case 2 -> "alliance";
-            default -> "neutral";
+            case 0 -> Texts.t("orders.diplomacy.war");
+            case 2 -> Texts.t("orders.diplomacy.alliance");
+            default -> Texts.t("orders.diplomacy.neutral");
         };
     }
 }

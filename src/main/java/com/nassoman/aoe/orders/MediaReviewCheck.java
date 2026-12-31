@@ -1,5 +1,6 @@
 package com.nassoman.aoe.orders;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.communication.NewsItem;
 import com.nassoman.aoe.model.communication.NewsSource;
 import com.nassoman.aoe.model.communication.ReviewStatus;
@@ -22,8 +23,8 @@ import java.util.Optional;
 @Component
 class MediaReviewCheck implements OrderCheck {
 
-    static final String PRESS_REJECTED = "The game master rejected your press: %s It is not published unless you change it.";
-    static final String NAME_REJECTED = "The game master rejected the name \"%s\" for %s; the previous name stays.";
+    static final String PRESS_REJECTED = "orders.review.pressRejected";
+    static final String NAME_REJECTED = "orders.review.nameRejected";
 
     private final NewsItemRepository news;
 
@@ -37,15 +38,16 @@ class MediaReviewCheck implements OrderCheck {
         news.findByTurnAndAuthorEmpireAndSource(turn, empire, NewsSource.PLAYER)
                 .filter(item -> item.getReviewStatus() == ReviewStatus.REJECTED)
                 .map(NewsItem::getRejectionReason)
-                .ifPresent(reason -> issues.add(OrderIssue.warning(OrderSection.PRESS, PRESS_REJECTED.formatted(withStop(reason)))));
+                .ifPresent(reason -> issues.add(OrderIssue.warning(OrderSection.PRESS, Texts.t(PRESS_REJECTED, withStop(reason)))));
         sheet.stream().flatMap(s -> s.getRenameOrders().stream()).filter(RenameOrder::isRejected)
-                .forEach(r -> issues.add(OrderIssue.warning(OrderSection.SPECIAL, NAME_REJECTED.formatted(r.getNewName(), what(r)))));
+                .forEach(r -> issues.add(OrderIssue.warning(OrderSection.SPECIAL, Texts.t(NAME_REJECTED, r.getNewName(), what(r)))));
         return issues;
     }
 
     static String what(RenameOrder rename) {
-        return rename.getTarget() == RenameTarget.RULER ? "your ruler"
-                : rename.getTarget() == RenameTarget.EMPIRE ? "your empire" : "planet " + rename.getPlanetNumber();
+        return rename.getTarget() == RenameTarget.RULER ? Texts.t("orders.review.yourRuler")
+                : rename.getTarget() == RenameTarget.EMPIRE ? Texts.t("orders.review.yourEmpire")
+                : Texts.t("orders.review.planet", rename.getPlanetNumber());
     }
 
     private static String withStop(String text) {

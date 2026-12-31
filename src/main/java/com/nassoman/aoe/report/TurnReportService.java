@@ -1,5 +1,8 @@
 package com.nassoman.aoe.report;
 
+import com.nassoman.aoe.i18n.Languages;
+import com.nassoman.aoe.i18n.NewsText;
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.communication.NewsItem;
 import com.nassoman.aoe.model.communication.ReviewStatus;
 import com.nassoman.aoe.model.communication.SecretMessage;
@@ -41,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -53,8 +57,8 @@ import java.util.stream.Collectors;
 @Service
 public class TurnReportService {
 
-    static final String UNKNOWN_SENDER = "Unknown sender";
-    static final String NEUTRAL = "Neutral";
+    static final String UNKNOWN_SENDER = "report.unknownSender";
+    static final String NEUTRAL = "report.neutral";
 
     private final GameRepository games;
     private final GameTurnRepository turns;
@@ -116,6 +120,7 @@ public class TurnReportService {
             return Optional.empty();
         }
         Empire empire = mine.get();
+        Locale language = language();
         List<GameTurn> evaluated = turns.findByGameOrderByTurnNumber(game.get()).stream()
                 .filter(t -> t.getStatus() == TurnStatus.EVALUATED).toList();
         List<GameTurn> active = evaluated.stream()
@@ -127,7 +132,7 @@ public class TurnReportService {
         GameTurn latest = empire.getStatus() == EmpireStatus.ACTIVE ? evaluated.getLast() : active.getLast();
         Optional<GameTurn> selected = turnNumber == null ? Optional.of(latest)
                 : evaluated.stream().filter(t -> t.getTurnNumber() == turnNumber).findFirst();
-        return selected.map(turn -> build(game.get(), empire, turn, evaluated, active.getLast(), false));
+        return selected.map(turn -> build(game.get(), empire, turn, evaluated, active.getLast(), false, language));
     }
 
     /**
@@ -156,17 +161,26 @@ public class TurnReportService {
         }
         Optional<GameTurn> selected = turnNumber == null ? Optional.of(active.getLast())
                 : evaluated.stream().filter(t -> t.getTurnNumber() == turnNumber).findFirst();
-        return selected.map(turn -> build(game.get(), empire.get(), turn, evaluated, active.getLast(), true));
+        return selected.map(turn -> build(game.get(), empire.get(), turn, evaluated, active.getLast(), true, language()));
     }
 
-    private TurnReport build(Game game, Empire me, GameTurn turn, List<GameTurn> evaluated, GameTurn lastActive, boolean gm) {
+    /**
+     * UC-036: the reader's language. A bot reads its report in English (UC-034 BR-02), as the
+     * bot logic parses some of its texts, whatever page started the evaluation.
+     */
+    private static Locale language() {
+        return BotSeat.acting().isPresent() ? Languages.ENGLISH : Texts.locale();
+    }
+
+    private TurnReport build(Game game, Empire me, GameTurn turn, List<GameTurn> evaluated, GameTurn lastActive, boolean gm,
+                             Locale language) {
         List<Integer> turnNumbers = evaluated.stream().map(GameTurn::getTurnNumber).toList();
         Optional<EmpireTurnState> state = empireStates.findByEmpireAndTurn(me, turn);
         EmpireTurnState named = state.orElseGet(() -> empireStates.findByEmpireAndTurn(me, lastActive).orElseThrow());
         Map<Integer, String> rulers = rulers(turn);
         java.time.Instant deadline = turns.findTopByGameAndStatusOrderByTurnNumberDesc(game, TurnStatus.OPEN)
                 .map(GameTurn::getDeadline).orElse(null);
-        List<TurnReport.News> media = media(turn, me, gm ? rulers : null);
+        List<TurnReport.News> media = media(turn, me, gm ? rulers : null, language);
         if (state.isEmpty()) {
             return new TurnReport(game.getGameNumber(), game.getName(), turn.getTurnNumber(), turnNumbers, false,
                     me.getPlayerNumber(), named.getRulerName(), named.getEmpireName(), deadline, List.of(), List.of(),
@@ -182,7 +196,7 @@ public class TurnReportService {
         List<Empire> all = empires.findByGameOrderByPlayerNumber(game);
 
         List<TurnReport.Planet> ownPlanets = planets.stream().filter(p -> owns(me, p.getOwner()))
-                .map(p -> planet(p, rulers, allFleets)).toList();
+                .map(p -> planet(p, rulers, allFleets, language)).toList();
         List<Fleet> ownFleets = allFleets.stream().filter(f -> owns(me, f.getOwner())).toList();
 
         List<TurnReport.Ally> allies = new ArrayList<>();
@@ -199,18 +213,18 @@ public class TurnReportService {
 
         List<TurnReport.Planet> spied = spies.findByTurnAndEmpire(turn, me).stream().map(spy -> {
             PlanetTurnState snapshot = spy.getSnapshot();
-            return planet(snapshot, rulers, fleets.findByTurn(snapshot.getTurn()));
+            return planet(snapshot, rulers, fleets.findByTurn(snapshot.getTurn()), language);
         }).toList();
 
         List<TurnReport.Message> received = messages.findByTurnAndRecipientEmpireOrderById(turn, me).stream()
                 .filter(m -> m.getDeliveredAt() != null)
-                .map(m -> new TurnReport.Message(sender(m, rulers), m.getBody(), m.isExpress(),
-                        gm ? identity(m.getSenderEmpire(), rulers) : null)).toList();
+                .map(m -> new TurnReport.Message(sender(m, rulers, language), m.getBody(), m.isExpress(),
+                        gm ? identity(m.getSenderEmpire(), rulers, language) : null)).toList();
 
         return new TurnReport(game.getGameNumber(), game.getName(), turn.getTurnNumber(), turnNumbers, true,
                 me.getPlayerNumber(), named.getRulerName(), named.getEmpireName(), deadline,
                 relationsOf(me, all, pv, rulers), ownPlanets, gnpTable(turn, rulers), groups(ownFleets, planetNames, 0),
-                cargo(turn, planetNames), status(planets, me, ownFleets, state.get()), combats(turn, me, rulers, planetNames),
+                cargo(turn, planetNames, language), status(planets, me, ownFleets, state.get()), combats(turn, me, rulers, planetNames, language),
                 allies, spied, received, media, strategies.label(game.getNeutralStrategy())); // UC-026 BR-05
     }
 
@@ -224,16 +238,18 @@ public class TurnReportService {
         return owner != null && owner.getId().equals(empire.getId());
     }
 
-    private static String ownerLabel(Empire owner, Map<Integer, String> rulers) {
-        return owner == null ? NEUTRAL : rulers.getOrDefault(owner.getPlayerNumber(), "Player " + owner.getPlayerNumber());
+    private static String ownerLabel(Empire owner, Map<Integer, String> rulers, Locale language) {
+        return owner == null ? Texts.t(language, NEUTRAL)
+                : rulers.getOrDefault(owner.getPlayerNumber(), Texts.t(language, "report.playerN", owner.getPlayerNumber()));
     }
 
-    private static TurnReport.Planet planet(PlanetTurnState p, Map<Integer, String> rulers, List<Fleet> fleetsOfTurn) {
+    private static TurnReport.Planet planet(PlanetTurnState p, Map<Integer, String> rulers, List<Fleet> fleetsOfTurn,
+                                            Locale language) {
         List<Fleet> inOrbit = fleetsOfTurn.stream()
                 .filter(f -> f.getDestinationPlanet() == p.getPlanetNumber() && f.getTurnsRemaining() == 0)
                 .filter(f -> p.getOwner() == null ? f.getOwner() == null : owns(p.getOwner(), f.getOwner()))
                 .toList();
-        return new TurnReport.Planet(p.getPlanetNumber(), p.getName(), ownerLabel(p.getOwner(), rulers), p.getGip(),
+        return new TurnReport.Planet(p.getPlanetNumber(), p.getName(), ownerLabel(p.getOwner(), rulers, language), p.getGip(),
                 p.getMorale(), p.getWorkforce(), p.getProductionRate(), p.getHomeDefense(), p.getFuel(), p.getOre(),
                 p.getRare(), p.getPdu(), p.getFuelPlants(), p.getOrePlants(), p.getRarePlants(), p.getFighterYards(),
                 p.getTransporterYards(), inOrbit.stream().mapToInt(Fleet::getFighters).sum(),
@@ -289,13 +305,19 @@ public class TurnReportService {
         return turnsRemaining == 0 ? "I" : turnsRemaining == 1 ? "D" : "D+" + (turnsRemaining - 1);
     }
 
-    private List<TurnReport.Cargo> cargo(GameTurn turn, Map<Integer, String> planetNames) {
+    private List<TurnReport.Cargo> cargo(GameTurn turn, Map<Integer, String> planetNames, Locale language) {
         return cargo.findByTurn(turn).stream()
                 .sorted(Comparator.comparingInt(CargoShipment::getDestinationPlanet).thenComparing(CargoShipment::getTurnsRemaining))
-                .map(c -> new TurnReport.Cargo(c.getCargoType().getCode(), StringUtils.capitalize(c.getCargoType().getGood().name().toLowerCase()),
+                .map(c -> new TurnReport.Cargo(c.getCargoType().getCode(), good(c.getCargoType().getGood().name(), language),
                         c.getShipCount(), c.getOriginPlanet() + " " + planetNames.get(c.getOriginPlanet()),
                         c.getDestinationPlanet() + " " + planetNames.get(c.getDestinationPlanet()),
                         c.getTurnsRemaining() == 0 ? "D+0" : fleetStage(c.getTurnsRemaining()))).toList(); // D+0: waiting
+    }
+
+    /** The load of a cargo ship, e.g. "Fuel" (UC-036: translated; the cargo type code stays). Also for the galaxy map. */
+    public static String good(String good, Locale language) {
+        String key = "report.good." + good.toLowerCase(Locale.ROOT);
+        return Texts.has(key) ? Texts.t(language, key) : StringUtils.capitalize(good.toLowerCase(Locale.ROOT));
     }
 
     private static TurnReport.Status status(List<PlanetTurnState> planets, Empire me, List<Fleet> ownFleets, EmpireTurnState state) {
@@ -311,7 +333,8 @@ public class TurnReportService {
     }
 
     /** Main Flow step 8: combats on own planets or with own ships (UC-022). */
-    private List<TurnReport.Combat> combats(GameTurn turn, Empire me, Map<Integer, String> rulers, Map<Integer, String> planetNames) {
+    private List<TurnReport.Combat> combats(GameTurn turn, Empire me, Map<Integer, String> rulers, Map<Integer, String> planetNames,
+                                            Locale language) {
         List<TurnReport.Combat> list = new ArrayList<>();
         for (CombatReport report : combats.findByTurnOrderByPlanetNumber(turn)) {
             boolean involved = owns(me, report.getOwner())
@@ -319,54 +342,58 @@ public class TurnReportService {
             if (!involved) {
                 continue;
             }
+            // the bots read "Conquered by …" (Knowledge): they get the English text, see language()
             String result = switch (report.getOutcome()) {
-                case CONQUERED -> "Conquered by " + (report.getNewOwner() == null ? "the neutrals" : ownerLabel(report.getNewOwner(), rulers))
-                        + (report.getNewPlanetName() == null ? "." : " and renamed " + report.getNewPlanetName() + ".");
-                case BROKE_AWAY -> "The landing is repelled, but the population revolts: the planet breaks away from "
-                        + ownerLabel(report.getOwner(), rulers) + " and becomes neutral.";
-                case HELD -> "The planet stays with " + ownerLabel(report.getOwner(), rulers) + ".";
+                case CONQUERED -> {
+                    String conqueror = report.getNewOwner() == null ? Texts.t(language, "report.combat.theNeutrals")
+                            : ownerLabel(report.getNewOwner(), rulers, language);
+                    yield report.getNewPlanetName() == null ? Texts.t(language, "report.combat.conquered", conqueror)
+                            : Texts.t(language, "report.combat.conqueredRenamed", conqueror, report.getNewPlanetName());
+                }
+                case BROKE_AWAY -> Texts.t(language, "report.combat.brokeAway", ownerLabel(report.getOwner(), rulers, language));
+                case HELD -> Texts.t(language, "report.combat.held", ownerLabel(report.getOwner(), rulers, language));
             };
             List<TurnReport.Participant> participants = report.getParticipants().stream()
                     .sorted(Comparator.comparing(CombatParticipant::getStance))
-                    .map(p -> new TurnReport.Participant(ownerLabel(p.getEmpire(), rulers),
-                            StringUtils.capitalize(p.getStance().name().toLowerCase()), p.getFighters(), p.getTransporters(),
+                    .map(p -> new TurnReport.Participant(ownerLabel(p.getEmpire(), rulers, language),
+                            Texts.t(language, "report.stance." + p.getStance().name().toLowerCase(Locale.ROOT)), p.getFighters(), p.getTransporters(),
                             p.getFightersLost(), p.getTransportersLost())).toList();
             list.add(new TurnReport.Combat(report.getPlanetNumber() + " " + planetNames.get(report.getPlanetNumber()),
-                    ownerLabel(report.getOwner(), rulers), report.getPdu(), result, participants));
+                    ownerLabel(report.getOwner(), rulers, language), report.getPdu(), result, participants));
         }
         return list;
     }
 
-    private static String sender(SecretMessage message, Map<Integer, String> rulers) {
-        return message.isShowSender() ? ownerLabel(message.getSenderEmpire(), rulers) : UNKNOWN_SENDER;
+    private static String sender(SecretMessage message, Map<Integer, String> rulers, Locale language) {
+        return message.isShowSender() ? ownerLabel(message.getSenderEmpire(), rulers, language) : Texts.t(language, UNKNOWN_SENDER);
     }
 
     /** Main Flow step 11: published items for everyone or for this empire; BR-06. */
-    private List<TurnReport.News> media(GameTurn turn, Empire me, Map<Integer, String> gmRulers) {
+    private List<TurnReport.News> media(GameTurn turn, Empire me, Map<Integer, String> gmRulers, Locale language) {
         return news.findByTurnAndReviewStatusOrderById(turn, ReviewStatus.PUBLISHED).stream()
                 .filter(item -> item.getRecipientEmpire() == null || owns(me, item.getRecipientEmpire()))
-                .map(item -> new TurnReport.News(source(item), item.getBody(),
-                        gmRulers == null || item.getAuthorEmpire() == null ? null : identity(item.getAuthorEmpire(), gmRulers)))
+                .map(item -> new TurnReport.News(source(item, language), NewsText.render(item, language), // UC-036 BR-07
+                        gmRulers == null || item.getAuthorEmpire() == null ? null : identity(item.getAuthorEmpire(), gmRulers, language)))
                 .toList();
     }
 
     /** UC-007 BR-04: "Ruler 2 (Bravo)", the empire and the player behind it. */
-    private static String identity(Empire empire, Map<Integer, String> rulers) {
+    private static String identity(Empire empire, Map<Integer, String> rulers, Locale language) {
         if (empire == null) {
             return null;
         }
-        String ruler = rulers.getOrDefault(empire.getPlayerNumber(), "Ruler " + empire.getPlayerNumber());
+        String ruler = rulers.getOrDefault(empire.getPlayerNumber(), Texts.t(language, "report.rulerN", empire.getPlayerNumber()));
         if (empire.isBot()) {
-            return ruler + " (bot)"; // UC-034 BR-05: only the game master sees it
+            return Texts.t(language, "report.bot", ruler); // UC-034 BR-05: only the game master sees it
         }
         return empire.getUser() == null ? ruler : ruler + " (" + empire.getUser().displayName() + ")";
     }
 
-    static String source(NewsItem item) {
+    static String source(NewsItem item, Locale language) {
         return switch (item.getSource()) {
-            case SYSTEM -> "Galactic Media";
-            case GAME_MASTER -> "Game master";
-            case PLAYER -> StringUtils.defaultIfBlank(item.getSignature(), "Anonymous");
+            case SYSTEM -> "Galactic Media"; // UC-036 BR-02: a name, the same in every language
+            case GAME_MASTER -> Texts.t(language, "report.source.gameMaster");
+            case PLAYER -> StringUtils.defaultIfBlank(item.getSignature(), Texts.t(language, "report.source.anonymous"));
         };
     }
 

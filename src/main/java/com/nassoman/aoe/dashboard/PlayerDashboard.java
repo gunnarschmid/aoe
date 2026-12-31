@@ -1,5 +1,6 @@
 package com.nassoman.aoe.dashboard;
 
+import com.nassoman.aoe.i18n.Texts;
 import com.nassoman.aoe.model.game.GameStatus;
 import com.nassoman.aoe.model.waitinglist.WaitingListType;
 import com.nassoman.aoe.report.TurnReportView;
@@ -23,16 +24,17 @@ import java.util.List;
  */
 public class PlayerDashboard extends Div {
 
-    public static final String NO_GAMES = "You are not playing in any game yet.";
-    public static final String ORDERS_DUE = "Orders due";
+    /** Text keys (UC-036). */
+    public static final String NO_GAMES = "dashboard.noGames";
+    public static final String ORDERS_DUE = "dashboard.ordersDue";
 
     public PlayerDashboard(List<DashboardGame> games, WaitingListOverview waiting) {
         addClassName("dashboard");
-        add(new H2("Your games"));
+        add(new H2(Texts.t("dashboard.yourGames")));
         if (games.isEmpty()) {
             // AF-1
-            Paragraph empty = new Paragraph(NO_GAMES + " ");
-            empty.add(new RouterLink("Join a waiting list", WaitingListView.class));
+            Paragraph empty = new Paragraph(Texts.t(NO_GAMES) + " ");
+            empty.add(new RouterLink(Texts.t("dashboard.joinWaitingList"), WaitingListView.class));
             empty.addClassName("dashboard-empty");
             add(empty);
         } else {
@@ -46,8 +48,8 @@ public class PlayerDashboard extends Div {
             Div section = new Div();
             section.addClassName("dashboard-waiting");
             entries.forEach(text -> section.add(new Paragraph(text)));
-            section.add(new RouterLink("Manage waiting lists", WaitingListView.class));
-            add(new H2("Waiting lists"), section);
+            section.add(new RouterLink(Texts.t("dashboard.manageWaitingLists"), WaitingListView.class));
+            add(new H2(Texts.t("dashboard.waitingLists")), section);
         }
     }
 
@@ -57,27 +59,28 @@ public class PlayerDashboard extends Div {
 
         Div head = new Div();
         head.addClassName("dashboard-game-head");
-        Span title = new Span("Game " + game.gameNumber() + ": " + game.name());
+        Span title = new Span(Texts.t("dashboard.gameTitle", game.gameNumber(), game.name()));
         title.addClassName("dashboard-game-title");
         head.add(title);
         if (game.ordersDue()) {
             // BR-03
             card.addClassName("orders-due");
-            head.add(badge(ORDERS_DUE));
+            head.add(badge(Texts.t(ORDERS_DUE)));
         }
-        Span ruler = new Span(game.rulerName() + " · Player " + game.playerNumber());
+        Span ruler = new Span(Texts.t("dashboard.rulerPlayer", game.rulerName(), game.playerNumber()));
         ruler.addClassName("dashboard-game-ruler");
 
         Div facts = new Div();
         facts.addClassName("dashboard-game-facts");
-        facts.add(fact("Status", statusLabel(game), "status"), fact("Turn", String.valueOf(game.currentTurn()), "turn"));
+        facts.add(fact(Texts.t("dashboard.status"), statusLabel(game), "status"),
+                fact(Texts.t("dashboard.turn"), String.valueOf(game.currentTurn()), "turn"));
         if (game.playing()) {
-            facts.add(fact("Orders", ordersLabel(game), "orders"));
+            facts.add(fact(Texts.t("dashboard.orders"), ordersLabel(game), "orders"));
         }
-        facts.add(fact("GNP position", game.gnpPosition() == null ? "–" : String.valueOf(game.gnpPosition()), "gnp"));
+        facts.add(fact(Texts.t("dashboard.gnpPosition"), game.gnpPosition() == null ? "–" : String.valueOf(game.gnpPosition()), "gnp"));
         if (game.playing()) { // BR-02: a seat the player left is read-only
-            facts.add(fact("Deadline", !game.turnOpen() ? "Being evaluated" : game.earlyStart() != null
-                    ? "Evaluated early at " + BrowserTime.format(game.earlyStart()) // UC-020 AF-2
+            facts.add(fact(Texts.t("dashboard.deadline"), !game.turnOpen() ? Texts.t("dashboard.beingEvaluated") : game.earlyStart() != null
+                    ? Texts.t("dashboard.evaluatedEarly", BrowserTime.format(game.earlyStart())) // UC-020 AF-2
                     : BrowserTime.format(game.deadline()), "deadline"));
         }
         card.add(head, ruler, facts);
@@ -86,9 +89,9 @@ public class PlayerDashboard extends Div {
 
     public static String statusLabel(DashboardGame game) {
         return switch (game.empireStatus()) {
-            case RESIGNED -> "Resigned";
-            case ELIMINATED -> "Eliminated";
-            default -> game.gameStatus() == GameStatus.ENDED ? "Ended" : "Running";
+            case RESIGNED -> Texts.t("dashboard.status.resigned");
+            case ELIMINATED -> Texts.t("dashboard.status.eliminated");
+            default -> Texts.t(game.gameStatus() == GameStatus.ENDED ? "dashboard.status.ended" : "dashboard.status.running");
         };
     }
 
@@ -97,20 +100,20 @@ public class PlayerDashboard extends Div {
             return "–";
         }
         if (game.orders() == null) {
-            return "None yet";
+            return Texts.t("dashboard.orders.noneYet");
         }
         return switch (game.orders()) {
-            case DRAFT -> "Draft";
-            case SUBMITTED -> "Submitted";
-            case PROCESSED -> "Processed";
+            case DRAFT -> Texts.t("dashboard.orders.draft");
+            case SUBMITTED -> Texts.t("dashboard.orders.submitted");
+            case PROCESSED -> Texts.t("dashboard.orders.processed");
         };
     }
 
     private static List<String> waitingEntries(WaitingListOverview overview) {
         return overview.own().values().stream()
                 .sorted(Comparator.comparing(OwnEntry::listType))
-                .map(entry -> (entry.listType() == WaitingListType.NEW_GAME ? "New game" : "Stand-by")
-                        + ": you are number " + entry.position() + " of " + overview.waiting(entry.listType()) + ".")
+                .map(entry -> Texts.t(entry.listType() == WaitingListType.NEW_GAME ? "dashboard.waiting.newGame" : "dashboard.waiting.standBy",
+                        entry.position(), overview.waiting(entry.listType())))
                 .toList();
     }
 
